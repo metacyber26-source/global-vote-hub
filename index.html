@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Global Vote Hub - Web3 Governance Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
+    <header class="sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-neoncyan"></span>
+                <span class="font-extrabold tracking-wider text-sm sm:text-base text-cyan-300">GLOBAL VOTE HUB</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">WEB3</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
+                <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-1">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-white">Portal Tata Kelola & Voting Web3</h1>
+                <p class="text-xs sm:text-sm text-slate-400">Setiap modul dapat dibuka dan diuji secara mandiri tanpa saling memengaruhi antar jadwal.</p>
+            </div>
+            <div class="flex gap-4 text-center">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5">
+                    <div id="portalActiveCount" class="text-lg font-extrabold text-emerald-400">0</div>
+                    <div class="text-[11px] text-slate-400">Jadwal Aktif</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5">
+                    <div id="portalMemberCount" class="text-lg font-extrabold text-cyan-400">0</div>
+                    <div class="text-[11px] text-slate-400">Anggota</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <a href="voting.html" class="bg-cybercard hover:border-cyan-400 border border-cyberborder rounded-2xl p-4 space-y-1.5 transition">
+                <div class="text-xs font-mono text-cyan-400">01 • BILIK SUARA</div>
+                <div class="text-base font-bold text-white" data-i18n="nav_voting">Bilik Suara</div>
+                <p class="text-xs text-slate-400">Setuju / Netral / Tidak Setuju dengan 5 tingkatan & konfirmasi akhir 1x suara.</p>
+            </a>
+
+            <a href="jadwal.html" class="bg-cybercard hover:border-cyan-400 border border-cyberborder rounded-2xl p-4 space-y-1.5 transition">
+                <div class="text-xs font-mono text-cyan-400">02 • JADWAL HARIAN</div>
+                <div class="text-base font-bold text-white" data-i18n="nav_schedule">Jadwal Voting</div>
+                <p class="text-xs text-slate-400">Kelola 10–20+ jadwal per hari & kirim tema + jadwal ke topik Telegram.</p>
+            </a>
+
+            <a href="materi.html" class="bg-cybercard hover:border-purple-400 border border-cyberborder rounded-2xl p-4 space-y-1.5 transition">
+                <div class="text-xs font-mono text-purple-400">03 • MATERI PROPOSAL</div>
+                <div class="text-base font-bold text-white" data-i18n="nav_material">Materi</div>
+                <p class="text-xs text-slate-400">Lihat dan perbarui isi materi, dokumen pendukung, serta reward per jadwal.</p>
+            </a>
+
+            <a href="anggota.html" class="bg-cybercard hover:border-cyan-400 border border-cyberborder rounded-2xl p-4 space-y-1.5 transition">
+                <div class="text-xs font-mono text-cyan-400">04 • DATA ANGGOTA</div>
+                <div class="text-base font-bold text-white" data-i18n="nav_members">Anggota</div>
+                <p class="text-xs text-slate-400">Registrasi kode anggota, nama, wallet, dan status keaktifan pemilih.</p>
+            </a>
+
+            <a href="partisipasi.html" class="bg-cybercard hover:border-purple-400 border border-cyberborder rounded-2xl p-4 space-y-1.5 transition">
+                <div class="text-xs font-mono text-purple-400">05 • PARTISIPASI & BAYAR</div>
+                <div class="text-base font-bold text-white" data-i18n="nav_participation">Partisipasi & Reward</div>
+                <p class="text-xs text-slate-400">Pantau partisipan dan proses pembayaran massal dengan Pi SDK.</p>
+            </a>
+
+            <a href="berita-acara.html" class="bg-cybercard hover:border-cyan-400 border border-cyberborder rounded-2xl p-4 space-y-1.5 transition">
+                <div class="text-xs font-mono text-cyan-400">06 • BERITA ACARA</div>
+                <div class="text-base font-bold text-white" data-i18n="nav_minutes">Berita Acara</div>
+                <p class="text-xs text-slate-400">Cetak atau salin laporan berita acara resmi per jadwal voting.</p>
+            </a>
+
+            <a href="kesimpulan.html" class="sm:col-span-2 lg:col-span-3 bg-cybercard hover:border-purple-400 border border-cyberborder rounded-2xl p-4 space-y-1.5 transition">
+                <div class="text-xs font-mono text-purple-400">07 & 08 • MULTI-BAHASA & KESIMPULAN</div>
+                <div class="text-base font-bold text-white" data-i18n="nav_conclusion">Kesimpulan</div>
+                <p class="text-xs text-slate-400">Kalkulasi skor 5 tingkatan secara otomatis serta dukungan antarmuka ID / EN.</p>
+            </a>
+        </section>
+    </main>
+
+    <script type="module">
+        import { supabase, getScheduleStatus, subscribeTableChanges } from './js/config.js';
+        import { setLang, applyTranslations } from './js/i18n.js';
+
+        async function refreshPortalCounts() {
+            const [schedRes, memRes] = await Promise.all([
+                supabase.from('voting_schedules').select('start_time, end_time'),
+                supabase.from('members').select('id', { count: 'exact', head: true })
+            ]);
+
+            const activeCount = (schedRes.data || []).filter(
+                s => getScheduleStatus(s.start_time, s.end_time) === 'ACTIVE'
+            ).length;
+
+            document.getElementById('portalActiveCount').textContent = String(activeCount);
+            document.getElementById('portalMemberCount').textContent = String(memRes.count ?? 0);
+        }
+
+        document.getElementById('btnLangId').addEventListener('click', () => setLang('id'));
+        document.getElementById('btnLangEn').addEventListener('click', () => setLang('en'));
+
+        const unsub1 = subscribeTableChanges('rt-portal-sched', 'voting_schedules', refreshPortalCounts);
+        const unsub2 = subscribeTableChanges('rt-portal-mem', 'members', refreshPortalCounts);
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') refreshPortalCounts();
+        });
+        window.addEventListener('focus', refreshPortalCounts);
+        window.addEventListener('beforeunload', () => {
+            unsub1();
+            unsub2();
+        });
+
+        applyTranslations();
+        refreshPortalCounts();
+    </script>
+</body>
+</html>
