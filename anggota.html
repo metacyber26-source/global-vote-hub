@@ -28,28 +28,28 @@
             <div class="flex items-center gap-2">
                 <span class="h-2.5 w-2.5 rounded-full bg-neoncyan"></span>
                 <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_members">Anggota</span>
-                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">MANDIRI</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">ADMIN</span>
             </div>
             <div class="flex items-center gap-2 text-xs">
-                <button id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
-                <button id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
-                <a href="voting.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300" data-i18n="nav_voting">Bilik Suara</a>
-                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_portal">Portal Utama</a>
+                <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
+                <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+                <a href="jadwal.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Jadwal & Materi</a>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_portal">Halaman Utama</a>
             </div>
         </div>
     </header>
 
     <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
-        <!-- Form Tambah Anggota -->
+        <!-- Form Tambah Anggota + Password -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
             <h1 class="text-lg sm:text-xl font-bold text-white mb-1">Registrasi Anggota Pemilih</h1>
-            <p class="text-xs text-slate-400 mb-4">Kode anggota bersifat unik untuk mengunci hak suara 1x per jadwal voting.</p>
+            <p class="text-xs text-slate-400 mb-4">Kode anggota dan password digunakan pemilih saat masuk di halaman utama.</p>
 
-            <form id="memberForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <form id="memberForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                     <label class="block text-xs text-cyan-300 mb-1">Kode / ID Anggota *</label>
                     <input id="memberCodeInput" type="text" required placeholder="Contoh: MBR-001"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white uppercase" />
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white uppercase font-mono" />
                 </div>
 
                 <div>
@@ -59,8 +59,14 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-purple-300 mb-1">Wallet Address (Opsional)</label>
-                    <input id="walletInput" type="text" placeholder="0x... atau Pi Wallet"
+                    <label class="block text-xs text-amber-300 mb-1">Password Login *</label>
+                    <input id="memberPasswordInput" type="password" required minlength="4" placeholder="Min. 4 karakter"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label class="block text-xs text-purple-300 mb-1">Wallet / Pi Address (Opsional)</label>
+                    <input id="walletInput" type="text" placeholder="Pi Wallet / 0x..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-sm text-white font-mono" />
                 </div>
 
@@ -73,7 +79,7 @@
                     </select>
                 </div>
 
-                <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div class="sm:col-span-2 lg:col-span-5 flex flex-wrap items-center justify-between gap-3 pt-1">
                     <span id="memberFeedback" class="text-xs"></span>
                     <button type="submit" id="addMemberBtn"
                         class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-sm">
@@ -100,7 +106,8 @@
                         <tr>
                             <th class="py-3 px-3">Kode</th>
                             <th class="py-3 px-3">Nama</th>
-                            <th class="py-3 px-3">Wallet</th>
+                            <th class="py-3 px-3">Pi / Wallet</th>
+                            <th class="py-3 px-3">Password</th>
                             <th class="py-3 px-3">Status</th>
                             <th class="py-3 px-3 text-right">Aksi</th>
                         </tr>
@@ -112,8 +119,11 @@
     </main>
 
     <script type="module">
-        import { supabase } from './js/config.js';
+        import { supabase, subscribeTableChanges } from './js/config.js';
         import { setLang, applyTranslations } from './js/i18n.js';
+        import { enforceAdminPageAccess, sha256Hex } from './js/auth-guard.js';
+
+        enforceAdminPageAccess();
 
         let members = [];
         const memberForm = document.getElementById('memberForm');
@@ -136,7 +146,8 @@
                 ? members.filter(m =>
                     (m.member_code || '').toLowerCase().includes(q) ||
                     (m.full_name || '').toLowerCase().includes(q) ||
-                    (m.wallet_address || '').toLowerCase().includes(q)
+                    (m.wallet_address || '').toLowerCase().includes(q) ||
+                    (m.pi_username || '').toLowerCase().includes(q)
                 )
                 : members;
 
@@ -144,7 +155,7 @@
             memberCount.textContent = `Total: ${members.length} anggota | Aktif: ${activeTotal}`;
 
             if (!filtered.length) {
-                memberTableBody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada data anggota yang cocok.</td></tr>`;
+                memberTableBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data anggota yang cocok.</td></tr>`;
                 return;
             }
 
@@ -153,21 +164,32 @@
                 const badgeClass = isActive
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                     : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+                const hasPass = Boolean(m.password_hash);
+                const accountInfo = m.pi_username ? `@${m.pi_username}` : (m.wallet_address || '-');
 
                 return `
                     <tr class="hover:bg-slate-800/40">
                         <td class="py-2.5 px-3 font-mono font-bold text-cyan-300">${escapeHtml(m.member_code)}</td>
                         <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(m.full_name)}</td>
-                        <td class="py-2.5 px-3 font-mono text-xs text-slate-400 max-w-[160px] truncate">${escapeHtml(m.wallet_address || '-')}</td>
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-400 max-w-[160px] truncate">${escapeHtml(accountInfo)}</td>
+                        <td class="py-2.5 px-3">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-mono ${hasPass ? 'bg-cyan-500/15 text-cyan-300' : 'bg-amber-500/15 text-amber-300'}">
+                                ${hasPass ? 'Terpasang' : 'Belum Ada'}
+                            </span>
+                        </td>
                         <td class="py-2.5 px-3">
                             <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}">${escapeHtml(m.status)}</span>
                         </td>
                         <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                            <button data-toggle-id="${m.id}" data-next-status="${isActive ? 'SUSPENDED' : 'ACTIVE'}"
+                            <button type="button" data-reset-pass-id="${m.id}" data-code="${escapeHtml(m.member_code)}"
+                                class="reset-pass-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700">
+                                Set Password
+                            </button>
+                            <button type="button" data-toggle-id="${m.id}" data-next-status="${isActive ? 'SUSPENDED' : 'ACTIVE'}"
                                 class="toggle-status-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-amber-300 border border-slate-700">
                                 ${isActive ? 'Suspend' : 'Aktifkan'}
                             </button>
-                            <button data-del-id="${m.id}"
+                            <button type="button" data-del-id="${m.id}"
                                 class="del-member-btn px-2 py-1 rounded text-xs text-rose-400 hover:bg-rose-500/10">
                                 Hapus
                             </button>
@@ -175,6 +197,28 @@
                     </tr>
                 `;
             }).join('');
+
+            document.querySelectorAll('.reset-pass-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.getAttribute('data-reset-pass-id');
+                    const code = btn.getAttribute('data-code');
+                    const newPass = prompt(`Masukkan password baru untuk anggota ${code} (minimal 4 karakter):`);
+                    if (!newPass) return;
+                    if (newPass.trim().length < 4) {
+                        alert('Password minimal 4 karakter.');
+                        return;
+                    }
+                    const password_hash = await sha256Hex(newPass.trim());
+                    const { error } = await supabase.from('members').update({ password_hash }).eq('id', id);
+                    if (error) {
+                        alert('Gagal memperbarui password: ' + error.message);
+                    } else {
+                        memberFeedback.className = 'text-xs text-emerald-400';
+                        memberFeedback.textContent = `Password untuk ${code} berhasil diperbarui.`;
+                        await loadMembers();
+                    }
+                });
+            });
 
             document.querySelectorAll('.toggle-status-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
@@ -211,7 +255,7 @@
 
             if (error) {
                 memberCount.textContent = 'Gagal memuat anggota';
-                memberTableBody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-rose-400">${escapeHtml(error.message)}</td></tr>`;
+                memberTableBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-rose-400">${escapeHtml(error.message)}</td></tr>`;
                 return;
             }
             members = data || [];
@@ -222,16 +266,26 @@
             e.preventDefault();
             const member_code = document.getElementById('memberCodeInput').value.trim().toUpperCase();
             const full_name = document.getElementById('fullNameInput').value.trim();
+            const rawPass = document.getElementById('memberPasswordInput').value.trim();
             const wallet_address = document.getElementById('walletInput').value.trim() || null;
             const status = document.getElementById('statusInput').value;
+
+            if (rawPass.length < 4) {
+                memberFeedback.className = 'text-xs text-rose-400';
+                memberFeedback.textContent = 'Password minimal 4 karakter.';
+                return;
+            }
 
             const btn = document.getElementById('addMemberBtn');
             btn.disabled = true;
             btn.textContent = 'Menyimpan...';
 
+            const password_hash = await sha256Hex(rawPass);
+
             const { error } = await supabase.from('members').insert([{
                 member_code,
                 full_name,
+                password_hash,
                 wallet_address,
                 status
             }]);
@@ -246,7 +300,7 @@
             }
 
             memberFeedback.className = 'text-xs text-emerald-400';
-            memberFeedback.textContent = `Anggota ${member_code} berhasil didaftarkan.`;
+            memberFeedback.textContent = `Anggota ${member_code} berhasil didaftarkan beserta password login.`;
             memberForm.reset();
             await loadMembers();
         });
@@ -254,6 +308,9 @@
         searchInput.addEventListener('input', renderMembers);
         document.getElementById('btnLangId').addEventListener('click', () => { setLang('id'); renderMembers(); });
         document.getElementById('btnLangEn').addEventListener('click', () => { setLang('en'); renderMembers(); });
+
+        const unsubMembers = subscribeTableChanges('rt-anggota-members', 'members', loadMembers);
+        window.addEventListener('beforeunload', unsubMembers);
 
         applyTranslations();
         loadMembers();
