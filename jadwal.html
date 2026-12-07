@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jadwal Voting Global - Web3 Governance</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased selection:bg-neoncyan/30">
+    <!-- Top Bar / Navigation -->
+    <header class="sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-neoncyan animate-pulse"></span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_schedule">Jadwal Voting</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">WEB3</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <button id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
+                <button id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:border-cyan-500/50 text-slate-200" data-i18n="nav_portal">Portal Utama</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+        <!-- Quick Module Links (Standalone Friendly) -->
+        <nav class="flex flex-wrap gap-2 text-xs">
+            <a href="voting.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300" data-i18n="nav_voting">Bilik Suara</a>
+            <a href="materi.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-purple-500/50 text-purple-300" data-i18n="nav_material">Materi</a>
+            <a href="anggota.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_members">Anggota</a>
+            <a href="partisipasi.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_participation">Partisipasi & Reward</a>
+            <a href="berita-acara.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_minutes">Berita Acara</a>
+            <a href="kesimpulan.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_conclusion">Kesimpulan</a>
+        </nav>
+
+        <!-- Form Tambah Jadwal Baru -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 shadow-lg shadow-cyan-950/20">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal Voting Otomatis</h1>
+                    <p class="text-xs text-slate-400">Mendukung 10–20+ jadwal per hari secara paralel dan terisolasi per ID jadwal.</p>
+                </div>
+                <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
+            </div>
+
+            <form id="scheduleForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Judul Agenda / Proposal Voting *</label>
+                    <input id="titleInput" type="text" required placeholder="Contoh: Proposal #104 - Alokasi Kas Komunitas Global"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Ringkasan Materi Voting *</label>
+                    <textarea id="descriptionInput" rows="3" required placeholder="Tuliskan pokok materi yang akan diputuskan melalui 5 tingkatan suara..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Mulai *</label>
+                    <input id="startTimeInput" type="datetime-local" required
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Selesai *</label>
+                    <input id="endTimeInput" type="datetime-local" required
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-purple-300 mb-1">Reward per Partisipan (Opsional)</label>
+                    <input id="rewardInput" type="number" step="0.0001" min="0" value="0"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-purple-300 mb-1">Link Dokumen / IPFS (Opsional)</label>
+                    <input id="docUrlInput" type="url" placeholder="https://..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <div id="formFeedback" class="text-xs text-cyan-300"></div>
+                    <button type="submit" id="submitScheduleBtn"
+                        class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-sm shadow-md shadow-cyan-500/20 transition">
+                        + Simpan Jadwal Voting
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Filter & Daftar Jadwal -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Jadwal Aktif & Harian</h2>
+                    <p id="scheduleCounter" class="text-xs text-slate-400">Memuat jadwal...</p>
+                </div>
+                <div class="flex flex-wrap gap-1.5 text-xs">
+                    <button data-filter="ALL" class="filter-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold">Semua</button>
+                    <button data-filter="ACTIVE" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700">Berlangsung</button>
+                    <button data-filter="UPCOMING" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700">Belum Mulai</button>
+                    <button data-filter="ENDED" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700">Selesai</button>
+                </div>
+            </div>
+
+            <div id="scheduleList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { supabase, getScheduleStatus } from './js/config.js';
+        import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
+
+        let allSchedules = [];
+        let currentFilter = 'ALL';
+
+        const scheduleForm = document.getElementById('scheduleForm');
+        const scheduleList = document.getElementById('scheduleList');
+        const scheduleCounter = document.getElementById('scheduleCounter');
+        const formFeedback = document.getElementById('formFeedback');
+        const liveClock = document.getElementById('liveClock');
+
+        function updateClock() {
+            const now = new Date();
+            liveClock.textContent = now.toLocaleString(getLang() === 'id' ? 'id-ID' : 'en-US', {
+                dateStyle: 'medium',
+                timeStyle: 'medium'
+            });
+        }
+
+        function renderBadge(status) {
+            if (status === 'ACTIVE') {
+                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${t('status_active')}</span>`;
+            }
+            if (status === 'UPCOMING') {
+                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${t('status_upcoming')}</span>`;
+            }
+            return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600">${t('status_ended')}</span>`;
+        }
+
+        function renderSchedules() {
+            const enriched = allSchedules.map(item => ({
+                ...item,
+                computedStatus: getScheduleStatus(item.start_time, item.end_time)
+            }));
+
+            const activeCount = enriched.filter(x => x.computedStatus === 'ACTIVE').length;
+            scheduleCounter.textContent = `Total: ${enriched.length} jadwal | Sedang Berlangsung: ${activeCount}`;
+
+            const filtered = currentFilter === 'ALL'
+                ? enriched
+                : enriched.filter(x => x.computedStatus === currentFilter);
+
+            if (!filtered.length) {
+                scheduleList.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-400 border border-dashed border-slate-800 rounded-xl">Tidak ada jadwal pada kategori ini.</div>`;
+                return;
+            }
+
+            const locale = getLang() === 'id' ? 'id-ID' : 'en-US';
+            scheduleList.innerHTML = filtered.map(item => {
+                const startStr = new Date(item.start_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+                const endStr = new Date(item.end_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+
+                return `
+                    <article class="bg-slate-950/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
+                        <div class="space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <h3 class="font-bold text-sm sm:text-base text-white leading-snug">${escapeHtml(item.title)}</h3>
+                                ${renderBadge(item.computedStatus)}
+                            </div>
+                            <p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(item.description)}</p>
+                            <div class="text-[11px] font-mono text-cyan-300/90 space-y-0.5 pt-1">
+                                <div>Mulai : ${startStr}</div>
+                                <div>Selesai: ${endStr}</div>
+                                <div>Reward : ${Number(item.reward_amount || 0)} / voter</div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex flex-wrap gap-1.5">
+                                <a href="voting.html?schedule_id=${encodeURIComponent(item.id)}" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 font-semibold">Vote</a>
+                                <a href="materi.html?schedule_id=${encodeURIComponent(item.id)}" class="px-2.5 py-1 rounded bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 font-semibold">Materi</a>
+                                <a href="kesimpulan.html?schedule_id=${encodeURIComponent(item.id)}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Hasil</a>
+                            </div>
+                            <button data-delete-id="${item.id}" class="delete-btn px-2 py-1 rounded text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30">Hapus</button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.getAttribute('data-delete-id');
+                    if (!confirm('Hapus jadwal ini beserta data suara terkait?')) return;
+                    const { error } = await supabase.from('voting_schedules').delete().eq('id', id);
+                    if (error) {
+                        alert('Gagal menghapus: ' + error.message);
+                    } else {
+                        await loadSchedules();
+                    }
+                });
+            });
+        }
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;');
+        }
+
+        async function loadSchedules() {
+            const { data, error } = await supabase
+                .from('voting_schedules')
+                .select('*')
+                .order('start_time', { ascending: true });
+
+            if (error) {
+                scheduleCounter.textContent = 'Error memuat jadwal';
+                scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(error.message)}</div>`;
+                return;
+            }
+            allSchedules = data || [];
+            renderSchedules();
+        }
+
+        scheduleForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('titleInput').value.trim();
+            const description = document.getElementById('descriptionInput').value.trim();
+            const startRaw = document.getElementById('startTimeInput').value;
+            const endRaw = document.getElementById('endTimeInput').value;
+            const rewardVal = parseFloat(document.getElementById('rewardInput').value || '0');
+            const docUrl = document.getElementById('docUrlInput').value.trim() || null;
+
+            const startIso = new Date(startRaw).toISOString();
+            const endIso = new Date(endRaw).toISOString();
+
+            if (new Date(endIso) <= new Date(startIso)) {
+                formFeedback.className = 'text-xs text-rose-400';
+                formFeedback.textContent = 'Waktu selesai harus lebih akhir dari waktu mulai.';
+                return;
+            }
+
+            const btn = document.getElementById('submitScheduleBtn');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            const { error } = await supabase.from('voting_schedules').insert([{
+                title,
+                description,
+                start_time: startIso,
+                end_time: endIso,
+                reward_amount: isNaN(rewardVal) ? 0 : rewardVal,
+                document_url: docUrl
+            }]);
+
+            btn.disabled = false;
+            btn.textContent = '+ Simpan Jadwal Voting';
+
+            if (error) {
+                formFeedback.className = 'text-xs text-rose-400';
+                formFeedback.textContent = 'Gagal menyimpan: ' + error.message;
+                return;
+            }
+
+            formFeedback.className = 'text-xs text-emerald-400';
+            formFeedback.textContent = 'Jadwal voting berhasil ditambahkan & terisolasi otomatis.';
+            scheduleForm.reset();
+            await loadSchedules();
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentFilter = btn.getAttribute('data-filter');
+                document.querySelectorAll('.filter-btn').forEach(b => {
+                    b.className = 'filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700';
+                });
+                btn.className = 'filter-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold';
+                renderSchedules();
+            });
+        });
+
+        document.getElementById('btnLangId').addEventListener('click', () => {
+            setLang('id');
+            renderSchedules();
+            updateClock();
+        });
+        document.getElementById('btnLangEn').addEventListener('click', () => {
+            setLang('en');
+            renderSchedules();
+            updateClock();
+        });
+
+        applyTranslations();
+        updateClock();
+        loadSchedules();
+        setInterval(updateClock, 1000);
+        setInterval(renderSchedules, 15000);
+    </script>
+</body>
+</html>
