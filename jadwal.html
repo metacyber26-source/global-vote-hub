@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Jadwal Voting Global - Web3 Governance</title>
+    <title>Jadwal & Materi Voting Global - Web3 Governance</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -41,7 +41,6 @@
     <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
         <nav class="flex flex-wrap gap-2 text-xs">
             <a href="voting.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300" data-i18n="nav_voting">Bilik Suara</a>
-            <a href="materi.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-purple-500/50 text-purple-300" data-i18n="nav_material">Materi</a>
             <a href="anggota.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_members">Anggota</a>
             <a href="partisipasi.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_participation">Partisipasi & Reward</a>
             <a href="berita-acara.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_minutes">Berita Acara</a>
@@ -51,8 +50,8 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 shadow-lg shadow-cyan-950/20">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal Voting</h1>
-                    <p class="text-xs text-slate-400">Mendukung 10–20+ jadwal per hari secara paralel dan terisolasi per ID jadwal.</p>
+                    <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal & Materi Voting</h1>
+                    <p class="text-xs text-slate-400">Input pokok materi (deskripsi, link, gambar, video, audio) langsung saat membuat jadwal secara paralel dan terisolasi per ID jadwal.</p>
                 </div>
                 <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
             </div>
@@ -65,8 +64,8 @@
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label for="descriptionInput" class="block text-xs font-semibold text-cyan-300 mb-1">Ringkasan Materi Voting *</label>
-                    <textarea id="descriptionInput" rows="3" required placeholder="Tuliskan pokok materi yang akan diputuskan melalui 5 tingkatan suara..."
+                    <label for="descriptionInput" class="block text-xs font-semibold text-cyan-300 mb-1">Ringkasan / Deskripsi Pokok Materi Voting *</label>
+                    <textarea id="descriptionInput" rows="4" required placeholder="Tuliskan pokok permasalahan, latar belakang, dan detail materi yang akan divoting..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
                 </div>
 
@@ -89,9 +88,57 @@
                 </div>
 
                 <div>
-                    <label for="docUrlInput" class="block text-xs font-semibold text-purple-300 mb-1">Link Dokumen / IPFS (Opsional)</label>
+                    <label for="docUrlInput" class="block text-xs font-semibold text-purple-300 mb-1">Link Referensi / Dokumen / IPFS (Opsional)</label>
                     <input id="docUrlInput" type="url" placeholder="https://..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <!-- Blok Materi Multimedia: Link Tambahan, Gambar, Video, Audio -->
+                <div class="sm:col-span-2 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-bold text-purple-300">Lampiran Materi Pendukung (Opsional)</h2>
+                            <p class="text-[11px] text-slate-400">Dukung tautan eksternal serta file Gambar, Video, dan Audio (maks. 50 MB per file).</p>
+                        </div>
+                        <span class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-purple-500/15 text-purple-200 border border-purple-500/30">
+                            LINK • IMG • VIDEO • AUDIO
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="materialLinkInput" class="block text-xs font-semibold text-slate-300 mb-1">Link Materi Tambahan (URL)</label>
+                            <input id="materialLinkInput" type="url" placeholder="https://drive.google.com/... atau https://..."
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2 text-sm text-white" />
+                        </div>
+
+                        <div>
+                            <label for="materialLinkTitleInput" class="block text-xs font-semibold text-slate-300 mb-1">Label / Judul Link Materi</label>
+                            <input id="materialLinkTitleInput" type="text" placeholder="Contoh: Proposal Lengkap / Whitepaper"
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2 text-sm text-white" />
+                        </div>
+
+                        <div>
+                            <label for="imageFileInput" class="block text-xs font-semibold text-cyan-300 mb-1">Upload Gambar (JPG, PNG, WEBP, GIF)</label>
+                            <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 hover:file:bg-cyan-500/30 text-xs text-slate-300 px-2.5 py-2" />
+                            <div id="imagePreviewBox" class="mt-2 hidden"></div>
+                        </div>
+
+                        <div>
+                            <label for="videoFileInput" class="block text-xs font-semibold text-purple-300 mb-1">Upload Video (MP4, WEBM, OGG)</label>
+                            <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/ogg"
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-500/20 file:text-purple-200 hover:file:bg-purple-500/30 text-xs text-slate-300 px-2.5 py-2" />
+                            <div id="videoPreviewBox" class="mt-2 hidden"></div>
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label for="audioFileInput" class="block text-xs font-semibold text-emerald-300 mb-1">Upload Audio / Rekaman Suara (MP3, WAV, OGG, WEBM, M4A)</label>
+                            <input id="audioFileInput" type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac"
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/20 file:text-emerald-200 hover:file:bg-emerald-500/30 text-xs text-slate-300 px-2.5 py-2" />
+                            <div id="audioPreviewBox" class="mt-2 hidden"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -107,7 +154,7 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Jadwal Aktif & Harian</h2>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Jadwal & Materi Aktif</h2>
                     <p id="scheduleCounter" class="text-xs text-slate-400">Memuat jadwal...</p>
                 </div>
                 <div class="flex flex-wrap gap-1.5 text-xs">
@@ -132,10 +179,17 @@
         } from './js/config.js';
         import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
 
+        const MATERIAL_BUCKET = 'voting-materials';
+        const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+
         let allSchedules = [];
+        let materialsByScheduleId = new Map();
         let currentFilter = 'ALL';
         let isSubmitting = false;
         let isLoading = false;
+
+        // Track temporary object URLs to prevent memory leaks
+        const activeObjectUrls = new Set();
 
         const scheduleForm = document.getElementById('scheduleForm');
         const scheduleList = document.getElementById('scheduleList');
@@ -144,6 +198,65 @@
         const liveClock = document.getElementById('liveClock');
         const btnLangId = document.getElementById('btnLangId');
         const btnLangEn = document.getElementById('btnLangEn');
+
+        const imageFileInput = document.getElementById('imageFileInput');
+        const videoFileInput = document.getElementById('videoFileInput');
+        const audioFileInput = document.getElementById('audioFileInput');
+        const imagePreviewBox = document.getElementById('imagePreviewBox');
+        const videoPreviewBox = document.getElementById('videoPreviewBox');
+        const audioPreviewBox = document.getElementById('audioPreviewBox');
+
+        function clearObjectUrls() {
+            activeObjectUrls.forEach(url => {
+                try {
+                    URL.revokeObjectURL(url);
+                } catch {
+                    // Ignore revoked URL cleanup errors
+                }
+            });
+            activeObjectUrls.clear();
+        }
+
+        function resetMediaPreviews() {
+            clearObjectUrls();
+            [imagePreviewBox, videoPreviewBox, audioPreviewBox].forEach(box => {
+                box.innerHTML = '';
+                box.classList.add('hidden');
+            });
+        }
+
+        function bindMediaPreview(fileInput, previewBox, kind) {
+            fileInput.addEventListener('change', () => {
+                previewBox.innerHTML = '';
+                previewBox.classList.add('hidden');
+
+                const file = fileInput.files && fileInput.files[0];
+                if (!file) return;
+
+                if (file.size > MAX_MEDIA_BYTES) {
+                    formFeedback.className = 'text-xs text-rose-400';
+                    formFeedback.textContent = `Ukuran file "${file.name}" melebihi batas 50 MB.`;
+                    fileInput.value = '';
+                    return;
+                }
+
+                const objectUrl = URL.createObjectURL(file);
+                activeObjectUrls.add(objectUrl);
+                previewBox.classList.remove('hidden');
+
+                if (kind === 'image') {
+                    previewBox.innerHTML = `<img src="${escapeHtml(objectUrl)}" alt="Preview gambar materi" class="max-h-36 rounded-lg border border-slate-700 object-cover" />`;
+                } else if (kind === 'video') {
+                    previewBox.innerHTML = `<video src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full max-h-40 rounded-lg border border-slate-700 bg-black"></video>`;
+                } else if (kind === 'audio') {
+                    previewBox.innerHTML = `<audio src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full"></audio>`;
+                }
+            });
+        }
+
+        bindMediaPreview(imageFileInput, imagePreviewBox, 'image');
+        bindMediaPreview(videoFileInput, videoPreviewBox, 'video');
+        bindMediaPreview(audioFileInput, audioPreviewBox, 'audio');
 
         function syncLangButtons() {
             const lang = getLang();
@@ -181,6 +294,98 @@
             }
         }
 
+        function sanitizeFileName(name) {
+            return String(name || 'file')
+                .replace(/[^a-zA-Z0-9._-]/g, '_')
+                .slice(0, 80);
+        }
+
+        async function uploadMediaFile(scheduleId, materialType, file) {
+            const safeName = sanitizeFileName(file.name);
+            const storagePath = `${scheduleId}/${materialType.toLowerCase()}-${Date.now()}-${safeName}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from(MATERIAL_BUCKET)
+                .upload(storagePath, file, {
+                    contentType: file.type || undefined,
+                    upsert: false
+                });
+
+            if (uploadError) {
+                throw new Error(`Upload ${materialType.toLowerCase()} gagal: ${uploadError.message}`);
+            }
+
+            const { data: publicData } = supabase.storage
+                .from(MATERIAL_BUCKET)
+                .getPublicUrl(storagePath);
+
+            return {
+                publicUrl: publicData?.publicUrl || null,
+                storagePath,
+                mimeType: file.type || null
+            };
+        }
+
+        function renderMaterialAttachments(schedule) {
+            const extraMaterials = materialsByScheduleId.get(String(schedule.id)) || [];
+            const blocks = [];
+
+            if (schedule.document_url && isValidHttpUrl(schedule.document_url)) {
+                const safeHref = escapeHtml(schedule.document_url);
+                blocks.push(`
+                    <a href="${safeHref}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-200 border border-purple-500/30 hover:bg-purple-500/25">
+                        <span>Link Dokumen Utama</span>
+                    </a>
+                `);
+            }
+
+            for (const mat of extraMaterials) {
+                if (mat.material_type === 'LINK' && mat.media_url && isValidHttpUrl(mat.media_url)) {
+                    const safeHref = escapeHtml(mat.media_url);
+                    const safeLabel = escapeHtml(mat.title || mat.media_url);
+                    blocks.push(`
+                        <a href="${safeHref}" target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-200 border border-cyan-500/30 hover:bg-cyan-500/25">
+                            <span>Link: ${safeLabel}</span>
+                        </a>
+                    `);
+                } else if (mat.material_type === 'IMAGE' && mat.media_url) {
+                    const safeSrc = escapeHtml(mat.media_url);
+                    const safeTitle = escapeHtml(mat.title || 'Gambar Materi');
+                    blocks.push(`
+                        <div class="w-full pt-1">
+                            <div class="text-[11px] text-cyan-300 mb-1">${safeTitle}</div>
+                            <img src="${safeSrc}" alt="${safeTitle}" loading="lazy"
+                                class="w-full max-h-48 object-cover rounded-lg border border-slate-800" />
+                        </div>
+                    `);
+                } else if (mat.material_type === 'VIDEO' && mat.media_url) {
+                    const safeSrc = escapeHtml(mat.media_url);
+                    const safeTitle = escapeHtml(mat.title || 'Video Materi');
+                    blocks.push(`
+                        <div class="w-full pt-1">
+                            <div class="text-[11px] text-purple-300 mb-1">${safeTitle}</div>
+                            <video src="${safeSrc}" controls preload="metadata"
+                                class="w-full max-h-48 rounded-lg border border-slate-800 bg-black"></video>
+                        </div>
+                    `);
+                } else if (mat.material_type === 'AUDIO' && mat.media_url) {
+                    const safeSrc = escapeHtml(mat.media_url);
+                    const safeTitle = escapeHtml(mat.title || 'Audio Materi');
+                    blocks.push(`
+                        <div class="w-full pt-1">
+                            <div class="text-[11px] text-emerald-300 mb-1">${safeTitle}</div>
+                            <audio src="${safeSrc}" controls preload="metadata" class="w-full"></audio>
+                        </div>
+                    `);
+                }
+            }
+
+            if (!blocks.length) return '';
+            return `<div class="pt-2 flex flex-wrap items-center gap-1.5">${blocks.join('')}</div>`;
+        }
+
         function renderSchedules() {
             const enriched = allSchedules.map(item => ({
                 ...item,
@@ -205,6 +410,7 @@
                 const endStr = new Date(item.end_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
                 const safeId = escapeHtml(String(item.id));
                 const encodedId = encodeURIComponent(String(item.id));
+                const mediaHtml = renderMaterialAttachments(item);
 
                 return `
                     <article class="bg-slate-950/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
@@ -213,7 +419,8 @@
                                 <h3 class="font-bold text-sm sm:text-base text-white leading-snug">${escapeHtml(item.title)}</h3>
                                 ${renderBadge(item.computedStatus)}
                             </div>
-                            <p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(item.description)}</p>
+                            <p class="text-xs text-slate-300 whitespace-pre-line">${escapeHtml(item.description)}</p>
+                            ${mediaHtml}
                             <div class="text-[11px] font-mono text-cyan-300/90 space-y-0.5 pt-1">
                                 <div>Mulai  : ${escapeHtml(startStr)}</div>
                                 <div>Selesai: ${escapeHtml(endStr)}</div>
@@ -224,7 +431,6 @@
                         <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex flex-wrap gap-1.5">
                                 <a href="voting.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 font-semibold">Vote</a>
-                                <a href="materi.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 font-semibold">Materi</a>
                                 <a href="kesimpulan.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Hasil</a>
                             </div>
                             <div class="flex items-center gap-1">
@@ -257,8 +463,18 @@
             document.querySelectorAll('.delete-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     const id = btn.getAttribute('data-delete-id');
-                    if (!confirm('Hapus jadwal ini beserta data suara terkait?')) return;
+                    if (!confirm('Hapus jadwal beserta materi dan data suara terkait?')) return;
                     btn.disabled = true;
+
+                    const attachedMaterials = materialsByScheduleId.get(String(id)) || [];
+                    const storagePaths = attachedMaterials
+                        .map(m => m.storage_path)
+                        .filter(Boolean);
+
+                    if (storagePaths.length > 0) {
+                        await supabase.storage.from(MATERIAL_BUCKET).remove(storagePaths);
+                    }
+
                     const { error } = await supabase.from('voting_schedules').delete().eq('id', id);
                     if (error) {
                         btn.disabled = false;
@@ -266,7 +482,7 @@
                         formFeedback.textContent = 'Gagal menghapus: ' + error.message;
                     } else {
                         formFeedback.className = 'text-xs text-emerald-400';
-                        formFeedback.textContent = 'Jadwal berhasil dihapus.';
+                        formFeedback.textContent = 'Jadwal dan materi terkait berhasil dihapus.';
                         await loadSchedules();
                     }
                 });
@@ -277,17 +493,28 @@
             if (isLoading) return;
             isLoading = true;
             try {
-                const { data, error } = await supabase
-                    .from('voting_schedules')
-                    .select('*')
-                    .order('start_time', { ascending: true });
+                const [schedRes, matRes] = await Promise.all([
+                    supabase.from('voting_schedules').select('*').order('start_time', { ascending: true }),
+                    supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true })
+                ]);
 
-                if (error) {
+                if (schedRes.error) {
                     scheduleCounter.textContent = 'Error memuat jadwal';
-                    scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(error.message)}</div>`;
+                    scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(schedRes.error.message)}</div>`;
                     return;
                 }
-                allSchedules = data || [];
+
+                const grouped = new Map();
+                if (!matRes.error && Array.isArray(matRes.data)) {
+                    for (const mat of matRes.data) {
+                        const key = String(mat.schedule_id);
+                        if (!grouped.has(key)) grouped.set(key, []);
+                        grouped.get(key).push(mat);
+                    }
+                }
+
+                allSchedules = schedRes.data || [];
+                materialsByScheduleId = grouped;
                 renderSchedules();
             } finally {
                 isLoading = false;
@@ -304,13 +531,19 @@
             const endRaw = document.getElementById('endTimeInput').value;
             const rewardVal = parseFloat(document.getElementById('rewardInput').value || '0');
             const docUrl = document.getElementById('docUrlInput').value.trim() || null;
+            const extraLink = document.getElementById('materialLinkInput').value.trim() || null;
+            const extraLinkTitle = document.getElementById('materialLinkTitleInput').value.trim() || null;
+
+            const imageFile = imageFileInput.files && imageFileInput.files[0] ? imageFileInput.files[0] : null;
+            const videoFile = videoFileInput.files && videoFileInput.files[0] ? videoFileInput.files[0] : null;
+            const audioFile = audioFileInput.files && audioFileInput.files[0] ? audioFileInput.files[0] : null;
 
             const startDate = new Date(startRaw);
             const endDate = new Date(endRaw);
 
             if (!title || !description) {
                 formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = 'Judul dan ringkasan materi wajib diisi.';
+                formFeedback.textContent = 'Judul dan ringkasan pokok materi wajib diisi.';
                 return;
             }
 
@@ -320,16 +553,23 @@
                 return;
             }
 
-            if (!isValidHttpUrl(docUrl)) {
+            if (!isValidHttpUrl(docUrl) || !isValidHttpUrl(extraLink)) {
                 formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = 'Link dokumen harus diawali http:// atau https://.';
+                formFeedback.textContent = 'Semua link wajib diawali http:// atau https://.';
+                return;
+            }
+
+            const mediaFiles = [imageFile, videoFile, audioFile].filter(Boolean);
+            if (mediaFiles.some(f => f.size > MAX_MEDIA_BYTES)) {
+                formFeedback.className = 'text-xs text-rose-400';
+                formFeedback.textContent = 'Setiap file gambar, video, atau audio maksimal 50 MB.';
                 return;
             }
 
             isSubmitting = true;
             const btn = document.getElementById('submitScheduleBtn');
             btn.disabled = true;
-            btn.textContent = 'Menyimpan...';
+            btn.textContent = 'Menyimpan & Mengunggah...';
 
             const { data: createdSchedule, error } = await supabase
                 .from('voting_schedules')
@@ -344,26 +584,121 @@
                 .select()
                 .single();
 
-            isSubmitting = false;
-            btn.disabled = false;
-            btn.textContent = '+ Simpan & Umumkan Jadwal';
-
             if (error || !createdSchedule) {
+                isSubmitting = false;
+                btn.disabled = false;
+                btn.textContent = '+ Simpan & Umumkan Jadwal';
                 formFeedback.className = 'text-xs text-rose-400';
                 formFeedback.textContent = 'Gagal menyimpan: ' + (error?.message || 'Unknown error');
                 return;
             }
 
+            const materialRows = [{
+                schedule_id: createdSchedule.id,
+                material_type: 'DESCRIPTION',
+                title: 'Deskripsi Pokok Materi',
+                content_text: description,
+                media_url: null,
+                storage_path: null,
+                mime_type: 'text/plain',
+                sort_order: 1
+            }];
+
+            if (extraLink) {
+                materialRows.push({
+                    schedule_id: createdSchedule.id,
+                    material_type: 'LINK',
+                    title: extraLinkTitle || 'Tautan Materi',
+                    content_text: null,
+                    media_url: extraLink,
+                    storage_path: null,
+                    mime_type: 'text/uri-list',
+                    sort_order: 2
+                });
+            }
+
+            const uploadedPaths = [];
+            try {
+                if (imageFile) {
+                    const uploaded = await uploadMediaFile(createdSchedule.id, 'IMAGE', imageFile);
+                    if (uploaded.storagePath) uploadedPaths.push(uploaded.storagePath);
+                    materialRows.push({
+                        schedule_id: createdSchedule.id,
+                        material_type: 'IMAGE',
+                        title: imageFile.name,
+                        content_text: null,
+                        media_url: uploaded.publicUrl,
+                        storage_path: uploaded.storagePath,
+                        mime_type: uploaded.mimeType,
+                        sort_order: 3
+                    });
+                }
+
+                if (videoFile) {
+                    const uploaded = await uploadMediaFile(createdSchedule.id, 'VIDEO', videoFile);
+                    if (uploaded.storagePath) uploadedPaths.push(uploaded.storagePath);
+                    materialRows.push({
+                        schedule_id: createdSchedule.id,
+                        material_type: 'VIDEO',
+                        title: videoFile.name,
+                        content_text: null,
+                        media_url: uploaded.publicUrl,
+                        storage_path: uploaded.storagePath,
+                        mime_type: uploaded.mimeType,
+                        sort_order: 4
+                    });
+                }
+
+                if (audioFile) {
+                    const uploaded = await uploadMediaFile(createdSchedule.id, 'AUDIO', audioFile);
+                    if (uploaded.storagePath) uploadedPaths.push(uploaded.storagePath);
+                    materialRows.push({
+                        schedule_id: createdSchedule.id,
+                        material_type: 'AUDIO',
+                        title: audioFile.name,
+                        content_text: null,
+                        media_url: uploaded.publicUrl,
+                        storage_path: uploaded.storagePath,
+                        mime_type: uploaded.mimeType,
+                        sort_order: 5
+                    });
+                }
+
+                const { error: matError } = await supabase
+                    .from('schedule_materials')
+                    .insert(materialRows);
+
+                if (matError) {
+                    throw new Error(`Gagal menyimpan data materi: ${matError.message}`);
+                }
+            } catch (mediaErr) {
+                if (uploadedPaths.length > 0) {
+                    await supabase.storage.from(MATERIAL_BUCKET).remove(uploadedPaths);
+                }
+                await supabase.from('voting_schedules').delete().eq('id', createdSchedule.id);
+                isSubmitting = false;
+                btn.disabled = false;
+                btn.textContent = '+ Simpan & Umumkan Jadwal';
+                formFeedback.className = 'text-xs text-rose-400';
+                formFeedback.textContent = mediaErr.message || 'Gagal memproses lampiran materi.';
+                return;
+            }
+
+            isSubmitting = false;
+            btn.disabled = false;
+            btn.textContent = '+ Simpan & Umumkan Jadwal';
+
             scheduleForm.reset();
+            resetMediaPreviews();
             await loadSchedules();
 
             const teleResult = await sendTelegramScheduleAnnouncement(createdSchedule);
             if (teleResult?.ok) {
                 formFeedback.className = 'text-xs text-emerald-400';
-                formFeedback.textContent = 'Jadwal tersimpan & pengumuman tema + jadwal terkirim ke Telegram.';
+                formFeedback.textContent = 'Jadwal & materi tersimpan + pengumuman terkirim ke Telegram.';
             } else {
                 formFeedback.className = 'text-xs text-amber-300';
-                formFeedback.textContent = `Jadwal tersimpan. Telegram belum terkirim (${teleResult?.reason || 'gagal'}).`;
+                formFeedback.textContent = `Jadwal & materi tersimpan. Telegram belum terkirim (${teleResult?.reason || 'gagal'}).`;
             }
         });
 
@@ -397,6 +732,9 @@
         const unsubscribeSchedules = subscribeTableChanges('rt-jadwal-page', 'voting_schedules', () => {
             loadSchedules();
         });
+        const unsubscribeMaterials = subscribeTableChanges('rt-jadwal-materials', 'schedule_materials', () => {
+            loadSchedules();
+        });
 
         const clockInterval = setInterval(updateClock, 1000);
         const statusInterval = setInterval(renderSchedules, 15000);
@@ -404,8 +742,12 @@
         function cleanup() {
             clearInterval(clockInterval);
             clearInterval(statusInterval);
+            clearObjectUrls();
             if (typeof unsubscribeSchedules === 'function') {
                 unsubscribeSchedules();
+            }
+            if (typeof unsubscribeMaterials === 'function') {
+                unsubscribeMaterials();
             }
         }
 
