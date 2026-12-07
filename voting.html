@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bilik Suara Web3 - 5 Tingkatan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
+    <header class="sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-neoncyan animate-pulse"></span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_voting">Bilik Suara</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">WEB3 VOTE</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <button id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
+                <button id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+                <a href="kesimpulan.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_conclusion">Kesimpulan</a>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_portal">Portal Utama</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+        <!-- Mode Mandiri: Pilih Jadwal -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="scheduleSelect" class="text-xs font-semibold text-cyan-300" data-i18n="select_schedule">
+                    -- Pilih Jadwal Voting (Mode Mandiri) --
+                </label>
+                <span id="scheduleStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300">-</span>
+            </div>
+            <select id="scheduleSelect"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                <option value="">Memuat jadwal...</option>
+            </select>
+
+            <!-- Ringkasan Materi Jadwal -->
+            <div id="scheduleInfoBox" class="hidden bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                <h1 id="voteScheduleTitle" class="font-bold text-base text-white"></h1>
+                <p id="voteScheduleDesc" class="text-xs sm:text-sm text-slate-300 whitespace-pre-line"></p>
+            </div>
+        </section>
+
+        <!-- Identitas Pemilih -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-cyan-300">1. Identitas Anggota Pemilih</h2>
+                <a href="anggota.html" class="text-xs text-purple-300 underline">+ Kelola Anggota</a>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Pilih Anggota Terdaftar</label>
+                    <select id="memberSelect"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2.5 text-sm text-white">
+                        <option value="">-- Pilih Kode & Nama Anggota --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Tx Hash / Bukti Web3 (Opsional)</label>
+                    <input id="txHashInput" type="text" placeholder="0x... (opsional)"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2.5 text-sm text-white font-mono" />
+                </div>
+            </div>
+
+            <div id="voterLockBanner" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm"></div>
+        </section>
+
+        <!-- Panel Pemilihan Utama & 5 Tingkatan (Draf Bebas Ulang) -->
+        <section id="boothSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">2. Pilihan Utama & 5 Tingkatan</h2>
+                    <p class="text-xs text-slate-400">Tingkat 1 = Tertinggi/Paling Kuat | Tingkat 5 = Terendah. Bebas diubah sebelum Konfirmasi Akhir.</p>
+                </div>
+                <button type="button" id="resetDraftBtn"
+                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-semibold"
+                    data-i18n="btn_reset_draft">
+                    Ulangi Pilihan
+                </button>
+            </div>
+
+            <!-- 3 Tombol Pilihan Utama -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button type="button" data-choice="AGREE"
+                    class="choice-btn p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-900/30 text-left transition">
+                    <div class="text-xs font-mono text-emerald-400">OPSI A (+1 s/d +5)</div>
+                    <div class="text-base font-extrabold text-emerald-200 mt-0.5" data-i18n="choice_agree">SETUJU</div>
+                </button>
+
+                <button type="button" data-choice="NEUTRAL"
+                    class="choice-btn p-4 rounded-xl border border-amber-500/30 bg-amber-950/20 hover:bg-amber-900/30 text-left transition">
+                    <div class="text-xs font-mono text-amber-400">OPSI B (BOBOT 0)</div>
+                    <div class="text-base font-extrabold text-amber-200 mt-0.5" data-i18n="choice_neutral">NETRAL</div>
+                </button>
+
+                <button type="button" data-choice="DISAGREE"
+                    class="choice-btn p-4 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-900/30 text-left transition">
+                    <div class="text-xs font-mono text-rose-400">OPSI C (-1 s/d -5)</div>
+                    <div class="text-base font-extrabold text-rose-200 mt-0.5" data-i18n="choice_disagree">TIDAK SETUJU</div>
+                </button>
+            </div>
+
+            <!-- Daftar 5 Tingkatan (Muncul Setelah Pilihan Utama Dipilih) -->
+            <div id="levelsContainer" class="hidden space-y-3 pt-2 border-t border-slate-800">
+                <div class="text-xs font-semibold text-purple-300 uppercase tracking-wider">
+                    3. Pilih Tingkatan (1 = Paling Tinggi, 5 = Paling Rendah)
+                </div>
+                <div id="levelsGrid" class="grid grid-cols-1 gap-2.5"></div>
+            </div>
+
+            <!-- Kotak Pratinjau Draf & Tombol Konfirmasi Akhir -->
+            <div id="draftSummaryBox" class="hidden bg-slate-950 border border-cyan-500/40 rounded-2xl p-4 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">Ringkasan Draf Suara (Belum Terkunci)</span>
+                    <span id="draftWeightBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-purple-500/20 text-purple-200 border border-purple-500/40"></span>
+                </div>
+
+                <div id="draftSummaryText" class="text-sm text-white font-semibold"></div>
+                <p class="text-xs text-amber-300/90" data-i18n="warn_irreversible">
+                    Perhatian: Setelah dikonfirmasi, suara dikunci permanen dan tidak dapat diubah.
+                </p>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span id="submitVoteStatus" class="text-xs"></span>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="changeSelectionBtn"
+                            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700">
+                            Ubah / Ulangi Lagi
+                        </button>
+                        <button type="button" id="confirmFinalVoteBtn"
+                            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-cyan-500/20"
+                            data-i18n="btn_confirm_final">
+                            Konfirmasi & Kunci Suara
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { supabase, VOTE_CONFIG, getScheduleStatus, getScheduleIdFromUrl } from './js/config.js';
+        import { setLang, applyTranslations, t } from './js/i18n.js';
+
+        let schedules = [];
+        let members = [];
+        let selectedSchedule = null;
+        let selectedMember = null;
+        let alreadyVoted = false;
+
+        // State Draf (Bebas diubah selama belum klik Konfirmasi Akhir)
+        let draftChoice = null; // 'AGREE' | 'NEUTRAL' | 'DISAGREE'
+        let draftLevel = null;  // 1..5
+
+        const scheduleSelect = document.getElementById('scheduleSelect');
+        const memberSelect = document.getElementById('memberSelect');
+        const levelsContainer = document.getElementById('levelsContainer');
+        const levelsGrid = document.getElementById('levelsGrid');
+        const draftSummaryBox = document.getElementById('draftSummaryBox');
+        const voterLockBanner = document.getElementById('voterLockBanner');
+        const boothSection = document.getElementById('boothSection');
+        const submitVoteStatus = document.getElementById('submitVoteStatus');
+
+        const LEVEL_KEYS = {
+            AGREE: {
+                1: 'agree_lvl_1',
+                2: 'agree_lvl_2',
+                3: 'agree_lvl_3',
+                4: 'agree_lvl_4',
+                5: 'agree_lvl_5'
+            },
+            NEUTRAL: {
+                1: 'neutral_lvl_1',
+                2: 'neutral_lvl_2',
+                3: 'neutral_lvl_3',
+                4: 'neutral_lvl_4',
+                5: 'neutral_lvl_5'
+            },
+            DISAGREE: {
+                1: 'disagree_lvl_1',
+                2: 'disagree_lvl_2',
+                3: 'disagree_lvl_3',
+                4: 'disagree_lvl_4',
+                5: 'disagree_lvl_5'
+            }
+        };
+
+        function getChoiceLabel(choice) {
+            if (choice === 'AGREE') return t('choice_agree');
+            if (choice === 'NEUTRAL') return t('choice_neutral');
+            if (choice === 'DISAGREE') return t('choice_disagree');
+            return '';
+        }
+
+        function resetDraft() {
+            draftChoice = null;
+            draftLevel = null;
+            submitVoteStatus.textContent = '';
+
+            document.querySelectorAll('.choice-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-cyan-400', 'scale-[1.01]');
+            });
+
+            levelsContainer.classList.add('hidden');
+            levelsGrid.innerHTML = '';
+            draftSummaryBox.classList.add('hidden');
+        }
+
+        function renderLevels() {
+            if (!draftChoice) {
+                levelsContainer.classList.add('hidden');
+                return;
+            }
+
+            levelsContainer.classList.remove('hidden');
+            const weights = VOTE_CONFIG[draftChoice].weights;
+
+            levelsGrid.innerHTML = [1, 2, 3, 4, 5].map(lvl => {
+                const isSelected = draftLevel === lvl;
+                const weight = weights[lvl];
+                const sign = weight > 0 ? `+${weight}` : `${weight}`;
+                const activeClass = isSelected
+                    ? 'border-cyan-400 bg-cyan-500/20 ring-2 ring-cyan-400/60'
+                    : 'border-slate-800 bg-slate-950 hover:border-purple-500/50';
+
+                return `
+                    <button type="button" data-level="${lvl}"
+                        class="level-btn w-full p-3.5 rounded-xl border ${activeClass} flex items-center justify-between gap-3 text-left transition">
+                        <span class="text-xs sm:text-sm font-semibold text-white">${t(LEVEL_KEYS[draftChoice][lvl])}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-900 text-cyan-300 border border-slate-700">
+                            Skor: ${sign}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            document.querySelectorAll('.level-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    draftLevel = parseInt(btn.getAttribute('data-level'), 10);
+                    renderLevels();
+                    renderDraftSummary();
+                });
+            });
+        }
+
+        function renderDraftSummary() {
+            if (!draftChoice || !draftLevel) {
+                draftSummaryBox.classList.add('hidden');
+                return;
+            }
+
+            const weight = VOTE_CONFIG[draftChoice].weights[draftLevel];
+            const sign = weight > 0 ? `+${weight}` : `${weight}`;
+            const levelText = t(LEVEL_KEYS[draftChoice][draftLevel]);
+
+            draftSummaryBox.classList.remove('hidden');
+            document.getElementById('draftWeightBadge').textContent = `Bobot Skor: ${sign}`;
+            document.getElementById('draftSummaryText').textContent =
+                `Pilihan Utama: ${getChoiceLabel(draftChoice)}  •  Tingkatan: ${levelText}`;
+        }
+
+        async function checkExistingVoteAndLock() {
+            alreadyVoted = false;
+            voterLockBanner.classList.add('hidden');
+            boothSection.classList.remove('opacity-50', 'pointer-events-none');
+
+            const scheduleId = scheduleSelect.value;
+            const memberId = memberSelect.value;
+            selectedSchedule = schedules.find(s => s.id === scheduleId) || null;
+            selectedMember = members.find(m => m.id === memberId) || null;
+
+            const infoBox = document.getElementById('scheduleInfoBox');
+            const badge = document.getElementById('scheduleStatusBadge');
+
+            if (selectedSchedule) {
+                infoBox.classList.remove('hidden');
+                document.getElementById('voteScheduleTitle').textContent = selectedSchedule.title;
+                document.getElementById('voteScheduleDesc').textContent = selectedSchedule.description;
+
+                const st = getScheduleStatus(selectedSchedule.start_time, selectedSchedule.end_time);
+                if (st === 'ACTIVE') {
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                    badge.textContent = t('status_active');
+                } else if (st === 'UPCOMING') {
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    badge.textContent = t('status_upcoming');
+                } else {
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-700 text-slate-300 border border-slate-600';
+                    badge.textContent = t('status_ended');
+                }
+
+                if (st !== 'ACTIVE') {
+                    voterLockBanner.classList.remove('hidden');
+                    voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-amber-500/10 border-amber-500/40 text-amber-200';
+                    voterLockBanner.textContent = `Jadwal ini berstatus ${badge.textContent}. Pemungutan suara hanya terbuka saat status BERLANGSUNG.`;
+                    boothSection.classList.add('opacity-50', 'pointer-events-none');
+                    return;
+                }
+            } else {
+                infoBox.classList.add('hidden');
+                badge.textContent = '-';
+            }
+
+            if (!selectedSchedule || !selectedMember) return;
+
+            if (selectedMember.status !== 'ACTIVE') {
+                voterLockBanner.classList.remove('hidden');
+                voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-rose-500/10 border-rose-500/40 text-rose-200';
+                voterLockBanner.textContent = `Anggota ${selectedMember.member_code} sedang berstatus ${selectedMember.status} dan tidak dapat memberikan suara.`;
+                boothSection.classList.add('opacity-50', 'pointer-events-none');
+                return;
+            }
+
+            const { data, error } = await supabase
+                .from('votes')
+                .select('id, main_choice, intensity_level, weight_score, voted_at')
+                .eq('schedule_id', selectedSchedule.id)
+                .eq('member_id', selectedMember.id)
+                .maybeSingle();
+
+            if (!error && data) {
+                alreadyVoted = true;
+                resetDraft();
+                voterLockBanner.classList.remove('hidden');
+                voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-cyan-500/10 border-cyan-500/40 text-cyan-200';
+                voterLockBanner.textContent =
+                    `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} - Tingkat ${data.intensity_level}, Skor ${data.weight_score}].`;
+                boothSection.classList.add('opacity-50', 'pointer-events-none');
+            }
+        }
+
+        document.querySelectorAll('.choice-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (alreadyVoted) return;
+                draftChoice = btn.getAttribute('data-choice');
+                draftLevel = null; // Reset level saat ganti pilihan utama
+                draftSummaryBox.classList.add('hidden');
+                submitVoteStatus.textContent = '';
+
+                document.querySelectorAll('.choice-btn').forEach(b => {
+                    b.classList.remove('ring-2', 'ring-cyan-400', 'scale-[1.01]');
+                });
+                btn.classList.add('ring-2', 'ring-cyan-400', 'scale-[1.01]');
+                renderLevels();
+            });
+        });
+
+        document.getElementById('resetDraftBtn').addEventListener('click', resetDraft);
+        document.getElementById('changeSelectionBtn').addEventListener('click', () => {
+            draftLevel = null;
+            draftSummaryBox.classList.add('hidden');
+            submitVoteStatus.textContent = '';
+            renderLevels();
+        });
+
+        document.getElementById('confirmFinalVoteBtn').addEventListener('click', async () => {
+            if (alreadyVoted) return;
+            if (!selectedSchedule) {
+                submitVoteStatus.className = 'text-xs text-rose-400';
+                submitVoteStatus.textContent = 'Silakan pilih jadwal voting terlebih dahulu.';
+                return;
+            }
+            if (!selectedMember) {
+                submitVoteStatus.className = 'text-xs text-rose-400';
+                submitVoteStatus.textContent = 'Silakan pilih anggota pemilih terlebih dahulu.';
+                return;
+            }
+            if (!draftChoice || !draftLevel) {
+                submitVoteStatus.className = 'text-xs text-rose-400';
+                submitVoteStatus.textContent = 'Pilih opsi utama dan tingkatan 1–5 terlebih dahulu.';
+                return;
+            }
+
+            const confirmBtn = document.getElementById('confirmFinalVoteBtn');
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Mengunci Suara...';
+
+            const weightScore = VOTE_CONFIG[draftChoice].weights[draftLevel];
+            const txHash = document.getElementById('txHashInput').value.trim() || null;
+
+            const { error } = await supabase.from('votes').insert([{
+                schedule_id: selectedSchedule.id,
+                member_id: selectedMember.id,
+                main_choice: draftChoice,
+                intensity_level: draftLevel,
+                weight_score: weightScore,
+                tx_hash: txHash
+            }]);
+
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = t('btn_confirm_final');
+
+            if (error) {
+                submitVoteStatus.className = 'text-xs text-rose-400';
+                if (error.code === '23505') {
+                    submitVoteStatus.textContent = 'Gagal: Anggota ini sudah mengunci suara pada jadwal ini (1x saja).';
+                    await checkExistingVoteAndLock();
+                } else {
+                    submitVoteStatus.textContent = 'Gagal menyimpan suara: ' + error.message;
+                }
+                return;
+            }
+
+            submitVoteStatus.className = 'text-xs text-emerald-400';
+            submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen!';
+            await checkExistingVoteAndLock();
+        });
+
+        scheduleSelect.addEventListener('change', async () => {
+            resetDraft();
+            await checkExistingVoteAndLock();
+        });
+
+        memberSelect.addEventListener('change', async () => {
+            resetDraft();
+            await checkExistingVoteAndLock();
+        });
+
+        async function init() {
+            const [schedRes, memRes] = await Promise.all([
+                supabase.from('voting_schedules').select('*').order('start_time', { ascending: false }),
+                supabase.from('members').select('*').order('member_code', { ascending: true })
+            ]);
+
+            schedules = schedRes.data || [];
+            members = memRes.data || [];
+
+            const urlId = getScheduleIdFromUrl();
+            scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
+                schedules.map(s => `<option value="${s.id}">${s.title}</option>`).join('');
+
+            if (urlId && schedules.some(s => s.id === urlId)) {
+                scheduleSelect.value = urlId;
+            } else if (schedules.length > 0) {
+                scheduleSelect.value = schedules[0].id;
+            }
+
+            memberSelect.innerHTML = `<option value="">-- Pilih Kode & Nama Anggota --</option>` +
+                members.map(m => `<option value="${m.id}">${m.member_code} — ${m.full_name} (${m.status})</option>`).join('');
+
+            await checkExistingVoteAndLock();
+        }
+
+        document.getElementById('btnLangId').addEventListener('click', () => {
+            setLang('id');
+            renderLevels();
+            renderDraftSummary();
+            checkExistingVoteAndLock();
+        });
+        document.getElementById('btnLangEn').addEventListener('click', () => {
+            setLang('en');
+            renderLevels();
+            renderDraftSummary();
+            checkExistingVoteAndLock();
+        });
+
+        applyTranslations();
+        init();
+    </script>
+</body>
+</html>
