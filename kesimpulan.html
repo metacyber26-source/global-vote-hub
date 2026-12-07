@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kesimpulan Voting - Web3 Governance</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
+    <header class="sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-neonpurple"></span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-purple-300" data-i18n="nav_conclusion">Kesimpulan</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
+                <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+                <a href="berita-acara.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300" data-i18n="nav_minutes">Berita Acara</a>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_portal">Portal Utama</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4">
+            <label for="scheduleSelect" class="block text-xs font-semibold text-cyan-300 mb-1.5" data-i18n="select_schedule">
+                -- Pilih Jadwal Voting (Mode Mandiri) --
+            </label>
+            <select id="scheduleSelect"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                <option value="">Memuat jadwal...</option>
+            </select>
+        </section>
+
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-5 sm:p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                    <h1 id="concTitle" class="text-lg sm:text-xl font-bold text-white">-</h1>
+                    <p id="concSubtitle" class="text-xs text-slate-400">Kalkulasi bobot 5 tingkatan secara terisolasi per jadwal.</p>
+                </div>
+                <span id="concBadge" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-800 text-slate-200">-</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-4">
+                    <div class="text-xs font-bold text-emerald-300">SETUJU</div>
+                    <div id="agreeCountText" class="text-2xl font-extrabold text-white mt-1">0 suara</div>
+                    <div id="agreeScoreText" class="text-xs font-mono text-emerald-400 mt-0.5">Skor: 0</div>
+                </div>
+
+                <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-4">
+                    <div class="text-xs font-bold text-amber-300">NETRAL</div>
+                    <div id="neutralCountText" class="text-2xl font-extrabold text-white mt-1">0 suara</div>
+                    <div id="neutralScoreText" class="text-xs font-mono text-amber-400 mt-0.5">Skor: 0</div>
+                </div>
+
+                <div class="bg-slate-950 border border-rose-500/30 rounded-xl p-4">
+                    <div class="text-xs font-bold text-rose-300">TIDAK SETUJU</div>
+                    <div id="disagreeCountText" class="text-2xl font-extrabold text-white mt-1">0 suara</div>
+                    <div id="disagreeScoreText" class="text-xs font-mono text-rose-400 mt-0.5">Skor: 0</div>
+                </div>
+            </div>
+
+            <div class="bg-slate-950 border border-cyan-500/30 rounded-2xl p-4 sm:p-5 space-y-2">
+                <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">Kesimpulan Hasil Voting</div>
+                <p id="conclusionSummary" class="text-sm sm:text-base font-semibold text-white leading-relaxed">-</p>
+                <div id="netScoreDetail" class="text-xs font-mono text-slate-400"></div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { supabase, getScheduleIdFromUrl, escapeHtml, subscribeTableChanges } from './js/config.js';
+        import { setLang, applyTranslations, t } from './js/i18n.js';
+
+        let schedules = [];
+        const scheduleSelect = document.getElementById('scheduleSelect');
+
+        async function calculateConclusion() {
+            const id = scheduleSelect.value;
+            const sched = schedules.find(s => s.id === id);
+            if (!sched) return;
+
+            document.getElementById('concTitle').textContent = sched.title;
+
+            const { data: votes, error } = await supabase
+                .from('votes')
+                .select('main_choice, intensity_level, weight_score')
+                .eq('schedule_id', sched.id);
+
+            if (error) {
+                document.getElementById('conclusionSummary').textContent = `Gagal menghitung: ${error.message}`;
+                return;
+            }
+
+            const list = votes || [];
+            const agreeVotes = list.filter(v => v.main_choice === 'AGREE');
+            const neutralVotes = list.filter(v => v.main_choice === 'NEUTRAL');
+            const disagreeVotes = list.filter(v => v.main_choice === 'DISAGREE');
+
+            const agreeScore = agreeVotes.reduce((s, v) => s + Number(v.weight_score || 0), 0);
+            const neutralScore = neutralVotes.reduce((s, v) => s + Number(v.weight_score || 0), 0);
+            const disagreeScore = disagreeVotes.reduce((s, v) => s + Number(v.weight_score || 0), 0);
+            const totalNetScore = agreeScore + neutralScore + disagreeScore;
+
+            document.getElementById('agreeCountText').textContent = `${agreeVotes.length} suara`;
+            document.getElementById('agreeScoreText').textContent = `Skor: +${agreeScore}`;
+
+            document.getElementById('neutralCountText').textContent = `${neutralVotes.length} suara`;
+            document.getElementById('neutralScoreText').textContent = `Skor: ${neutralScore}`;
+
+            document.getElementById('disagreeCountText').textContent = `${disagreeVotes.length} suara`;
+            document.getElementById('disagreeScoreText').textContent = `Skor: ${disagreeScore}`;
+
+            const badge = document.getElementById('concBadge');
+            let decision = 'BELUM ADA SUARA';
+            let summary = `Belum ada suara masuk pada jadwal "${sched.title}".`;
+
+            if (list.length > 0) {
+                if (totalNetScore > 0) {
+                    decision = 'DITERIMA / DISETUJUI';
+                    badge.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                    summary = `Proposal "${sched.title}" DISETUJUI dengan total skor bersih +${totalNetScore} dari ${list.length} suara sah.`;
+                } else if (totalNetScore < 0) {
+                    decision = 'DITOLAK';
+                    badge.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                    summary = `Proposal "${sched.title}" DITOLAK dengan total skor bersih ${totalNetScore} dari ${list.length} suara sah.`;
+                } else {
+                    decision = 'SEIMBANG (SKOR 0)';
+                    badge.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    summary = `Hasil voting "${sched.title}" SEIMBANG (skor bersih 0) dari ${list.length} suara sah.`;
+                }
+            } else {
+                badge.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-800 text-slate-300 border border-slate-700';
+            }
+
+            badge.textContent = decision;
+            document.getElementById('conclusionSummary').textContent = summary;
+            document.getElementById('netScoreDetail').textContent =
+                `Total Partisipan: ${list.length} | Skor Setuju: +${agreeScore} | Skor Tidak Setuju: ${disagreeScore} | Skor Bersih: ${totalNetScore > 0 ? `+${totalNetScore}` : totalNetScore}`;
+        }
+
+        async function init() {
+            const { data } = await supabase
+                .from('voting_schedules')
+                .select('*')
+                .order('start_time', { ascending: false });
+
+            schedules = data || [];
+            const urlId = getScheduleIdFromUrl();
+            scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
+                schedules.map(s => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
+
+            if (urlId && schedules.some(s => s.id === urlId)) {
+                scheduleSelect.value = urlId;
+            } else if (schedules.length > 0) {
+                scheduleSelect.value = schedules[0].id;
+            }
+
+            await calculateConclusion();
+        }
+
+        scheduleSelect.addEventListener('change', calculateConclusion);
+        document.getElementById('btnLangId').addEventListener('click', () => { setLang('id'); calculateConclusion(); });
+        document.getElementById('btnLangEn').addEventListener('click', () => { setLang('en'); calculateConclusion(); });
+
+        const unsubVotes = subscribeTableChanges('rt-kesimpulan-votes', 'votes', calculateConclusion);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') calculateConclusion();
+        });
+        window.addEventListener('focus', calculateConclusion);
+        window.addEventListener('beforeunload', unsubVotes);
+
+        applyTranslations();
+        init();
+    </script>
+</body>
+</html>
