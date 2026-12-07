@@ -59,37 +59,37 @@
 
             <form id="scheduleForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Tema / Judul Agenda Voting *</label>
+                    <label for="titleInput" class="block text-xs font-semibold text-cyan-300 mb-1">Tema / Judul Agenda Voting *</label>
                     <input id="titleInput" type="text" required placeholder="Contoh: Proposal #104 - Alokasi Kas Komunitas Global"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Ringkasan Materi Voting *</label>
+                    <label for="descriptionInput" class="block text-xs font-semibold text-cyan-300 mb-1">Ringkasan Materi Voting *</label>
                     <textarea id="descriptionInput" rows="3" required placeholder="Tuliskan pokok materi yang akan diputuskan melalui 5 tingkatan suara..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Mulai *</label>
+                    <label for="startTimeInput" class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Mulai *</label>
                     <input id="startTimeInput" type="datetime-local" required
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Selesai *</label>
+                    <label for="endTimeInput" class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Selesai *</label>
                     <input id="endTimeInput" type="datetime-local" required
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-purple-300 mb-1">Reward per Partisipan (Pi / Opsional)</label>
+                    <label for="rewardInput" class="block text-xs font-semibold text-purple-300 mb-1">Reward per Partisipan (Pi / Opsional)</label>
                     <input id="rewardInput" type="number" step="0.0001" min="0" value="0"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-purple-300 mb-1">Link Dokumen / IPFS (Opsional)</label>
+                    <label for="docUrlInput" class="block text-xs font-semibold text-purple-300 mb-1">Link Dokumen / IPFS (Opsional)</label>
                     <input id="docUrlInput" type="url" placeholder="https://..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
@@ -97,7 +97,7 @@
                 <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
                     <div id="formFeedback" class="text-xs text-cyan-300"></div>
                     <button type="submit" id="submitScheduleBtn"
-                        class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-sm shadow-md shadow-cyan-500/20 transition">
+                        class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-sm shadow-md shadow-cyan-500/20 transition disabled:opacity-60">
                         + Simpan & Umumkan Jadwal
                     </button>
                 </div>
@@ -135,12 +135,23 @@
         let allSchedules = [];
         let currentFilter = 'ALL';
         let isSubmitting = false;
+        let isLoading = false;
 
         const scheduleForm = document.getElementById('scheduleForm');
         const scheduleList = document.getElementById('scheduleList');
         const scheduleCounter = document.getElementById('scheduleCounter');
         const formFeedback = document.getElementById('formFeedback');
         const liveClock = document.getElementById('liveClock');
+        const btnLangId = document.getElementById('btnLangId');
+        const btnLangEn = document.getElementById('btnLangEn');
+
+        function syncLangButtons() {
+            const lang = getLang();
+            const activeClass = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold';
+            const inactiveClass = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold';
+            btnLangId.className = lang === 'id' ? activeClass : inactiveClass;
+            btnLangEn.className = lang === 'en' ? activeClass : inactiveClass;
+        }
 
         function updateClock() {
             const now = new Date();
@@ -152,12 +163,22 @@
 
         function renderBadge(status) {
             if (status === 'ACTIVE') {
-                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${t('status_active')}</span>`;
+                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(t('status_active'))}</span>`;
             }
             if (status === 'UPCOMING') {
-                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${t('status_upcoming')}</span>`;
+                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(t('status_upcoming'))}</span>`;
             }
-            return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600">${t('status_ended')}</span>`;
+            return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600">${escapeHtml(t('status_ended'))}</span>`;
+        }
+
+        function isValidHttpUrl(rawUrl) {
+            if (!rawUrl) return true;
+            try {
+                const parsed = new URL(rawUrl);
+                return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+            } catch {
+                return false;
+            }
         }
 
         function renderSchedules() {
@@ -182,6 +203,8 @@
             scheduleList.innerHTML = filtered.map(item => {
                 const startStr = new Date(item.start_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
                 const endStr = new Date(item.end_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+                const safeId = escapeHtml(String(item.id));
+                const encodedId = encodeURIComponent(String(item.id));
 
                 return `
                     <article class="bg-slate-950/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
@@ -192,7 +215,7 @@
                             </div>
                             <p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(item.description)}</p>
                             <div class="text-[11px] font-mono text-cyan-300/90 space-y-0.5 pt-1">
-                                <div>Mulai : ${escapeHtml(startStr)}</div>
+                                <div>Mulai  : ${escapeHtml(startStr)}</div>
                                 <div>Selesai: ${escapeHtml(endStr)}</div>
                                 <div>Reward : ${Number(item.reward_amount || 0)} / voter</div>
                             </div>
@@ -200,13 +223,13 @@
 
                         <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex flex-wrap gap-1.5">
-                                <a href="voting.html?schedule_id=${encodeURIComponent(item.id)}" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 font-semibold">Vote</a>
-                                <a href="materi.html?schedule_id=${encodeURIComponent(item.id)}" class="px-2.5 py-1 rounded bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 font-semibold">Materi</a>
-                                <a href="kesimpulan.html?schedule_id=${encodeURIComponent(item.id)}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Hasil</a>
+                                <a href="voting.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 font-semibold">Vote</a>
+                                <a href="materi.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 font-semibold">Materi</a>
+                                <a href="kesimpulan.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Hasil</a>
                             </div>
                             <div class="flex items-center gap-1">
-                                <button type="button" data-resend-id="${item.id}" class="resend-btn px-2 py-1 rounded text-cyan-300 hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/30">Kirim Tele</button>
-                                <button type="button" data-delete-id="${item.id}" class="delete-btn px-2 py-1 rounded text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30">Hapus</button>
+                                <button type="button" data-resend-id="${safeId}" class="resend-btn px-2 py-1 rounded text-cyan-300 hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/30 disabled:opacity-50">Kirim Tele</button>
+                                <button type="button" data-delete-id="${safeId}" class="delete-btn px-2 py-1 rounded text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 disabled:opacity-50">Hapus</button>
                             </div>
                         </div>
                     </article>
@@ -216,15 +239,18 @@
             document.querySelectorAll('.resend-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     const id = btn.getAttribute('data-resend-id');
-                    const target = allSchedules.find(s => s.id === id);
+                    const target = allSchedules.find(s => String(s.id) === id);
                     if (!target) return;
                     btn.disabled = true;
-                    const res = await sendTelegramScheduleAnnouncement(target);
-                    btn.disabled = false;
-                    formFeedback.className = res.ok ? 'text-xs text-emerald-400' : 'text-xs text-amber-300';
-                    formFeedback.textContent = res.ok
-                        ? `Jadwal "${target.title}" terkirim ke Telegram.`
-                        : `Pengumuman Telegram belum terkirim (${res.reason}).`;
+                    try {
+                        const res = await sendTelegramScheduleAnnouncement(target);
+                        formFeedback.className = res.ok ? 'text-xs text-emerald-400' : 'text-xs text-amber-300';
+                        formFeedback.textContent = res.ok
+                            ? `Jadwal "${target.title}" terkirim ke Telegram.`
+                            : `Pengumuman Telegram belum terkirim (${res.reason || 'gagal'}).`;
+                    } finally {
+                        btn.disabled = false;
+                    }
                 });
             });
 
@@ -232,10 +258,15 @@
                 btn.addEventListener('click', async () => {
                     const id = btn.getAttribute('data-delete-id');
                     if (!confirm('Hapus jadwal ini beserta data suara terkait?')) return;
+                    btn.disabled = true;
                     const { error } = await supabase.from('voting_schedules').delete().eq('id', id);
                     if (error) {
-                        alert('Gagal menghapus: ' + error.message);
+                        btn.disabled = false;
+                        formFeedback.className = 'text-xs text-rose-400';
+                        formFeedback.textContent = 'Gagal menghapus: ' + error.message;
                     } else {
+                        formFeedback.className = 'text-xs text-emerald-400';
+                        formFeedback.textContent = 'Jadwal berhasil dihapus.';
                         await loadSchedules();
                     }
                 });
@@ -243,18 +274,24 @@
         }
 
         async function loadSchedules() {
-            const { data, error } = await supabase
-                .from('voting_schedules')
-                .select('*')
-                .order('start_time', { ascending: true });
+            if (isLoading) return;
+            isLoading = true;
+            try {
+                const { data, error } = await supabase
+                    .from('voting_schedules')
+                    .select('*')
+                    .order('start_time', { ascending: true });
 
-            if (error) {
-                scheduleCounter.textContent = 'Error memuat jadwal';
-                scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(error.message)}</div>`;
-                return;
+                if (error) {
+                    scheduleCounter.textContent = 'Error memuat jadwal';
+                    scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(error.message)}</div>`;
+                    return;
+                }
+                allSchedules = data || [];
+                renderSchedules();
+            } finally {
+                isLoading = false;
             }
-            allSchedules = data || [];
-            renderSchedules();
         }
 
         scheduleForm.addEventListener('submit', async (e) => {
@@ -271,9 +308,21 @@
             const startDate = new Date(startRaw);
             const endDate = new Date(endRaw);
 
+            if (!title || !description) {
+                formFeedback.className = 'text-xs text-rose-400';
+                formFeedback.textContent = 'Judul dan ringkasan materi wajib diisi.';
+                return;
+            }
+
             if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
                 formFeedback.className = 'text-xs text-rose-400';
                 formFeedback.textContent = 'Waktu selesai harus lebih akhir dari waktu mulai.';
+                return;
+            }
+
+            if (!isValidHttpUrl(docUrl)) {
+                formFeedback.className = 'text-xs text-rose-400';
+                formFeedback.textContent = 'Link dokumen harus diawali http:// atau https://.';
                 return;
             }
 
@@ -309,12 +358,12 @@
             await loadSchedules();
 
             const teleResult = await sendTelegramScheduleAnnouncement(createdSchedule);
-            if (teleResult.ok) {
+            if (teleResult?.ok) {
                 formFeedback.className = 'text-xs text-emerald-400';
                 formFeedback.textContent = 'Jadwal tersimpan & pengumuman tema + jadwal terkirim ke Telegram.';
             } else {
                 formFeedback.className = 'text-xs text-amber-300';
-                formFeedback.textContent = `Jadwal tersimpan. Telegram belum terkirim (${teleResult.reason}).`;
+                formFeedback.textContent = `Jadwal tersimpan. Telegram belum terkirim (${teleResult?.reason || 'gagal'}).`;
             }
         });
 
@@ -329,13 +378,18 @@
             });
         });
 
-        document.getElementById('btnLangId').addEventListener('click', () => {
+        btnLangId.addEventListener('click', () => {
             setLang('id');
+            applyTranslations();
+            syncLangButtons();
             renderSchedules();
             updateClock();
         });
-        document.getElementById('btnLangEn').addEventListener('click', () => {
+
+        btnLangEn.addEventListener('click', () => {
             setLang('en');
+            applyTranslations();
+            syncLangButtons();
             renderSchedules();
             updateClock();
         });
@@ -344,17 +398,27 @@
             loadSchedules();
         });
 
+        const clockInterval = setInterval(updateClock, 1000);
+        const statusInterval = setInterval(renderSchedules, 15000);
+
+        function cleanup() {
+            clearInterval(clockInterval);
+            clearInterval(statusInterval);
+            if (typeof unsubscribeSchedules === 'function') {
+                unsubscribeSchedules();
+            }
+        }
+
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') loadSchedules();
         });
         window.addEventListener('focus', loadSchedules);
-        window.addEventListener('beforeunload', unsubscribeSchedules);
+        window.addEventListener('beforeunload', cleanup);
 
         applyTranslations();
+        syncLangButtons();
         updateClock();
         loadSchedules();
-        setInterval(updateClock, 1000);
-        setInterval(renderSchedules, 15000);
     </script>
 </body>
 </html>
