@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pendaftaran Pemilih & Verifikasi Pi Wallet - Global Vote Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased selection:bg-neoncyan/30">
+    <!-- Header Konsisten dengan Global Vote Hub -->
+    <header class="sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-neoncyan animate-pulse"></span>
+                <span class="font-extrabold tracking-wider text-sm sm:text-base text-cyan-300">GLOBAL VOTE HUB</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">
+                    REGISTRASI
+                </span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
+                <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+                <a href="index.html" class="px-3 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition">
+                    Halaman Utama
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Layar Guard Jika Diakses di Luar Pi Browser -->
+    <section id="piBrowserGuardScreen" class="hidden max-w-xl mx-auto px-4 py-12">
+        <div class="bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-4 shadow-2xl">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                PI BROWSER REQUIRED
+            </span>
+            <h1 class="text-lg sm:text-xl font-extrabold text-white">Akses Khusus di Dalam Pi Browser</h1>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Halaman pendaftaran <strong>Global Vote Hub</strong> hanya dapat diakses secara resmi melalui <strong>Pi Browser</strong>.
+            </p>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+                <code id="piAppUrlDisplay" class="text-xs font-mono text-cyan-300 break-all"></code>
+                <button type="button" id="copyPiUrlBtn"
+                    class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-semibold shrink-0">
+                    Salin URL
+                </button>
+            </div>
+            <div id="copyUrlFeedback" class="hidden text-xs text-emerald-400"></div>
+        </div>
+    </section>
+
+    <!-- Layar Informasi Jika Tombol Pendaftaran Dinonaktifkan Admin -->
+    <section id="registrationClosedScreen" class="hidden max-w-xl mx-auto px-4 py-12">
+        <div class="bg-cybercard border border-rose-500/40 rounded-2xl p-6 space-y-4 text-center shadow-2xl">
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                PENDAFTARAN DITUTUP SEMENTARA
+            </span>
+            <h1 class="text-lg sm:text-xl font-extrabold text-white">Portal Pendaftaran Sedang Dinonaktifkan</h1>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Administrator saat ini menutup akses formulir pendaftaran anggota baru. Silakan kembali ke halaman utama untuk masuk menggunakan akun yang sudah terdaftar.
+            </p>
+            <div class="pt-2">
+                <a href="index.html"
+                    class="inline-block px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-bold text-xs sm:text-sm">
+                    Kembali ke Bilik Suara
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Workspace Utama Pendaftaran -->
+    <main id="registrationWorkspace" class="max-w-3xl mx-auto px-4 py-6 space-y-5">
+        <!-- Status Bar Pi SDK & Preview Kode Otomatis -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h1 class="text-base sm:text-xl font-extrabold text-white">Pendaftaran Pemilih & Verifikasi Pi Wallet</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Otentikasi Pi SDK, lengkapi identitas Garuda / Delegasi, dan konfirmasi untuk sinkronisasi langsung ke daftar anggota.
+                    </p>
+                </div>
+                <span id="piSdkStatusPill" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                    Pi SDK: Siap
+                </span>
+            </div>
+
+            <!-- Bar Status User Pi + Badge Kode Otomatis -->
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="piUserHandleDisplay" class="font-mono text-xs sm:text-sm font-bold text-amber-300">@belum_terhubung</span>
+                    <span id="registrationStatusTag" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                        BELUM TERDAFTAR
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] text-slate-400">Kode Otomatis:</span>
+                    <span id="generatedCodeBadge" class="px-2.5 py-0.5 rounded-lg font-mono text-xs sm:text-sm font-extrabold bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">
+                        #---
+                    </span>
+                </div>
+            </div>
+
+            <button type="button" id="piSignInBtn"
+                class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/15 transition">
+                <span class="px-1.5 py-0.5 rounded bg-slate-950 text-amber-400 font-mono text-xs">π</span>
+                <span>Sign in with Pi SDK</span>
+            </button>
+            <div id="piAuthFeedback" class="text-xs text-slate-400"></div>
+        </section>
+
+        <!-- Formulir Pendaftaran -->
+        <form id="registrationForm" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-5">
+            <!-- Baris 1: Username & Kode Otomatis -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div class="sm:col-span-7">
+                    <label for="usernameInput" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1.5">
+                        Username *
+                    </label>
+                    <input id="usernameInput" type="text" required autocomplete="username" placeholder="Contoh: ful21 (tanpa spasi)"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                    <p class="text-[11px] text-slate-400 mt-1">Otomatis terisi saat Sign in with Pi SDK atau dapat diisi manual.</p>
+                </div>
+
+                <div class="sm:col-span-5">
+                    <label for="generatedCodeInput" class="block text-xs font-bold uppercase tracking-wider text-purple-300 mb-1.5">
+                        Kode Anggota (Otomatis) *
+                    </label>
+                    <input id="generatedCodeInput" type="text" readonly value="#---"
+                        class="w-full rounded-xl bg-slate-900/90 border border-purple-500/40 px-3.5 py-2.5 text-sm font-mono font-extrabold text-cyan-300 cursor-not-allowed" />
+                    <p id="codeFormatHint" class="text-[11px] text-slate-400 mt-1">Format: #999 (Pemilih) | D#999 (Delegator)</p>
+                </div>
+            </div>
+
+            <!-- Baris 2: Nama Lengkap & Password Login -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="fullNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+                        Nama Lengkap / Identitas Tampilan *
+                    </label>
+                    <input id="fullNameInput" type="text" required placeholder="Nama lengkap pemilih"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label for="passwordInput" class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
+                        Password Login Bilik Suara *
+                    </label>
+                    <div class="relative">
+                        <input id="passwordInput" type="password" required minlength="4" autocomplete="new-password" placeholder="Minimal 4 karakter"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 pr-14 text-sm text-white" />
+                        <button type="button" id="togglePassBtn"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-cyan-400 hover:text-cyan-300">
+                            Lihat
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pi Wallet Address -->
+            <div>
+                <label for="walletAddressInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+                    Pi Wallet Address (Awalan G / M, 56 Karakter untuk Payout & Cek NFT) *
+                </label>
+                <input id="walletAddressInput" type="text" required minlength="56" maxlength="56"
+                    placeholder="Contoh: GBBIFANY...3TDQ3WL (56 karakter)"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono uppercase" />
+                <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                    <span>Wajib diawali huruf G atau M (Public Key Pi Mainnet/Testnet).</span>
+                    <span id="walletCharCounter" class="font-mono">0 / 56</span>
+                </div>
+            </div>
+
+            <!-- Kategori Pemilih & Wilayah Komunitas -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="voterCategorySelect" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1.5">
+                        Kategori Pemilih (Voter Category) *
+                    </label>
+                    <select id="voterCategorySelect"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                        <option value="PERMANENT">Pemilih Tetap (Pemilik NFT Garuda #1 - #1000)</option>
+                        <option value="DELEGATOR">Delegator (NFT Halloween 1 Unit / NFT PiDay2026 3 Unit)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="chapterSelect" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1.5">
+                        Wilayah Komunitas (Chapter) *
+                    </label>
+                    <select id="chapterSelect"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                        <option value="ICP2E JAKARTA">ICP2E JAKARTA</option>
+                        <option value="ICP2E SOLO">ICP2E SOLO</option>
+                        <option value="ICP2E BANTEN">ICP2E BANTEN</option>
+                        <option value="ICP2E JATIM">ICP2E JATIM</option>
+                        <option value="ICP2E BLITAR RAYA">ICP2E BLITAR RAYA</option>
+                        <option value="ICP2E LAMPUNG">ICP2E LAMPUNG</option>
+                        <option value="ICP2E JEMBER">ICP2E JEMBER</option>
+                        <option value="ICP2E SIDOARJO">ICP2E SIDOARJO</option>
+                        <option value="ICP2E MADURA">ICP2E MADURA</option>
+                        <option value="GLOBAL">GLOBAL</option>
+                        <option value="FOUNDER RECOMMENDED">FOUNDER RECOMMENDED</option>
+                        <option value="NFT GLOBAL MARKET">NFT GLOBAL MARKET</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Nomor Garuda (Berlaku untuk Pemilih Tetap #999 maupun Delegator D#999) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="garudaNumberInput" class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
+                        Nomor Garuda (#1 sampai #1000) *
+                    </label>
+                    <input id="garudaNumberInput" type="number" min="1" max="1000" required placeholder="Contoh: 999"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Menghasilkan kode <span class="font-mono text-cyan-300">#999</span> (Pemilih Tetap) atau <span class="font-mono text-purple-300">D#999</span> (Delegator).
+                    </p>
+                </div>
+
+                <!-- Field Khusus Delegator: Username Pemilik Asli Garuda -->
+                <div id="delegatorOwnerBox" class="hidden">
+                    <label for="delegatorOwnerInput" class="block text-xs font-bold uppercase tracking-wider text-purple-300 mb-1.5">
+                        Username Pemilik Asli Garuda *
+                    </label>
+                    <input id="delegatorOwnerInput" type="text" placeholder="@username_pemilik"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                </div>
+            </div>
+
+            <!-- Section NFT Pemilih Tetap (1 Hash Garuda) -->
+            <div id="permanentNftSection" class="space-y-2">
+                <label for="garudaHashInput" class="block text-xs font-bold uppercase tracking-wider text-cyan-300">
+                    Garuda NFT Token ID / Hash *
+                </label>
+                <input id="garudaHashInput" type="text" placeholder="Masukkan Hash NFT Garuda..."
+                    class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+            </div>
+
+            <!-- Section Khusus Delegator -->
+            <div id="delegatorNftSection" class="hidden space-y-4 bg-slate-950/70 border border-purple-500/30 rounded-2xl p-4">
+                <div>
+                    <label for="delegationNftTypeSelect" class="block text-xs font-bold uppercase tracking-wider text-purple-300 mb-1.5">
+                        Jenis NFT Delegasi *
+                    </label>
+                    <select id="delegationNftTypeSelect"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                        <option value="PIDAY2026_3">3 Unit NFT PiDay2026</option>
+                        <option value="HALLOWEEN_1">1 Unit NFT Halloween</option>
+                    </select>
+                </div>
+
+                <!-- Input 1 Hash untuk Halloween -->
+                <div id="halloweenHashBox" class="hidden space-y-1.5">
+                    <label for="halloweenHashInput" class="block text-xs font-bold uppercase tracking-wider text-amber-300">
+                        Hash NFT Halloween (1 Unit) *
+                    </label>
+                    <input id="halloweenHashInput" type="text" placeholder="Masukkan Hash NFT Halloween..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                </div>
+
+                <!-- 3 Kolom Isi Hash Khusus untuk 3 Unit NFT PiDay2026 -->
+                <div id="piDayThreeHashBox" class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                            Hash NFT Terdaftar — Wajib 3 Unit NFT PiDay2026 *
+                        </span>
+                        <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+                            3 Kolom Hash Wajib Diisi
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-2.5">
+                        <div>
+                            <label for="piDayHash1" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 1 — Hash NFT PiDay2026 #1 *</label>
+                            <input id="piDayHash1" type="text" placeholder="Masukkan Hash NFT PiDay2026 ke-1..."
+                                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white font-mono" />
+                        </div>
+                        <div>
+                            <label for="piDayHash2" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 2 — Hash NFT PiDay2026 #2 *</label>
+                            <input id="piDayHash2" type="text" placeholder="Masukkan Hash NFT PiDay2026 ke-2..."
+                                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white font-mono" />
+                        </div>
+                        <div>
+                            <label for="piDayHash3" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 3 — Hash NFT PiDay2026 #3 *</label>
+                            <input id="piDayHash3" type="text" placeholder="Masukkan Hash NFT PiDay2026 ke-3..."
+                                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white font-mono" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Peran Tata Kelola -->
+            <div>
+                <label for="governanceRoleSelect" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1.5">
+                    Peran Tata Kelola (Governance Role) *
+                </label>
+                <select id="governanceRoleSelect"
+                    class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                    <option value="MEMBER">Member (Bobot Suara: 0.5)</option>
+                    <option value="GROUP_LEADER">Group Leader (Bobot Suara: 1.0)</option>
+                </select>
+            </div>
+
+            <!-- Feedback & Tombol Konfirmasi -->
+            <div class="pt-2 space-y-3 border-t border-slate-800">
+                <div id="formFeedback" class="hidden rounded-xl p-3 text-xs font-medium"></div>
+
+                <button type="submit" id="confirmRegistrationBtn"
+                    class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-cyan-500 hover:from-amber-400 hover:to-cyan-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-amber-500/20 transition">
+                    Konfirmasi
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <script type="module">
+        import { supabase, subscribeTableChanges } from './js/config.js';
+        import { setLang, applyTranslations } from './js/i18n.js';
+        import { sha256Hex, setVoterSession } from './js/auth-guard.js';
+
+        let piUser = null;
+        let isSubmitting = false;
+        let isPiAuthRunning = false;
+
+        const piBrowserGuardScreen = document.getElementById('piBrowserGuardScreen');
+        const registrationClosedScreen = document.getElementById('registrationClosedScreen');
+        const registrationWorkspace = document.getElementById('registrationWorkspace');
+
+        const usernameInput = document.getElementById('usernameInput');
+        const generatedCodeInput = document.getElementById('generatedCodeInput');
+        const generatedCodeBadge = document.getElementById('generatedCodeBadge');
+        const fullNameInput = document.getElementById('fullNameInput');
+        const passwordInput = document.getElementById('passwordInput');
+        const walletAddressInput = document.getElementById('walletAddressInput');
+        const walletCharCounter = document.getElementById('walletCharCounter');
+        const voterCategorySelect = document.getElementById('voterCategorySelect');
+        const chapterSelect = document.getElementById('chapterSelect');
+        const garudaNumberInput = document.getElementById('garudaNumberInput');
+        const delegatorOwnerBox = document.getElementById('delegatorOwnerBox');
+        const delegatorOwnerInput = document.getElementById('delegatorOwnerInput');
+        const permanentNftSection = document.getElementById('permanentNftSection');
+        const garudaHashInput = document.getElementById('garudaHashInput');
+        const delegatorNftSection = document.getElementById('delegatorNftSection');
+        const delegationNftTypeSelect = document.getElementById('delegationNftTypeSelect');
+        const halloweenHashBox = document.getElementById('halloweenHashBox');
+        const halloweenHashInput = document.getElementById('halloweenHashInput');
+        const piDayThreeHashBox = document.getElementById('piDayThreeHashBox');
+        const piDayHash1 = document.getElementById('piDayHash1');
+        const piDayHash2 = document.getElementById('piDayHash2');
+        const piDayHash3 = document.getElementById('piDayHash3');
+        const governanceRoleSelect = document.getElementById('governanceRoleSelect');
+        const formFeedback = document.getElementById('formFeedback');
+
+        function isPiBrowserOnly() {
+            const ua = String(navigator.userAgent || '');
+            return /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
+        }
+
+        function enforcePiBrowserAccess() {
+            const allowed = isPiBrowserOnly();
+            const urlDisplay = document.getElementById('piAppUrlDisplay');
+            if (urlDisplay) {
+                urlDisplay.textContent = window.location.origin || 'https://global-vote-hub.vercel.app';
+            }
+            if (!allowed) {
+                registrationWorkspace.classList.add('hidden');
+                registrationClosedScreen.classList.add('hidden');
+                piBrowserGuardScreen.classList.remove('hidden');
+                return false;
+            }
+            piBrowserGuardScreen.classList.add('hidden');
+            return true;
+        }
+
+        async function checkRegistrationAvailability() {
+            if (!enforcePiBrowserAccess()) return false;
+
+            const { data, error } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'registration_enabled')
+                .maybeSingle();
+
+            const isEnabled = error ? true : (data ? Boolean(data.setting_value) : true);
+            if (!isEnabled) {
+                registrationWorkspace.classList.add('hidden');
+                registrationClosedScreen.classList.remove('hidden');
+                return false;
+            }
+
+            registrationClosedScreen.classList.add('hidden');
+            registrationWorkspace.classList.remove('hidden');
+            return true;
+        }
+
+        function initPiSdk() {
+            const pill = document.getElementById('piSdkStatusPill');
+            if (window.Pi && typeof window.Pi.init === 'function') {
+                try {
+                    window.Pi.init({ version: '2.0', sandbox: false });
+                    pill.textContent = 'Verified by Pi SDK';
+                    pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+                    return true;
+                } catch {
+                    pill.textContent = 'Pi SDK: Aktif';
+                    return true;
+                }
+            }
+            pill.textContent = 'Pi Browser: Siap';
+            return false;
+        }
+
+        function computeMemberCode() {
+            const rawNum = parseInt(garudaNumberInput.value, 10);
+            const isDelegator = voterCategorySelect.value === 'DELEGATOR';
+            const prefix = isDelegator ? 'D#' : '#';
+            const formatted = Number.isInteger(rawNum) && rawNum >= 1 && rawNum <= 1000
+                ? `${prefix}${rawNum}`
+                : `${prefix}---`;
+
+            generatedCodeInput.value = formatted;
+            generatedCodeBadge.textContent = formatted;
+            return formatted;
+        }
+
+        function syncDynamicFormFields() {
+            const isDelegator = voterCategorySelect.value === 'DELEGATOR';
+            const nftType = delegationNftTypeSelect.value;
+
+            if (isDelegator) {
+                delegatorOwnerBox.classList.remove('hidden');
+                delegatorOwnerInput.required = true;
+
+                permanentNftSection.classList.add('hidden');
+                garudaHashInput.required = false;
+
+                delegatorNftSection.classList.remove('hidden');
+
+                if (nftType === 'PIDAY2026_3') {
+                    piDayThreeHashBox.classList.remove('hidden');
+                    piDayHash1.required = true;
+                    piDayHash2.required = true;
+                    piDayHash3.required = true;
+
+                    halloweenHashBox.classList.add('hidden');
+                    halloweenHashInput.required = false;
+                } else {
+                    piDayThreeHashBox.classList.add('hidden');
+                    piDayHash1.required = false;
+                    piDayHash2.required = false;
+                    piDayHash3.required = false;
+
+                    halloweenHashBox.classList.remove('hidden');
+                    halloweenHashInput.required = true;
+                }
+            } else {
+                delegatorOwnerBox.classList.add('hidden');
+                delegatorOwnerInput.required = false;
+
+                permanentNftSection.classList.remove('hidden');
+                garudaHashInput.required = true;
+
+                delegatorNftSection.classList.add('hidden');
+                piDayHash1.required = false;
+                piDayHash2.required = false;
+                piDayHash3.required = false;
+                halloweenHashInput.required = false;
+            }
+
+            computeMemberCode();
+        }
+
+        function showFeedback(type, message) {
+            formFeedback.classList.remove('hidden');
+            if (type === 'success') {
+                formFeedback.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-semibold bg-emerald-500/15 border border-emerald-500/40 text-emerald-200';
+            } else if (type === 'warning') {
+                formFeedback.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-semibold bg-amber-500/15 border border-amber-500/40 text-amber-200';
+            } else {
+                formFeedback.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-semibold bg-rose-500/15 border border-rose-500/40 text-rose-200';
+            }
+            formFeedback.textContent = message;
+        }
+
+        async function handlePiSignIn() {
+            if (isPiAuthRunning || !enforcePiBrowserAccess()) return;
+            isPiAuthRunning = true;
+
+            const btn = document.getElementById('piSignInBtn');
+            const authFeedback = document.getElementById('piAuthFeedback');
+            btn.disabled = true;
+
+            try {
+                initPiSdk();
+                if (!window.Pi || typeof window.Pi.authenticate !== 'function') {
+                    throw new Error('Pi SDK belum tersedia. Pastikan dibuka melalui Pi Browser.');
+                }
+
+                const auth = await window.Pi.authenticate(['username', 'payments'], () => {});
+                piUser = auth?.user || null;
+
+                if (!piUser || !piUser.username) {
+                    throw new Error('Autentikasi Pi tidak mengembalikan username.');
+                }
+
+                const cleanUsername = String(piUser.username).replace(/^@/, '').trim();
+                usernameInput.value = cleanUsername;
+                if (!fullNameInput.value.trim()) {
+                    fullNameInput.value = cleanUsername;
+                }
+
+                document.getElementById('piUserHandleDisplay').textContent = `@${cleanUsername}`;
+                authFeedback.className = 'text-xs text-emerald-400';
+                authFeedback.textContent = `Terautentikasi: @${cleanUsername}`;
+
+                // Cek apakah username sudah terdaftar di tabel members
+                const { data: existing } = await supabase
+                    .from('members')
+                    .select('id, member_code, status')
+                    .ilike('username', cleanUsername)
+                    .maybeSingle();
+
+                const statusTag = document.getElementById('registrationStatusTag');
+                if (existing) {
+                    statusTag.textContent = `TERDAFTAR (${existing.member_code} • ${existing.status === 'ACTIVE' ? 'AKTIF' : 'BLOKIR'})`;
+                    statusTag.className = existing.status === 'ACTIVE'
+                        ? 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                } else {
+                    statusTag.textContent = 'BELUM TERDAFTAR';
+                    statusTag.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                }
+            } catch (err) {
+                authFeedback.className = 'text-xs text-amber-300';
+                authFeedback.textContent = err.message || 'Gagal autentikasi Pi SDK.';
+            } finally {
+                isPiAuthRunning = false;
+                btn.disabled = false;
+            }
+        }
+
+        document.getElementById('piSignInBtn').addEventListener('click', handlePiSignIn);
+
+        document.getElementById('togglePassBtn').addEventListener('click', () => {
+            const isHidden = passwordInput.type === 'password';
+            passwordInput.type = isHidden ? 'text' : 'password';
+            document.getElementById('togglePassBtn').textContent = isHidden ? 'Tutup' : 'Lihat';
+        });
+
+        walletAddressInput.addEventListener('input', () => {
+            const clean = walletAddressInput.value.trim().toUpperCase();
+            walletAddressInput.value = clean;
+            walletCharCounter.textContent = `${clean.length} / 56`;
+        });
+
+        usernameInput.addEventListener('input', () => {
+            const clean = usernameInput.value.replace(/^@/, '').trim();
+            document.getElementById('piUserHandleDisplay').textContent = clean ? `@${clean}` : '@belum_terhubung';
+        });
+
+        garudaNumberInput.addEventListener('input', computeMemberCode);
+        voterCategorySelect.addEventListener('change', syncDynamicFormFields);
+        delegationNftTypeSelect.addEventListener('change', syncDynamicFormFields);
+
+        document.getElementById('registrationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (isSubmitting) return;
+
+            const isStillOpen = await checkRegistrationAvailability();
+            if (!isStillOpen) return;
+
+            const cleanUsername = usernameInput.value.replace(/^@/, '').trim();
+            const fullName = fullNameInput.value.trim() || cleanUsername;
+            const rawPassword = passwordInput.value.trim();
+            const walletAddress = walletAddressInput.value.trim().toUpperCase();
+            const voterCategory = voterCategorySelect.value;
+            const chapter = chapterSelect.value;
+            const garudaNumber = parseInt(garudaNumberInput.value, 10);
+            const governanceRole = governanceRoleSelect.value;
+
+            if (!cleanUsername || /\s/.test(cleanUsername)) {
+                showFeedback('error', 'Username wajib diisi dan tidak boleh mengandung spasi.');
+                usernameInput.focus();
+                return;
+            }
+
+            if (rawPassword.length < 4) {
+                showFeedback('error', 'Password login minimal 4 karakter.');
+                passwordInput.focus();
+                return;
+            }
+
+            if (!/^[GM][A-Z0-9]{55}$/.test(walletAddress)) {
+                showFeedback('error', 'Pi Wallet Address harus diawali huruf G atau M dan berjumlah tepat 56 karakter alfanumerik.');
+                walletAddressInput.focus();
+                return;
+            }
+
+            if (!Number.isInteger(garudaNumber) || garudaNumber < 1 || garudaNumber > 1000) {
+                showFeedback('error', 'Nomor Garuda wajib diisi antara angka 1 sampai 1000.');
+                garudaNumberInput.focus();
+                return;
+            }
+
+            const memberCode = computeMemberCode();
+            let delegatorOwnerUsername = null;
+            let delegationNftType = null;
+            let nftHashes = [];
+
+            if (voterCategory === 'PERMANENT') {
+                const singleHash = garudaHashInput.value.trim();
+                if (!singleHash) {
+                    showFeedback('error', 'Masukkan Hash NFT Garuda terlebih dahulu.');
+                    garudaHashInput.focus();
+                    return;
+                }
+                nftHashes = [singleHash];
+            } else {
+                delegatorOwnerUsername = delegatorOwnerInput.value.replace(/^@/, '').trim();
+                if (!delegatorOwnerUsername) {
+                    showFeedback('error', 'Username pemilik asli Garuda wajib diisi untuk kategori Delegator.');
+                    delegatorOwnerInput.focus();
+                    return;
+                }
+
+                delegationNftType = delegationNftTypeSelect.value;
+                if (delegationNftType === 'PIDAY2026_3') {
+                    const h1 = piDayHash1.value.trim();
+                    const h2 = piDayHash2.value.trim();
+                    const h3 = piDayHash3.value.trim();
+
+                    if (!h1 || !h2 || !h3) {
+                        showFeedback('error', 'Wajib mengisi seluruh 3 kolom Hash NFT PiDay2026.');
+                        return;
+                    }
+
+                    const uniqueSet = new Set([h1.toLowerCase(), h2.toLowerCase(), h3.toLowerCase()]);
+                    if (uniqueSet.size < 3) {
+                        showFeedback('error', 'Ketiga kolom Hash NFT PiDay2026 harus berbeda satu sama lain (tidak boleh duplikat).');
+                        return;
+                    }
+
+                    nftHashes = [h1, h2, h3];
+                } else {
+                    const hHalloween = halloweenHashInput.value.trim();
+                    if (!hHalloween) {
+                        showFeedback('error', 'Masukkan Hash NFT Halloween (1 Unit).');
+                        halloweenHashInput.focus();
+                        return;
+                    }
+                    nftHashes = [hHalloween];
+                }
+            }
+
+            isSubmitting = true;
+            const confirmBtn = document.getElementById('confirmRegistrationBtn');
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Menyimpan & Menyinkronkan Data...';
+
+            try {
+                // Cek duplikasi Kode Anggota (#999 / D#999) atau Username sebelum insert
+                const { data: dupCheck } = await supabase
+                    .from('members')
+                    .select('id, member_code, username')
+                    .or(`member_code.eq.${memberCode},username.ilike.${cleanUsername}`)
+                    .limit(1);
+
+                if (dupCheck && dupCheck.length > 0) {
+                    const conflict = dupCheck[0];
+                    if (String(conflict.member_code).toUpperCase() === memberCode) {
+                        throw new Error(`Kode ${memberCode} sudah terdaftar. Periksa kembali nomor Garuda atau kategori pemilih.`);
+                    }
+                    throw new Error(`Username @${cleanUsername} sudah terdaftar di sistem.`);
+                }
+
+                const passwordHash = await sha256Hex(rawPassword);
+
+                const payload = {
+                    member_code: memberCode,
+                    username: cleanUsername,
+                    pi_username: cleanUsername,
+                    full_name: fullName,
+                    password_hash: passwordHash,
+                    wallet_address: walletAddress,
+                    voter_category: voterCategory,
+                    chapter,
+                    garuda_number: garudaNumber,
+                    delegator_owner_username: delegatorOwnerUsername,
+                    delegation_nft_type: delegationNftType,
+                    nft_hashes: nftHashes,
+                    governance_role: governanceRole,
+                    status: 'ACTIVE'
+                };
+
+                const { data: insertedMember, error } = await supabase
+                    .from('members')
+                    .insert([payload])
+                    .select('id, member_code, full_name, wallet_address, pi_username, username, status')
+                    .single();
+
+                if (error) {
+                    throw new Error(error.message);
+                }
+
+                // Simpan sesi aktif otomatis agar pemilih berstatus Aktif langsung dapat melakukan voting
+                setVoterSession(insertedMember, piUser || { username: cleanUsername });
+
+                const statusTag = document.getElementById('registrationStatusTag');
+                statusTag.textContent = `TERDAFTAR (${memberCode} • AKTIF)`;
+                statusTag.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+
+                showFeedback(
+                    'success',
+                    `Konfirmasi berhasil! Akun @${cleanUsername} dengan kode ${memberCode} telah tersimpan otomatis ke Daftar Anggota dengan status AKTIF. Mengalihkan ke bilik suara...`
+                );
+
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 1400);
+            } catch (err) {
+                showFeedback('error', err.message || 'Gagal menyimpan data pendaftaran.');
+            } finally {
+                isSubmitting = false;
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = 'Konfirmasi';
+            }
+        });
+
+        document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
+            const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
+            const feedback = document.getElementById('copyUrlFeedback');
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(targetUrl);
+                feedback.classList.remove('hidden');
+                feedback.textContent = 'URL berhasil disalin. Tempelkan di Pi Browser.';
+            }
+        });
+
+        document.getElementById('btnLangId').addEventListener('click', () => { setLang('id'); applyTranslations(); });
+        document.getElementById('btnLangEn').addEventListener('click', () => { setLang('en'); applyTranslations(); });
+
+        const unsubSettings = subscribeTableChanges('rt-reg-settings', 'app_settings', checkRegistrationAvailability);
+        window.addEventListener('beforeunload', unsubSettings, { once: true });
+
+        async function bootRegistrationPage() {
+            applyTranslations();
+            initPiSdk();
+            syncDynamicFormFields();
+            await checkRegistrationAvailability();
+        }
+
+        bootRegistrationPage();
+    </script>
+</body>
+</html>
