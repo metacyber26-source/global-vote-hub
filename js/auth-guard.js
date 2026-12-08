@@ -3,20 +3,33 @@ import { supabase } from './config.js';
 const VOTER_SESSION_KEY = 'gvh_voter_session_v1';
 const ADMIN_SESSION_KEY = 'gvh_admin_session_v1';
 
-// Authorized admin accounts (username normalized lowercase -> SHA-256 password hash)
+// Built-in admin accounts (normalized lowercase username -> SHA-256 hex digest of exact password)
 // 1. ful21 -> I$kanB15
 // 2. muhammadefendi123 -> Spd50?efendi
-const AUTHORIZED_ADMIN_HASH_MAP = Object.freeze({
-    'ful21': 'cf13f0cd058513c8675ae3cb96d3f12328532a60b0cf4f744374122a83012591',
-    'muhammadefendi123': '04f181dc6f16d645cf8c1d88bc174c31d198a3f9268a63bc4e3e9cb2bc55d2f2'
+const BUILTIN_ADMIN_CREDENTIALS = Object.freeze({
+    ful21: {
+        plainPassword: 'I$kanB15'
+    },
+    muhammadefendi123: {
+        plainPassword: 'Spd50?efendi'
+    }
 });
 
-const GOVERNANCE_CACHE_TTL_MS = 30000;
-let governanceCredentialCache = {
-    usernameHash: null,
-    passwordHash: null,
-    fetchedAt: 0
-};
+let builtInHashCache = null;
+
+async function getBuiltInAdminHashMap() {
+    if (builtInHashCache) return builtInHashCache;
+
+    const entries = await Promise.all(
+        Object.entries(BUILTIN_ADMIN_CREDENTIALS).map(async ([username, cred]) => {
+            const digest = await sha256Hex(cred.plainPassword);
+            return [username.toLowerCase(), digest];
+        })
+    );
+
+    builtInHashCache = Object.freeze(Object.fromEntries(entries));
+    return builtInHashCache;
+}
 
 export async function sha256Hex(plainText) {
     const normalized = String(plainText ?? '');
@@ -28,7 +41,6 @@ export async function sha256Hex(plainText) {
         return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    // Deterministic pure-JS SHA-256 fallback if SubtleCrypto is unavailable
     function rightRotate(value, amount) {
         return (value >>> amount) | (value << (32 - amount));
     }
@@ -170,46 +182,35 @@ export function isAdminAuthenticated() {
     return Boolean(getAdminSession());
 }
 
-async function resolveGovernanceOverride() {
-    const now = Date.now();
-    if (
-        governanceCredentialCache.fetchedAt > 0 &&
-        now - governanceCredentialCache.fetchedAt < GOVERNANCE_CACHE_TTL_MS
-    ) {
-        return governanceCredentialCache;
-    }
-
-    let usernameHash = null;
-    let passwordHash = null;
-
+async function verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash) {
     try {
         const { data, error } = await supabase
             .from('governance_settings')
             .select('setting_key, setting_value')
             .in('setting_key', ['admin_username_hash', 'admin_password_hash']);
 
-        if (!error && Array.isArray(data)) {
-            for (const row of data) {
-                const val = String(row?.setting_value || '').trim().toLowerCase();
-                if (!val) continue;
-                if (row.setting_key === 'admin_username_hash') {
-                    usernameHash = val;
-                } else if (row.setting_key === 'admin_password_hash') {
-                    passwordHash = val;
-                }
-            }
+        if (error || !Array.isArray(data)) return false;
+
+        let dbUserHash = '';
+        let dbPassHash = '';
+        for (const row of data) {
+            const val = String(row?.setting_value || '').trim().toLowerCase();
+            if (!val) continue;
+            if (row.setting_key === 'admin_username_hash') dbUserHash = val;
+            if (row.setting_key === 'admin_password_hash') dbPassHash = val;
+        }
+
+        if (dbUserHash && dbPassHash) {
+            return (
+                constantTimeEquals(inputUserHash, dbUserHash) &&
+                constantTimeEquals(inputPassHash, dbPassHash)
+            );
         }
     } catch {
-        // Ignore database error and use built-in authorized admin credential map
+        // Ignore database error and rely on built-in admin credentials
     }
 
-    governanceCredentialCache = {
-        usernameHash,
-        passwordHash,
-        fetchedAt: now
-    };
-
-    return governanceCredentialCache;
+    return false;
 }
 
 export async function verifyAdminCredentials(rawUsername, rawPassword) {
@@ -217,32 +218,22 @@ export async function verifyAdminCredentials(rawUsername, rawPassword) {
     const cleanPass = String(rawPassword || '').trim();
     if (!cleanUser || !cleanPass) return false;
 
-    const [inputUserHash, inputPassHash, override] = await Promise.all([
+    const [builtInHashes, inputUserHash, inputPassHash] = await Promise.all([
+        getBuiltInAdminHashMap(),
         sha256Hex(cleanUser),
-        sha256Hex(cleanPass),
-        resolveGovernanceOverride()
+        sha256Hex(cleanPass)
     ]);
 
-    let isAuthorized = false;
+    const expectedBuiltInPassHash = builtInHashes[cleanUser];
+    const isBuiltInValid = Boolean(
+        expectedBuiltInPassHash && constantTimeEquals(inputPassHash, expectedBuiltInPassHash)
+    );
 
-    // 1. Check built-in authorized admin accounts
-    const builtInPassHash = AUTHORIZED_ADMIN_HASH_MAP[cleanUser];
-    if (builtInPassHash && constantTimeEquals(inputPassHash, builtInPassHash)) {
-        isAuthorized = true;
-    }
+    const isGovernanceValid = isBuiltInValid
+        ? true
+        : await verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash);
 
-    // 2. Check optional custom credential override in governance_settings
-    if (
-        !isAuthorized &&
-        override.usernameHash &&
-        override.passwordHash &&
-        constantTimeEquals(inputUserHash, override.usernameHash) &&
-        constantTimeEquals(inputPassHash, override.passwordHash)
-    ) {
-        isAuthorized = true;
-    }
-
-    if (isAuthorized) {
+    if (isBuiltInValid || isGovernanceValid) {
         sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
             verified: true,
             username: cleanUser,
@@ -258,8 +249,7 @@ export async function verifyAdminPassword(rawPassword) {
     const cleanPass = String(rawPassword || '').trim();
     if (!cleanPass) return false;
 
-    const candidateUsernames = Object.keys(AUTHORIZED_ADMIN_HASH_MAP);
-    for (const uname of candidateUsernames) {
+    for (const uname of Object.keys(BUILTIN_ADMIN_CREDENTIALS)) {
         const ok = await verifyAdminCredentials(uname, cleanPass);
         if (ok) return true;
     }
