@@ -32,7 +32,6 @@
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI WEB3</span>
             </div>
             <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
-                <!-- Tombol Pendaftaran Publik (Dikontrol oleh Admin) -->
                 <a id="headerRegisterBtn" href="pendaftaran.html"
                     class="px-3 py-1 rounded border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold transition">
                     Pendaftaran
@@ -82,7 +81,7 @@
     </section>
 
     <main id="mainWorkspace" class="max-w-4xl mx-auto px-4 py-6 space-y-6">
-        <!-- Panel Navigasi Admin (Hanya Tampil Jika Terautentikasi Sebagai Admin) -->
+        <!-- Panel Navigasi Admin -->
         <section id="adminNavBar" class="hidden bg-slate-950 border border-purple-500/40 rounded-2xl p-4 space-y-3 shadow-lg shadow-purple-950/20">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -92,7 +91,6 @@
                     </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <!-- Sakelar Admin untuk Mengaktifkan / Menonaktifkan Tombol Pendaftaran -->
                     <button type="button" id="toggleRegistrationBtn"
                         class="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition">
                         Tombol Pendaftaran: AKTIF
@@ -122,17 +120,21 @@
             </div>
         </section>
 
-        <!-- Panel Autentikasi Pemilih (Kode Anggota + Password + Pi Network) -->
+        <!-- Panel Autentikasi Pemilih -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-sm sm:text-base font-bold text-cyan-300">Autentikasi Pemilih</h2>
                     <p class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk membuka hak suara.</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <a id="cardRegisterBtn" href="pendaftaran.html"
                         class="px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-amber-500 to-cyan-500 text-slate-950 hover:opacity-90 transition">
                         + Daftar Anggota Baru
+                    </a>
+                    <a href="partisipasi.html"
+                        class="px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 transition">
+                        Partisipasi
                     </a>
                     <span id="piNetworkBadge" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300">
                         Pi SDK: Siap
@@ -140,7 +142,6 @@
                 </div>
             </div>
 
-            <!-- Form Login (Saat Belum Login) -->
             <form id="voterLoginForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div class="sm:col-span-4">
                     <label for="loginMemberCode" class="block text-xs text-slate-300 mb-1">Kode Anggota *</label>
@@ -171,7 +172,6 @@
                 </div>
             </form>
 
-            <!-- Kartu Status Terautentikasi (Saat Sudah Login & Status Aktif) -->
             <div id="authenticatedVoterCard" class="hidden bg-slate-950/90 border border-emerald-500/40 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                     <div class="flex flex-wrap items-center gap-2">
@@ -594,7 +594,6 @@
             return false;
         }
 
-        // Sinkronisasi Status Tombol Pendaftaran dari Admin
         function renderRegistrationButtonsState() {
             const headerRegBtn = document.getElementById('headerRegisterBtn');
             const cardRegBtn = document.getElementById('cardRegisterBtn');
@@ -671,7 +670,6 @@
             renderRegistrationButtonsState();
         });
 
-        // Penegakan Status Aktif vs Blokir Real-Time
         function lockAllPanelsForBlockedUser(memberCode = '') {
             clearVoterSession();
             currentVoter = null;
@@ -1067,7 +1065,6 @@
             }
         }
 
-        // Handler Login Pemilih (Kode Anggota + Password + Guard Status Aktif/Blokir)
         document.getElementById('voterLoginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isVoterLoginSubmitting || !enforcePiBrowserAccess()) return;
@@ -1304,7 +1301,6 @@
             await evaluateBoothAccess();
         });
 
-        // Handler Modal Admin
         const adminModal = document.getElementById('adminLoginModal');
         const adminError = document.getElementById('adminLoginError');
 
