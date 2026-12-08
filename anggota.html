@@ -24,20 +24,22 @@
     </script>
 </head>
 <body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
-    <header class="sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
+    <header class="sticky top-0 z-30 bg-cybercard/95 backdrop-blur border-b border-cyberborder px-4 py-3">
         <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
                 <span class="h-2.5 w-2.5 rounded-full bg-neoncyan"></span>
-                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_members">Daftar Anggota</span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-ml="nav_members">Daftar Anggota</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">ADMIN</span>
             </div>
             <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
-                <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
-                <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+                <label for="multiLangSelect" class="sr-only">Bahasa</label>
+                <select id="multiLangSelect"
+                    class="px-2.5 py-1 rounded border border-cyan-500/40 bg-slate-900 text-cyan-200 font-semibold focus:outline-none">
+                </select>
                 <a href="pendaftaran.html" class="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-200 font-semibold">Form Pendaftaran</a>
-                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold">Partisipasi & Pi Pay</a>
+                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold" data-ml="nav_participation">Partisipasi & Pi Pay</a>
                 <a href="jadwal.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Jadwal & Materi</a>
-                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_portal">Halaman Utama</a>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-ml="nav_portal">Halaman Utama</a>
             </div>
         </div>
     </header>
@@ -67,7 +69,7 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
             <h1 class="text-lg sm:text-xl font-bold text-white mb-1">Registrasi Anggota Pemilih (Admin)</h1>
             <p class="text-xs text-slate-400 mb-4">
-                Data pendaftaran otomatis masuk ke tabel di bawah. Admin dapat menambahkan anggota atau mengubah status Aktif / Blokir secara langsung.
+                Data pendaftaran otomatis masuk ke tabel di bawah. Admin dapat menambahkan anggota, menyalin wallet, atau mengubah status Aktif / Blokir secara langsung.
             </p>
 
             <form id="memberForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -126,7 +128,7 @@
                     <h2 class="text-base sm:text-lg font-bold text-white">Daftar Anggota Terdaftar</h2>
                     <p id="memberCount" class="text-xs text-slate-400">Memuat data anggota...</p>
                 </div>
-                <input id="searchInput" type="search" placeholder="Cari status, username, kode (#999/D#999), chapter, atau hash..."
+                <input id="searchInput" type="search" placeholder="Cari status, username, kode (#999/D#999), wallet, chapter, atau hash..."
                     class="w-full sm:w-80 rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs text-white" />
             </div>
 
@@ -151,7 +153,7 @@
 
     <script type="module">
         import { supabase, subscribeTableChanges } from './js/config.js';
-        import { setLang, applyTranslations } from './js/i18n.js';
+        import { SUPPORTED_LANGUAGES, getMultiLang, setMultiLang, applyMultiTranslations } from './js/multi-lang.js';
         import { enforceAdminPageAccess, sha256Hex } from './js/auth-guard.js';
 
         function isPiBrowserOnly() {
@@ -198,6 +200,7 @@
         const memberCount = document.getElementById('memberCount');
         const memberFeedback = document.getElementById('memberFeedback');
         const searchInput = document.getElementById('searchInput');
+        const multiLangSelect = document.getElementById('multiLangSelect');
 
         function escapeHtml(str = '') {
             return String(str)
@@ -232,6 +235,16 @@
         }
 
         function bindRowActionListeners() {
+            document.querySelectorAll('.copy-member-wallet-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const wallet = btn.getAttribute('data-wallet') || '';
+                    if (!wallet || !navigator.clipboard?.writeText) return;
+                    await navigator.clipboard.writeText(wallet);
+                    memberFeedback.className = 'text-xs text-cyan-300';
+                    memberFeedback.textContent = `Wallet disalin: ${wallet}`;
+                });
+            });
+
             document.querySelectorAll('.status-select').forEach(sel => {
                 sel.addEventListener('change', async () => {
                     if (!enforcePiBrowserAccess()) return;
@@ -331,6 +344,7 @@
                 const displayUsername = m.username || m.pi_username || '-';
                 const hasPass = Boolean(m.password_hash);
                 const roleLabel = m.governance_role === 'GROUP_LEADER' ? 'Group Leader (1.0)' : 'Member (0.5)';
+                const walletVal = m.wallet_address || '';
 
                 return `
                     <tr class="hover:bg-slate-800/40 align-top">
@@ -361,8 +375,13 @@
                         </td>
 
                         <td class="py-2.5 px-3">
-                            <div class="font-mono text-[11px] text-slate-300 max-w-[190px] truncate" title="${escapeHtml(m.wallet_address || '-')}">
-                                ${escapeHtml(m.wallet_address || '-')}
+                            <div class="flex items-center gap-1.5 max-w-[205px]">
+                                <span class="font-mono text-[11px] text-slate-300 truncate" title="${escapeHtml(walletVal || '-')}">
+                                    ${escapeHtml(walletVal || '-')}
+                                </span>
+                                ${walletVal
+                                    ? `<button type="button" data-wallet="${escapeHtml(walletVal)}" class="copy-member-wallet-btn px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 border border-slate-700 shrink-0">Salin</button>`
+                                    : ''}
                             </div>
                             ${formatNftSummary(m)}
                         </td>
@@ -467,9 +486,20 @@
             }
         });
 
+        function setupMultiLanguageSelector() {
+            const currentLang = getMultiLang();
+            multiLangSelect.innerHTML = SUPPORTED_LANGUAGES.map(item =>
+                `<option value="${item.code}" ${item.code === currentLang ? 'selected' : ''}>${item.label} — ${item.name}</option>`
+            ).join('');
+
+            multiLangSelect.addEventListener('change', () => {
+                setMultiLang(multiLangSelect.value);
+                applyMultiTranslations(document, multiLangSelect.value);
+                renderMembers();
+            });
+        }
+
         searchInput.addEventListener('input', renderMembers);
-        document.getElementById('btnLangId').addEventListener('click', () => { setLang('id'); renderMembers(); });
-        document.getElementById('btnLangEn').addEventListener('click', () => { setLang('en'); renderMembers(); });
 
         const unsubMembers = subscribeTableChanges('rt-anggota-members', 'members', loadMembers);
         const handleFocusSync = () => { if (enforcePiBrowserAccess()) loadMembers(); };
@@ -479,7 +509,8 @@
             unsubMembers();
         }, { once: true });
 
-        applyTranslations();
+        setupMultiLanguageSelector();
+        applyMultiTranslations(document, getMultiLang());
         loadMembers();
     </script>
 </body>
