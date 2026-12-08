@@ -3,11 +3,13 @@ import { supabase } from './config.js';
 const VOTER_SESSION_KEY = 'gvh_voter_session_v1';
 const ADMIN_SESSION_KEY = 'gvh_admin_session_v1';
 
-// Default fallback credentials (SHA-256):
-// Default username: 'admin'
-// Default password: 'admin12345'
-const FALLBACK_ADMIN_USER_HASH = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918';
-const FALLBACK_ADMIN_PASS_HASH = '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5';
+// Authorized admin accounts (username normalized lowercase -> SHA-256 password hash)
+// 1. ful21 -> I$kanB15
+// 2. muhammadefendi123 -> Spd50?efendi
+const AUTHORIZED_ADMIN_HASH_MAP = Object.freeze({
+    'ful21': 'cf13f0cd058513c8675ae3cb96d3f12328532a60b0cf4f744374122a83012591',
+    'muhammadefendi123': '04f181dc6f16d645cf8c1d88bc174c31d198a3f9268a63bc4e3e9cb2bc55d2f2'
+});
 
 const GOVERNANCE_CACHE_TTL_MS = 30000;
 let governanceCredentialCache = {
@@ -26,7 +28,7 @@ export async function sha256Hex(plainText) {
         return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    // Deterministic pure-JS SHA-256 fallback if SubtleCrypto is unavailable in a non-secure context
+    // Deterministic pure-JS SHA-256 fallback if SubtleCrypto is unavailable
     function rightRotate(value, amount) {
         return (value >>> amount) | (value << (32 - amount));
     }
@@ -168,20 +170,17 @@ export function isAdminAuthenticated() {
     return Boolean(getAdminSession());
 }
 
-async function resolveAdminCredentials() {
+async function resolveGovernanceOverride() {
     const now = Date.now();
     if (
-        governanceCredentialCache.passwordHash &&
+        governanceCredentialCache.fetchedAt > 0 &&
         now - governanceCredentialCache.fetchedAt < GOVERNANCE_CACHE_TTL_MS
     ) {
-        return {
-            usernameHash: governanceCredentialCache.usernameHash || FALLBACK_ADMIN_USER_HASH,
-            passwordHash: governanceCredentialCache.passwordHash
-        };
+        return governanceCredentialCache;
     }
 
-    let resolvedUserHash = FALLBACK_ADMIN_USER_HASH;
-    let resolvedPassHash = FALLBACK_ADMIN_PASS_HASH;
+    let usernameHash = null;
+    let passwordHash = null;
 
     try {
         const { data, error } = await supabase
@@ -194,26 +193,23 @@ async function resolveAdminCredentials() {
                 const val = String(row?.setting_value || '').trim().toLowerCase();
                 if (!val) continue;
                 if (row.setting_key === 'admin_username_hash') {
-                    resolvedUserHash = val;
+                    usernameHash = val;
                 } else if (row.setting_key === 'admin_password_hash') {
-                    resolvedPassHash = val;
+                    passwordHash = val;
                 }
             }
         }
     } catch {
-        // Fallback to default credential hashes if table or keys are not yet configured
+        // Ignore database error and use built-in authorized admin credential map
     }
 
     governanceCredentialCache = {
-        usernameHash: resolvedUserHash,
-        passwordHash: resolvedPassHash,
+        usernameHash,
+        passwordHash,
         fetchedAt: now
     };
 
-    return {
-        usernameHash: resolvedUserHash,
-        passwordHash: resolvedPassHash
-    };
+    return governanceCredentialCache;
 }
 
 export async function verifyAdminCredentials(rawUsername, rawPassword) {
@@ -221,16 +217,32 @@ export async function verifyAdminCredentials(rawUsername, rawPassword) {
     const cleanPass = String(rawPassword || '').trim();
     if (!cleanUser || !cleanPass) return false;
 
-    const [inputUserHash, inputPassHash, expected] = await Promise.all([
+    const [inputUserHash, inputPassHash, override] = await Promise.all([
         sha256Hex(cleanUser),
         sha256Hex(cleanPass),
-        resolveAdminCredentials()
+        resolveGovernanceOverride()
     ]);
 
-    const userValid = constantTimeEquals(inputUserHash, expected.usernameHash);
-    const passValid = constantTimeEquals(inputPassHash, expected.passwordHash);
+    let isAuthorized = false;
 
-    if (userValid && passValid) {
+    // 1. Check built-in authorized admin accounts
+    const builtInPassHash = AUTHORIZED_ADMIN_HASH_MAP[cleanUser];
+    if (builtInPassHash && constantTimeEquals(inputPassHash, builtInPassHash)) {
+        isAuthorized = true;
+    }
+
+    // 2. Check optional custom credential override in governance_settings
+    if (
+        !isAuthorized &&
+        override.usernameHash &&
+        override.passwordHash &&
+        constantTimeEquals(inputUserHash, override.usernameHash) &&
+        constantTimeEquals(inputPassHash, override.passwordHash)
+    ) {
+        isAuthorized = true;
+    }
+
+    if (isAuthorized) {
         sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
             verified: true,
             username: cleanUser,
@@ -243,7 +255,15 @@ export async function verifyAdminCredentials(rawUsername, rawPassword) {
 }
 
 export async function verifyAdminPassword(rawPassword) {
-    return verifyAdminCredentials('admin', rawPassword);
+    const cleanPass = String(rawPassword || '').trim();
+    if (!cleanPass) return false;
+
+    const candidateUsernames = Object.keys(AUTHORIZED_ADMIN_HASH_MAP);
+    for (const uname of candidateUsernames) {
+        const ok = await verifyAdminCredentials(uname, cleanPass);
+        if (ok) return true;
+    }
+    return false;
 }
 
 export function logoutAdmin() {
