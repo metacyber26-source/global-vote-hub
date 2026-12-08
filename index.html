@@ -31,7 +31,7 @@
                 <span class="font-extrabold tracking-wider text-sm sm:text-base text-cyan-300">GLOBAL VOTE HUB</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI WEB3</span>
             </div>
-            <div class="flex items-center gap-2 text-xs">
+            <div id="headerControls" class="flex items-center gap-2 text-xs">
                 <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
                 <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
                 <button type="button" id="openAdminModalBtn"
@@ -41,6 +41,40 @@
             </div>
         </div>
     </header>
+
+    <!-- Layar Blokir Jika Diakses di Luar Pi Browser -->
+    <section id="piBrowserGuardScreen" class="hidden max-w-xl mx-auto px-4 py-12">
+        <div class="bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-5 shadow-2xl">
+            <div class="space-y-1.5">
+                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    PI BROWSER REQUIRED
+                </span>
+                <h1 class="text-lg sm:text-xl font-extrabold text-white">
+                    Akses Khusus di Dalam Pi Browser
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Aplikasi <strong>Global Vote Hub</strong> hanya dapat diakses dan dijalankan secara resmi di dalam <strong>Pi Browser</strong>. Silakan buka tautan aplikasi melalui Pi Browser untuk melanjutkan.
+                </p>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                <div class="text-[11px] font-mono text-slate-400">URL Aplikasi:</div>
+                <div class="flex items-center justify-between gap-2">
+                    <code id="piAppUrlDisplay" class="text-xs sm:text-sm font-mono text-cyan-300 break-all">https://global-vote-hub.vercel.app</code>
+                    <button type="button" id="copyPiUrlBtn"
+                        class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-semibold shrink-0">
+                        Salin URL
+                    </button>
+                </div>
+                <div id="copyUrlFeedback" class="hidden text-xs text-emerald-400"></div>
+            </div>
+
+            <div class="text-xs text-slate-400 space-y-1">
+                <div>1. Buka aplikasi <strong>Pi Browser</strong> di perangkat Anda.</div>
+                <div>2. Tempelkan tautan <span class="font-mono text-slate-200">https://global-vote-hub.vercel.app</span> pada bilah alamat Pi Browser.</div>
+            </div>
+        </div>
+    </section>
 
     <main id="mainWorkspace" class="max-w-4xl mx-auto px-4 py-6 space-y-6">
         <!-- Panel Navigasi Admin (Hanya Tampil Jika Terautentikasi Sebagai Admin) -->
@@ -335,6 +369,7 @@
         let isVoteSubmitting = false;
         let isPiAuthRunning = false;
         let isReloadingSchedules = false;
+        let isAppBooted = false;
 
         let draftChoice = null; // 'AGREE' | 'NEUTRAL' | 'DISAGREE'
         let draftLevel = null;  // 1..5
@@ -347,6 +382,9 @@
         const boothSection = document.getElementById('boothSection');
         const submitVoteStatus = document.getElementById('submitVoteStatus');
         const loginFeedback = document.getElementById('loginFeedback');
+        const mainWorkspace = document.getElementById('mainWorkspace');
+        const piBrowserGuardScreen = document.getElementById('piBrowserGuardScreen');
+        const headerControls = document.getElementById('headerControls');
 
         const LEVEL_KEYS = {
             AGREE: { 1: 'agree_lvl_1', 2: 'agree_lvl_2', 3: 'agree_lvl_3', 4: 'agree_lvl_4', 5: 'agree_lvl_5' },
@@ -493,15 +531,35 @@
             }
         }
 
-        function isPiBrowserEnvironment() {
+        function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
-            return /PiBrowser/i.test(ua) || Boolean(window.Pi);
+            const hasPiUserAgent = /PiBrowser/i.test(ua);
+            const hasPiSdk = Boolean(window.Pi && typeof window.Pi.init === 'function');
+            return hasPiUserAgent || hasPiSdk;
+        }
+
+        function enforcePiBrowserAccess() {
+            const allowed = isPiBrowserOnly();
+            const urlDisplay = document.getElementById('piAppUrlDisplay');
+            if (urlDisplay) {
+                urlDisplay.textContent = window.location.origin || 'https://global-vote-hub.vercel.app';
+            }
+
+            if (!allowed) {
+                mainWorkspace.classList.add('hidden');
+                headerControls.classList.add('hidden');
+                piBrowserGuardScreen.classList.remove('hidden');
+                return false;
+            }
+
+            piBrowserGuardScreen.classList.add('hidden');
+            mainWorkspace.classList.remove('hidden');
+            headerControls.classList.remove('hidden');
+            return true;
         }
 
         function initPiSdk() {
             const badge = document.getElementById('piNetworkBadge');
-            const inPiBrowser = isPiBrowserEnvironment();
-
             if (window.Pi && typeof window.Pi.init === 'function') {
                 try {
                     window.Pi.init({ version: '2.0', sandbox: false });
@@ -515,13 +573,8 @@
                 }
             }
 
-            if (inPiBrowser) {
-                badge.textContent = 'Pi Browser: Memuat SDK';
-                badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-amber-500/15 border border-amber-500/40 text-amber-300';
-            } else {
-                badge.textContent = 'Web3 Mode';
-                badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300';
-            }
+            badge.textContent = 'Pi Browser: Memuat SDK';
+            badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-amber-500/15 border border-amber-500/40 text-amber-300';
             return false;
         }
 
@@ -534,7 +587,7 @@
                     await window.Pi.completePayment(identifier, txid);
                 }
             } catch {
-                // Continue syncing ledger record even if completion callback already finalized
+                // Keep syncing database status even if payment callback already finalized
             }
 
             const voteId = payment?.metadata?.voteId;
@@ -547,9 +600,12 @@
         }
 
         async function authenticatePiNetwork() {
+            if (!enforcePiBrowserAccess()) {
+                throw new Error('Silakan buka aplikasi ini di dalam Pi Browser.');
+            }
             initPiSdk();
             if (!window.Pi || typeof window.Pi.authenticate !== 'function') {
-                throw new Error('Silakan buka aplikasi ini di dalam Pi Browser untuk autentikasi Pi Network.');
+                throw new Error('Pi SDK belum siap. Pastikan Anda membuka aplikasi melalui Pi Browser.');
             }
 
             const scopes = ['username', 'payments'];
@@ -875,7 +931,7 @@
         // Handler Login Pemilih (Kode Anggota + Password)
         document.getElementById('voterLoginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (isVoterLoginSubmitting) return;
+            if (isVoterLoginSubmitting || !enforcePiBrowserAccess()) return;
 
             const codeInput = document.getElementById('loginMemberCode').value.trim().toUpperCase();
             const passInput = document.getElementById('loginMemberPassword').value;
@@ -911,9 +967,6 @@
                 if (!member.password_hash) {
                     throw new Error('Password anggota belum diatur oleh admin.');
                 }
-                if (member.password_hash !== String(member.password_hash).trim().toLowerCase() && member.password_hash !== inputHash) {
-                    throw new Error('Password salah. Periksa kembali kredensial Anda.');
-                }
                 if (String(member.password_hash).trim().toLowerCase() !== inputHash) {
                     throw new Error('Password salah. Periksa kembali kredensial Anda.');
                 }
@@ -942,7 +995,7 @@
         });
 
         async function handlePiConnectAndSync() {
-            if (isPiAuthRunning) return;
+            if (isPiAuthRunning || !enforcePiBrowserAccess()) return;
             isPiAuthRunning = true;
 
             const btn = document.getElementById('connectPiVoterBtn');
@@ -1042,7 +1095,7 @@
         });
 
         document.getElementById('confirmFinalVoteBtn').addEventListener('click', async () => {
-            if (isVoteSubmitting) return;
+            if (isVoteSubmitting || !enforcePiBrowserAccess()) return;
 
             if (alreadyVoted || !currentVoter || !selectedSchedule || !draftChoice || !draftLevel) {
                 submitVoteStatus.className = 'text-xs text-rose-400';
@@ -1108,6 +1161,7 @@
         const adminError = document.getElementById('adminLoginError');
 
         function openAdminModal() {
+            if (!enforcePiBrowserAccess()) return;
             adminError.classList.add('hidden');
             document.getElementById('adminLoginForm').reset();
             const passInput = document.getElementById('adminPasswordInput');
@@ -1136,7 +1190,7 @@
 
         document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (isAdminLoginSubmitting) return;
+            if (isAdminLoginSubmitting || !enforcePiBrowserAccess()) return;
 
             const username = document.getElementById('adminUsernameInput').value.trim().toLowerCase();
             const pass = document.getElementById('adminPasswordInput').value;
@@ -1171,8 +1225,26 @@
             syncAdminUi();
         });
 
+        document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
+            const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
+            const feedback = document.getElementById('copyUrlFeedback');
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(targetUrl);
+                    feedback.classList.remove('hidden');
+                    feedback.textContent = 'URL berhasil disalin. Tempelkan di Pi Browser.';
+                } else {
+                    feedback.classList.remove('hidden');
+                    feedback.textContent = `Salin manual URL berikut: ${targetUrl}`;
+                }
+            } catch {
+                feedback.classList.remove('hidden');
+                feedback.textContent = `Salin manual URL berikut: ${targetUrl}`;
+            }
+        });
+
         async function loadSchedulesAndMaterials() {
-            if (isReloadingSchedules) return;
+            if (isReloadingSchedules || !enforcePiBrowserAccess()) return;
             isReloadingSchedules = true;
 
             try {
@@ -1238,12 +1310,14 @@
         const unsubVotes = subscribeTableChanges('rt-main-votes', 'votes', evaluateBoothAccess);
 
         const handleVisibilityRefresh = () => {
+            if (!enforcePiBrowserAccess()) return;
             initPiSdk();
             if (document.visibilityState === 'visible') {
                 loadSchedulesAndMaterials();
             }
         };
         const handleWindowFocus = () => {
+            if (!enforcePiBrowserAccess()) return;
             initPiSdk();
             loadSchedulesAndMaterials();
         };
@@ -1259,18 +1333,25 @@
         window.addEventListener('focus', handleWindowFocus);
         window.addEventListener('beforeunload', handleCleanup, { once: true });
 
-        // Boot sequence
-        initPiSdk();
-        applyTranslations();
-        currentVoter = getVoterSession();
-        syncVoterUi();
-        syncAdminUi();
+        function bootApp() {
+            if (isAppBooted) return;
+            if (!enforcePiBrowserAccess()) return;
+            isAppBooted = true;
 
-        if (new URLSearchParams(window.location.search).get('admin_required') === '1' && !isAdminAuthenticated()) {
-            openAdminModal();
+            initPiSdk();
+            applyTranslations();
+            currentVoter = getVoterSession();
+            syncVoterUi();
+            syncAdminUi();
+
+            if (new URLSearchParams(window.location.search).get('admin_required') === '1' && !isAdminAuthenticated()) {
+                openAdminModal();
+            }
+
+            loadSchedulesAndMaterials();
         }
 
-        loadSchedulesAndMaterials();
+        bootApp();
     </script>
 </body>
 </html>
