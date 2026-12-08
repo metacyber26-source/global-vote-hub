@@ -31,7 +31,12 @@
                 <span class="font-extrabold tracking-wider text-sm sm:text-base text-cyan-300">GLOBAL VOTE HUB</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI WEB3</span>
             </div>
-            <div id="headerControls" class="flex items-center gap-2 text-xs">
+            <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
+                <!-- Tombol Pendaftaran Publik (Dikontrol oleh Admin) -->
+                <a id="headerRegisterBtn" href="pendaftaran.html"
+                    class="px-3 py-1 rounded border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold transition">
+                    Pendaftaran
+                </a>
                 <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
                 <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
                 <button type="button" id="openAdminModalBtn"
@@ -86,10 +91,17 @@
                         Akses Kontrol Admin Aktif (<span id="activeAdminUserLabel" class="font-mono text-emerald-300">admin</span>)
                     </span>
                 </div>
-                <button type="button" id="adminLogoutBtn"
-                    class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold">
-                    Kunci Panel Admin
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Sakelar Admin untuk Mengaktifkan / Menonaktifkan Tombol Pendaftaran -->
+                    <button type="button" id="toggleRegistrationBtn"
+                        class="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition">
+                        Tombol Pendaftaran: AKTIF
+                    </button>
+                    <button type="button" id="adminLogoutBtn"
+                        class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold">
+                        Kunci Panel Admin
+                    </button>
+                </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                 <a href="jadwal.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-cyan-300 transition">
@@ -115,18 +127,24 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-sm sm:text-base font-bold text-cyan-300">Autentikasi Pemilih</h2>
-                    <p class="text-xs text-slate-400">Masuk menggunakan Kode Anggota & Password atau Pi Browser untuk membuka hak suara.</p>
+                    <p class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk membuka hak suara.</p>
                 </div>
-                <span id="piNetworkBadge" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300">
-                    Pi SDK: Siap
-                </span>
+                <div class="flex items-center gap-2">
+                    <a id="cardRegisterBtn" href="pendaftaran.html"
+                        class="px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-amber-500 to-cyan-500 text-slate-950 hover:opacity-90 transition">
+                        + Daftar Anggota Baru
+                    </a>
+                    <span id="piNetworkBadge" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300">
+                        Pi SDK: Siap
+                    </span>
+                </div>
             </div>
 
             <!-- Form Login (Saat Belum Login) -->
             <form id="voterLoginForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div class="sm:col-span-4">
                     <label for="loginMemberCode" class="block text-xs text-slate-300 mb-1">Kode Anggota *</label>
-                    <input id="loginMemberCode" type="text" required autocomplete="username" placeholder="Contoh: MBR-001"
+                    <input id="loginMemberCode" type="text" required autocomplete="username" placeholder="Contoh: #999 atau D#999"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2.5 text-sm text-white uppercase font-mono" />
                 </div>
                 <div class="sm:col-span-4">
@@ -153,7 +171,7 @@
                 </div>
             </form>
 
-            <!-- Kartu Status Terautentikasi (Saat Sudah Login) -->
+            <!-- Kartu Status Terautentikasi (Saat Sudah Login & Status Aktif) -->
             <div id="authenticatedVoterCard" class="hidden bg-slate-950/90 border border-emerald-500/40 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                     <div class="flex flex-wrap items-center gap-2">
@@ -161,7 +179,7 @@
                         <span class="text-sm font-bold text-white" id="authMemberNameText">-</span>
                         <span id="authPiUserTag" class="hidden px-2 py-0.5 rounded text-[11px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40"></span>
                     </div>
-                    <div class="text-xs text-slate-400" id="authWalletInfo">Sesi pemilih terverifikasi aktif.</div>
+                    <div class="text-xs text-slate-400" id="authWalletInfo">Sesi pemilih berstatus Aktif terverifikasi.</div>
                 </div>
                 <div class="flex items-center gap-2">
                     <button type="button" id="linkPiSessionBtn"
@@ -179,8 +197,8 @@
             <div id="voterLockBanner" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm"></div>
         </section>
 
-        <!-- URUTAN 1: JADWAL VOTING (DROP-DOWN SEKALIGUS PILIHAN JADWAL) -->
-        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
+        <!-- URUTAN 1: JADWAL VOTING -->
+        <section id="scheduleSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <label for="scheduleSelect" class="text-sm font-bold text-cyan-300">
                     1. Jadwal Voting
@@ -194,7 +212,7 @@
             <div id="scheduleTimeMeta" class="text-xs font-mono text-slate-400"></div>
         </section>
 
-        <!-- URUTAN 2: MATERI YANG DIVOTING (DESKRIPSI, LINK, GAMBAR, VIDEO, AUDIO) -->
+        <!-- URUTAN 2: MATERI YANG DIVOTING -->
         <section id="materialSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <h2 class="text-sm sm:text-base font-bold text-purple-300">2. Materi yang Divoting</h2>
@@ -212,13 +230,11 @@
                     <h1 id="voteScheduleTitle" class="font-extrabold text-base sm:text-lg text-white"></h1>
                     <p id="voteScheduleDesc" class="text-xs sm:text-sm text-slate-200 whitespace-pre-line leading-relaxed bg-slate-950/80 border border-slate-800 rounded-xl p-3.5"></p>
                 </div>
-
-                <!-- Lampiran Link, Gambar, Video, Audio -->
                 <div id="materialAttachmentsGrid" class="grid grid-cols-1 gap-3"></div>
             </div>
         </section>
 
-        <!-- URUTAN 3: PILIHAN UTAMA & 5 TINGKATAN BINTANG (SESUAI GAMBAR NO. 2) -->
+        <!-- URUTAN 3: PILIHAN UTAMA & 5 TINGKATAN BINTANG -->
         <section id="boothSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -235,7 +251,6 @@
                 </button>
             </div>
 
-            <!-- 3 Tombol Pilihan Utama -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button type="button" data-choice="AGREE"
                     class="choice-btn p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-900/30 text-left transition">
@@ -256,7 +271,6 @@
                 </button>
             </div>
 
-            <!-- Daftar 5 Tingkatan Bintang -->
             <div id="levelsContainer" class="hidden space-y-3 pt-2 border-t border-slate-800">
                 <div id="levelsHeaderLabel" class="text-xs font-semibold text-purple-300 uppercase tracking-wider">
                     Pilih Tingkatan Bintang (1 - 5)
@@ -264,7 +278,6 @@
                 <div id="levelsGrid" class="grid grid-cols-1 gap-2.5"></div>
             </div>
 
-            <!-- Kotak Pratinjau Draf & Tombol Konfirmasi Akhir -->
             <div id="draftSummaryBox" class="hidden bg-slate-950 border border-cyan-500/40 rounded-2xl p-4 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">Ringkasan Draf Suara (Belum Terkunci)</span>
@@ -294,7 +307,7 @@
         </section>
     </main>
 
-    <!-- Modal Login Admin (Username + Password Terproteksi) -->
+    <!-- Modal Login Admin -->
     <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-cybercard border border-purple-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between">
@@ -302,7 +315,7 @@
                 <button type="button" id="closeAdminModalBtn" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
             </div>
             <p class="text-xs text-slate-400">
-                Masukkan username dan password administrator untuk membuka tombol pengelolaan Jadwal, Anggota, Pembayaran Pi, Berita Acara, dan Kesimpulan.
+                Masukkan username dan password administrator untuk membuka kontrol penuh sistem.
             </p>
             <form id="adminLoginForm" class="space-y-3">
                 <div>
@@ -363,6 +376,7 @@
         let currentVoter = null;
         let piUser = null;
         let alreadyVoted = false;
+        let isRegistrationEnabled = true;
 
         let isVoterLoginSubmitting = false;
         let isAdminLoginSubmitting = false;
@@ -371,14 +385,16 @@
         let isReloadingSchedules = false;
         let isAppBooted = false;
 
-        let draftChoice = null; // 'AGREE' | 'NEUTRAL' | 'DISAGREE'
-        let draftLevel = null;  // 1..5
+        let draftChoice = null;
+        let draftLevel = null;
 
         const scheduleSelect = document.getElementById('scheduleSelect');
         const levelsContainer = document.getElementById('levelsContainer');
         const levelsGrid = document.getElementById('levelsGrid');
         const draftSummaryBox = document.getElementById('draftSummaryBox');
         const voterLockBanner = document.getElementById('voterLockBanner');
+        const scheduleSection = document.getElementById('scheduleSection');
+        const materialSection = document.getElementById('materialSection');
         const boothSection = document.getElementById('boothSection');
         const submitVoteStatus = document.getElementById('submitVoteStatus');
         const loginFeedback = document.getElementById('loginFeedback');
@@ -578,6 +594,125 @@
             return false;
         }
 
+        // Sinkronisasi Status Tombol Pendaftaran dari Admin
+        function renderRegistrationButtonsState() {
+            const headerRegBtn = document.getElementById('headerRegisterBtn');
+            const cardRegBtn = document.getElementById('cardRegisterBtn');
+            const toggleRegBtn = document.getElementById('toggleRegistrationBtn');
+
+            if (isRegistrationEnabled) {
+                headerRegBtn.href = 'pendaftaran.html';
+                headerRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
+                headerRegBtn.classList.add('border-amber-400/50', 'bg-amber-500/20', 'hover:bg-amber-500/30', 'text-amber-200');
+                headerRegBtn.textContent = 'Pendaftaran';
+
+                cardRegBtn.href = 'pendaftaran.html';
+                cardRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'bg-slate-800', 'text-slate-400');
+                cardRegBtn.classList.add('bg-gradient-to-r', 'from-amber-500', 'to-cyan-500', 'text-slate-950');
+                cardRegBtn.textContent = '+ Daftar Anggota Baru';
+
+                if (toggleRegBtn) {
+                    toggleRegBtn.textContent = 'Tombol Pendaftaran: AKTIF';
+                    toggleRegBtn.className = 'px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition';
+                }
+            } else {
+                headerRegBtn.removeAttribute('href');
+                headerRegBtn.classList.remove('border-amber-400/50', 'bg-amber-500/20', 'hover:bg-amber-500/30', 'text-amber-200');
+                headerRegBtn.classList.add('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
+                headerRegBtn.textContent = 'Pendaftaran Nonaktif';
+
+                cardRegBtn.removeAttribute('href');
+                cardRegBtn.classList.remove('bg-gradient-to-r', 'from-amber-500', 'to-cyan-500', 'text-slate-950');
+                cardRegBtn.classList.add('opacity-45', 'pointer-events-none', 'bg-slate-800', 'text-slate-400');
+                cardRegBtn.textContent = 'Pendaftaran Ditutup';
+
+                if (toggleRegBtn) {
+                    toggleRegBtn.textContent = 'Tombol Pendaftaran: NONAKTIF';
+                    toggleRegBtn.className = 'px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-bold transition';
+                }
+            }
+        }
+
+        async function loadRegistrationSetting() {
+            const { data, error } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'registration_enabled')
+                .maybeSingle();
+
+            if (!error && data) {
+                isRegistrationEnabled = Boolean(data.setting_value);
+            }
+            renderRegistrationButtonsState();
+        }
+
+        document.getElementById('toggleRegistrationBtn').addEventListener('click', async () => {
+            if (!isAdminAuthenticated()) return;
+            const toggleBtn = document.getElementById('toggleRegistrationBtn');
+            const nextState = !isRegistrationEnabled;
+            toggleBtn.disabled = true;
+
+            const adminSession = getAdminSession();
+            const { error } = await supabase
+                .from('app_settings')
+                .upsert({
+                    setting_key: 'registration_enabled',
+                    setting_value: nextState,
+                    updated_by: adminSession?.username || 'admin',
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'setting_key' });
+
+            toggleBtn.disabled = false;
+            if (error) {
+                alert('Gagal mengubah status tombol pendaftaran: ' + error.message);
+                return;
+            }
+            isRegistrationEnabled = nextState;
+            renderRegistrationButtonsState();
+        });
+
+        // Penegakan Status Aktif vs Blokir Real-Time
+        function lockAllPanelsForBlockedUser(memberCode = '') {
+            clearVoterSession();
+            currentVoter = null;
+            resetDraft();
+            syncVoterUi();
+
+            voterLockBanner.classList.remove('hidden');
+            voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-rose-500/15 border-rose-500/50 text-rose-200 font-semibold';
+            voterLockBanner.textContent = `AKSES DIBLOKIR: Akun ${memberCode} berstatus BLOKIR oleh Admin dan tidak dapat mengakses panel mana pun.`;
+
+            scheduleSection.classList.add('opacity-40', 'pointer-events-none');
+            materialSection.classList.add('opacity-40', 'pointer-events-none');
+            boothSection.classList.add('opacity-40', 'pointer-events-none');
+        }
+
+        function unlockAllPanelsSurface() {
+            scheduleSection.classList.remove('opacity-40', 'pointer-events-none');
+            materialSection.classList.remove('opacity-40', 'pointer-events-none');
+        }
+
+        async function verifyCurrentVoterLiveStatus() {
+            if (!currentVoter || !currentVoter.memberId) {
+                unlockAllPanelsSurface();
+                return true;
+            }
+
+            const { data: liveMember, error } = await supabase
+                .from('members')
+                .select('id, member_code, full_name, wallet_address, status, pi_username')
+                .eq('id', currentVoter.memberId)
+                .maybeSingle();
+
+            if (error || !liveMember || liveMember.status !== 'ACTIVE') {
+                lockAllPanelsForBlockedUser(currentVoter.memberCode);
+                return false;
+            }
+
+            unlockAllPanelsSurface();
+            return true;
+        }
+
         async function recoverIncompletePayment(payment) {
             const identifier = payment?.identifier;
             const txid = payment?.transaction?.txid || identifier || `PI_TX_${Date.now()}`;
@@ -587,7 +722,7 @@
                     await window.Pi.completePayment(identifier, txid);
                 }
             } catch {
-                // Keep syncing database status even if payment callback already finalized
+                // Keep syncing database status
             }
 
             const voteId = payment?.metadata?.voteId;
@@ -637,6 +772,7 @@
                 openBtn.textContent = 'Panel Admin';
                 openBtn.className = 'px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition';
             }
+            renderRegistrationButtonsState();
         }
 
         function syncVoterUi() {
@@ -658,8 +794,8 @@
                 }
 
                 document.getElementById('authWalletInfo').textContent = currentVoter.walletAddress
-                    ? `Wallet: ${currentVoter.walletAddress}`
-                    : 'Sesi pemilih terverifikasi aktif.';
+                    ? `Status: AKTIF • Wallet: ${currentVoter.walletAddress}`
+                    : 'Sesi pemilih berstatus AKTIF terverifikasi.';
             } else {
                 loginForm.classList.remove('hidden');
                 authCard.classList.add('hidden');
@@ -857,6 +993,9 @@
         }
 
         async function evaluateBoothAccess() {
+            const isVoterActive = await verifyCurrentVoterLiveStatus();
+            if (!isVoterActive) return;
+
             alreadyVoted = false;
             voterLockBanner.classList.add('hidden');
             boothSection.classList.remove('opacity-50', 'pointer-events-none');
@@ -905,7 +1044,7 @@
             if (!currentVoter) {
                 voterLockBanner.classList.remove('hidden');
                 voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-purple-500/10 border-purple-500/40 text-purple-200';
-                voterLockBanner.textContent = 'Silakan login menggunakan Kode Anggota & Password atau Pi Browser di atas untuk mengaktifkan bilik suara.';
+                voterLockBanner.textContent = 'Silakan login menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk mengaktifkan bilik suara.';
                 boothSection.classList.add('opacity-50', 'pointer-events-none');
                 return;
             }
@@ -928,7 +1067,7 @@
             }
         }
 
-        // Handler Login Pemilih (Kode Anggota + Password)
+        // Handler Login Pemilih (Kode Anggota + Password + Guard Status Aktif/Blokir)
         document.getElementById('voterLoginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isVoterLoginSubmitting || !enforcePiBrowserAccess()) return;
@@ -947,7 +1086,7 @@
             try {
                 const { data: member, error } = await supabase
                     .from('members')
-                    .select('id, member_code, full_name, wallet_address, status, password_hash, pi_username')
+                    .select('id, member_code, full_name, wallet_address, status, password_hash, pi_username, username')
                     .eq('member_code', codeInput)
                     .maybeSingle();
 
@@ -956,11 +1095,12 @@
                 }
 
                 if (!member) {
-                    throw new Error('Kode anggota tidak ditemukan.');
+                    throw new Error('Kode anggota tidak ditemukan. Silakan daftar terlebih dahulu melalui tombol Pendaftaran.');
                 }
 
                 if (member.status !== 'ACTIVE') {
-                    throw new Error(`Akun ${member.member_code} berstatus ${member.status} dan tidak aktif.`);
+                    lockAllPanelsForBlockedUser(member.member_code);
+                    throw new Error(`Akun ${member.member_code} berstatus BLOKIR dan tidak diizinkan mengakses semua panel.`);
                 }
 
                 const inputHash = await sha256Hex(passInput);
@@ -971,13 +1111,14 @@
                     throw new Error('Password salah. Periksa kembali kredensial Anda.');
                 }
 
+                unlockAllPanelsSurface();
                 currentVoter = setVoterSession(member, piUser);
                 document.getElementById('voterLoginForm').reset();
                 syncVoterUi();
                 await evaluateBoothAccess();
             } catch (err) {
                 loginFeedback.classList.remove('hidden');
-                loginFeedback.className = 'text-xs text-rose-400';
+                loginFeedback.className = 'text-xs text-rose-400 font-semibold';
                 loginFeedback.textContent = err.message || 'Gagal melakukan login.';
             } finally {
                 isVoterLoginSubmitting = false;
@@ -1009,22 +1150,27 @@
 
                 const { data: linkedMember } = await supabase
                     .from('members')
-                    .select('id, member_code, full_name, wallet_address, status, pi_username')
-                    .eq('pi_username', user.username)
-                    .eq('status', 'ACTIVE')
+                    .select('id, member_code, full_name, wallet_address, status, pi_username, username')
+                    .or(`pi_username.ilike.${user.username},username.ilike.${user.username}`)
                     .maybeSingle();
 
                 if (linkedMember) {
+                    if (linkedMember.status !== 'ACTIVE') {
+                        lockAllPanelsForBlockedUser(linkedMember.member_code);
+                        throw new Error(`Akun @${user.username} (${linkedMember.member_code}) berstatus BLOKIR dan tidak dapat mengakses semua panel.`);
+                    }
+
+                    unlockAllPanelsSurface();
                     currentVoter = setVoterSession(linkedMember, user);
                     syncVoterUi();
                     await evaluateBoothAccess();
                     loginFeedback.classList.remove('hidden');
                     loginFeedback.className = 'text-xs text-emerald-400';
-                    loginFeedback.textContent = `Terhubung otomatis dengan Pi Network (@${user.username}).`;
+                    loginFeedback.textContent = `Terhubung otomatis dengan Pi Network (@${user.username} • ${linkedMember.member_code}).`;
                 } else if (currentVoter) {
                     await supabase
                         .from('members')
-                        .update({ pi_username: user.username })
+                        .update({ pi_username: user.username, username: user.username })
                         .eq('id', currentVoter.memberId);
                     currentVoter = setVoterSession({
                         id: currentVoter.memberId,
@@ -1041,11 +1187,11 @@
                     document.getElementById('loginMemberCode').focus();
                     loginFeedback.classList.remove('hidden');
                     loginFeedback.className = 'text-xs text-amber-300';
-                    loginFeedback.textContent = `Akun Pi @${user.username} terdeteksi. Masukkan Kode Anggota & Password untuk menautkan akun.`;
+                    loginFeedback.textContent = `Akun Pi @${user.username} belum terdaftar. Klik tombol Pendaftaran atau masukkan Kode Anggota & Password.`;
                 }
             } catch (err) {
                 loginFeedback.classList.remove('hidden');
-                loginFeedback.className = 'text-xs text-amber-300';
+                loginFeedback.className = 'text-xs text-rose-400 font-semibold';
                 loginFeedback.textContent = err.message;
             } finally {
                 isPiAuthRunning = false;
@@ -1065,7 +1211,6 @@
             await evaluateBoothAccess();
         });
 
-        // Handler Pilihan Utama & 5 Tingkatan
         document.querySelectorAll('.choice-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (alreadyVoted || !currentVoter || isVoteSubmitting) return;
@@ -1096,6 +1241,9 @@
 
         document.getElementById('confirmFinalVoteBtn').addEventListener('click', async () => {
             if (isVoteSubmitting || !enforcePiBrowserAccess()) return;
+
+            const isStillActive = await verifyCurrentVoterLiveStatus();
+            if (!isStillActive) return;
 
             if (alreadyVoted || !currentVoter || !selectedSchedule || !draftChoice || !draftLevel) {
                 submitVoteStatus.className = 'text-xs text-rose-400';
@@ -1156,7 +1304,7 @@
             await evaluateBoothAccess();
         });
 
-        // Handler Modal Admin (Username + Password)
+        // Handler Modal Admin
         const adminModal = document.getElementById('adminLoginModal');
         const adminError = document.getElementById('adminLoginError');
 
@@ -1308,17 +1456,21 @@
         const unsubSched = subscribeTableChanges('rt-main-sched', 'voting_schedules', loadSchedulesAndMaterials);
         const unsubMat = subscribeTableChanges('rt-main-mat', 'schedule_materials', loadSchedulesAndMaterials);
         const unsubVotes = subscribeTableChanges('rt-main-votes', 'votes', evaluateBoothAccess);
+        const unsubMembers = subscribeTableChanges('rt-main-members', 'members', evaluateBoothAccess);
+        const unsubSettings = subscribeTableChanges('rt-main-settings', 'app_settings', loadRegistrationSetting);
 
         const handleVisibilityRefresh = () => {
             if (!enforcePiBrowserAccess()) return;
             initPiSdk();
             if (document.visibilityState === 'visible') {
+                loadRegistrationSetting();
                 loadSchedulesAndMaterials();
             }
         };
         const handleWindowFocus = () => {
             if (!enforcePiBrowserAccess()) return;
             initPiSdk();
+            loadRegistrationSetting();
             loadSchedulesAndMaterials();
         };
         const handleCleanup = () => {
@@ -1327,13 +1479,15 @@
             unsubSched();
             unsubMat();
             unsubVotes();
+            unsubMembers();
+            unsubSettings();
         };
 
         document.addEventListener('visibilitychange', handleVisibilityRefresh);
         window.addEventListener('focus', handleWindowFocus);
         window.addEventListener('beforeunload', handleCleanup, { once: true });
 
-        function bootApp() {
+        async function bootApp() {
             if (isAppBooted) return;
             if (!enforcePiBrowserAccess()) return;
             isAppBooted = true;
@@ -1343,12 +1497,13 @@
             currentVoter = getVoterSession();
             syncVoterUi();
             syncAdminUi();
+            await loadRegistrationSetting();
 
             if (new URLSearchParams(window.location.search).get('admin_required') === '1' && !isAdminAuthenticated()) {
                 openAdminModal();
             }
 
-            loadSchedulesAndMaterials();
+            await loadSchedulesAndMaterials();
         }
 
         bootApp();
