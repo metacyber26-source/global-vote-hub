@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Partisipasi & Pembayaran Massal - Web3 Governance</title>
+    <title>Partisipasi & Pembayaran Massal - Global Vote Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://sdk.minepi.com/pi-sdk.js"></script>
     <script>
@@ -31,15 +31,37 @@
                 <span class="font-bold tracking-wider text-sm sm:text-base text-purple-300" data-i18n="nav_participation">Partisipasi & Reward</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">PI SDK PAY</span>
             </div>
-            <div class="flex items-center gap-2 text-xs">
+            <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
                 <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
                 <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
+                <a href="anggota.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Daftar Anggota</a>
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_portal">Portal Utama</a>
             </div>
         </div>
     </header>
 
-    <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Pi Browser Guard -->
+    <section id="piBrowserGuardScreen" class="hidden max-w-xl mx-auto px-4 py-12">
+        <div class="bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-4 shadow-2xl">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                PI BROWSER REQUIRED
+            </span>
+            <h1 class="text-lg sm:text-xl font-extrabold text-white">Akses Khusus di Dalam Pi Browser</h1>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Halaman <strong>Partisipasi & Pembayaran Massal</strong> hanya dapat diakses secara resmi melalui <strong>Pi Browser</strong>.
+            </p>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+                <code id="piAppUrlDisplay" class="text-xs font-mono text-cyan-300 break-all"></code>
+                <button type="button" id="copyPiUrlBtn"
+                    class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-semibold shrink-0">
+                    Salin URL
+                </button>
+            </div>
+            <div id="copyUrlFeedback" class="hidden text-xs text-emerald-400"></div>
+        </div>
+    </section>
+
+    <main id="mainWorkspace" class="max-w-6xl mx-auto px-4 py-6 space-y-6">
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 space-y-3">
             <label for="scheduleSelect" class="block text-xs font-semibold text-cyan-300" data-i18n="select_schedule">
                 -- Pilih Jadwal Voting (Mode Mandiri) --
@@ -91,8 +113,9 @@
                 <table class="w-full text-left text-xs sm:text-sm">
                     <thead class="bg-slate-950 text-cyan-300 border-b border-slate-800">
                         <tr>
+                            <th class="py-3 px-3">Status Anggota</th>
                             <th class="py-3 px-3">Kode</th>
-                            <th class="py-3 px-3">Nama Anggota</th>
+                            <th class="py-3 px-3">Username & Nama</th>
                             <th class="py-3 px-3">Pilihan & Level</th>
                             <th class="py-3 px-3">Nominal</th>
                             <th class="py-3 px-3">Status Bayar</th>
@@ -114,51 +137,100 @@
         let activeSchedule = null;
         let piUser = null;
         let isBatchPaying = false;
+        let isPiAuthRunning = false;
 
         const scheduleSelect = document.getElementById('scheduleSelect');
         const participationBody = document.getElementById('participationBody');
         const payoutLog = document.getElementById('payoutLog');
 
+        function isPiBrowserOnly() {
+            const ua = String(navigator.userAgent || '');
+            return /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
+        }
+
+        function enforcePiBrowserAccess() {
+            const allowed = isPiBrowserOnly();
+            const urlDisplay = document.getElementById('piAppUrlDisplay');
+            if (urlDisplay) {
+                urlDisplay.textContent = window.location.origin || 'https://global-vote-hub.vercel.app';
+            }
+            const guard = document.getElementById('piBrowserGuardScreen');
+            const workspace = document.getElementById('mainWorkspace');
+            const controls = document.getElementById('headerControls');
+
+            if (!allowed) {
+                workspace?.classList.add('hidden');
+                controls?.classList.add('hidden');
+                guard?.classList.remove('hidden');
+                return false;
+            }
+            guard?.classList.add('hidden');
+            workspace?.classList.remove('hidden');
+            controls?.classList.remove('hidden');
+            return true;
+        }
+
         function initPiSdk() {
+            if (!enforcePiBrowserAccess()) return false;
             if (window.Pi && typeof window.Pi.init === 'function') {
                 try {
                     window.Pi.init({ version: '2.0', sandbox: false });
+                    return true;
                 } catch (_) {
-                    // Ignore duplicate SDK init
+                    return true;
                 }
             }
+            return false;
         }
 
         async function authenticatePi() {
-            initPiSdk();
-            if (!window.Pi || typeof window.Pi.authenticate !== 'function') {
-                return null;
+            if (!enforcePiBrowserAccess()) {
+                throw new Error('Silakan buka aplikasi ini di dalam Pi Browser.');
             }
-            const scopes = ['username', 'payments'];
-            const onIncompletePaymentFound = async (payment) => {
-                const txid = payment?.transaction?.txid || payment?.identifier || 'PI_RECOVERED';
-                if (payment?.metadata?.voteId) {
-                    await supabase
-                        .from('votes')
-                        .update({ is_rewarded: true, tx_hash: txid })
-                        .eq('id', payment.metadata.voteId);
+            if (isPiAuthRunning) return null;
+            isPiAuthRunning = true;
+
+            try {
+                initPiSdk();
+                if (!window.Pi || typeof window.Pi.authenticate !== 'function') {
+                    throw new Error('Pi SDK tidak tersedia di browser ini.');
                 }
-            };
-            const authResult = await window.Pi.authenticate(scopes, onIncompletePaymentFound);
-            piUser = authResult?.user || null;
-            return authResult;
+                const scopes = ['username', 'payments'];
+                const onIncompletePaymentFound = async (payment) => {
+                    const txid = payment?.transaction?.txid || payment?.identifier || `PI_RECOVERED_${Date.now()}`;
+                    if (payment?.metadata?.voteId) {
+                        await supabase
+                            .from('votes')
+                            .update({ is_rewarded: true, tx_hash: txid })
+                            .eq('id', payment.metadata.voteId);
+                    }
+                };
+                const authResult = await window.Pi.authenticate(scopes, onIncompletePaymentFound);
+                piUser = authResult?.user || null;
+                return authResult;
+            } finally {
+                isPiAuthRunning = false;
+            }
         }
 
         function executeSinglePiPayment(rowItem, amount) {
             return new Promise((resolve, reject) => {
-                if (!window.Pi || typeof window.Pi.createPayment !== 'function') {
-                    reject(new Error('Pi SDK tidak tersedia di browser ini'));
+                if (!enforcePiBrowserAccess() || !window.Pi || typeof window.Pi.createPayment !== 'function') {
+                    reject(new Error('Pi SDK tidak tersedia di Pi Browser'));
                     return;
                 }
 
+                let settled = false;
+                const timeoutGuard = setTimeout(() => {
+                    if (!settled) {
+                        settled = true;
+                        reject(new Error('Waktu respons Pi Payment melewati batas tunggu.'));
+                    }
+                }, 45000);
+
                 const paymentData = {
                     amount: Number(amount.toFixed(4)),
-                    memo: `Reward ${activeSchedule.title.slice(0, 40)} (${rowItem.member_code})`,
+                    memo: `Reward ${activeSchedule.title.slice(0, 36)} (${rowItem.member_code})`,
                     metadata: {
                         voteId: rowItem.vote_id,
                         scheduleId: activeSchedule.id,
@@ -167,36 +239,57 @@
                 };
 
                 const callbacks = {
-                    onReadyForServerApproval: async (paymentId) => {
-                        // Immediate non-blocking approval handoff so payment never expires
-                        if (!paymentId) {
-                            reject(new Error('Payment ID kosong'));
-                        }
+                    onReadyForServerApproval: async (_paymentId) => {
+                        // Fast non-blocking handoff so Pi Wallet modal opens immediately
                     },
                     onReadyForServerCompletion: async (paymentId, txid) => {
+                        if (settled) return;
+                        clearTimeout(timeoutGuard);
                         const finalTx = txid || paymentId || `PI-${Date.now()}`;
                         const { error } = await supabase
                             .from('votes')
                             .update({ is_rewarded: true, tx_hash: finalTx })
                             .eq('id', rowItem.vote_id);
 
+                        settled = true;
                         if (error) {
                             reject(new Error(error.message));
                         } else {
                             resolve(finalTx);
                         }
                     },
-                    onCancel: () => reject(new Error('Pembayaran dibatalkan')),
-                    onError: (err) => reject(new Error(err?.message || 'Gagal memproses pembayaran Pi'))
+                    onCancel: () => {
+                        if (!settled) {
+                            settled = true;
+                            clearTimeout(timeoutGuard);
+                            reject(new Error('Pembayaran dibatalkan'));
+                        }
+                    },
+                    onError: (err) => {
+                        if (!settled) {
+                            settled = true;
+                            clearTimeout(timeoutGuard);
+                            reject(new Error(err?.message || 'Gagal memproses pembayaran Pi'));
+                        }
+                    }
                 };
 
-                window.Pi.createPayment(paymentData, callbacks);
+                try {
+                    window.Pi.createPayment(paymentData, callbacks);
+                } catch (err) {
+                    if (!settled) {
+                        settled = true;
+                        clearTimeout(timeoutGuard);
+                        reject(new Error(err?.message || 'Gagal memanggil Pi createPayment'));
+                    }
+                }
             });
         }
 
         function renderStatsAndTable() {
             const unitReward = Number(activeSchedule?.reward_amount || 0);
-            const unpaidRows = rows.filter(r => !r.is_rewarded);
+            const activeEligibleRows = rows.filter(r => r.member_status === 'ACTIVE');
+            const unpaidRows = activeEligibleRows.filter(r => !r.is_rewarded);
             const batchTotal = unpaidRows.length * unitReward;
 
             document.getElementById('statParticipants').textContent = String(rows.length);
@@ -205,22 +298,35 @@
             document.getElementById('statBatchTotal').textContent = String(Number(batchTotal.toFixed(4)));
 
             if (!rows.length) {
-                participationBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada anggota yang memberikan suara pada jadwal ini.</td></tr>`;
+                participationBody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada anggota yang memberikan suara pada jadwal ini.</td></tr>`;
                 return;
             }
 
             participationBody.innerHTML = rows.map(r => {
-                const statusBadge = r.is_rewarded
+                const isMemberActive = r.member_status === 'ACTIVE';
+                const memberStatusPill = isMemberActive
+                    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Aktif</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">Blokir</span>`;
+
+                const payBadge = r.is_rewarded
                     ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">TERBAYAR</span>`
-                    : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">PENDING</span>`;
+                    : (!isMemberActive
+                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-700 text-slate-300 border border-slate-600">TERKUNCI</span>`
+                        : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">PENDING</span>`);
+
+                const unameText = r.username ? `@${r.username}` : '-';
 
                 return `
                     <tr class="hover:bg-slate-800/40">
+                        <td class="py-2.5 px-3 whitespace-nowrap">${memberStatusPill}</td>
                         <td class="py-2.5 px-3 font-mono font-bold text-cyan-300">${escapeHtml(r.member_code)}</td>
-                        <td class="py-2.5 px-3 text-white font-medium">${escapeHtml(r.full_name)}</td>
+                        <td class="py-2.5 px-3">
+                            <div class="font-mono text-xs text-amber-300">${escapeHtml(unameText)}</div>
+                            <div class="text-white font-medium">${escapeHtml(r.full_name)}</div>
+                        </td>
                         <td class="py-2.5 px-3 text-xs text-slate-300">${escapeHtml(r.main_choice)} • L${r.intensity_level} (${r.weight_score > 0 ? '+' : ''}${r.weight_score})</td>
                         <td class="py-2.5 px-3 font-mono text-purple-300">${unitReward}</td>
-                        <td class="py-2.5 px-3">${statusBadge}</td>
+                        <td class="py-2.5 px-3">${payBadge}</td>
                         <td class="py-2.5 px-3 font-mono text-xs text-slate-400 max-w-[160px] truncate">${escapeHtml(r.tx_hash || '-')}</td>
                     </tr>
                 `;
@@ -228,8 +334,9 @@
         }
 
         async function loadParticipationData() {
+            if (!enforcePiBrowserAccess()) return;
             const scheduleId = scheduleSelect.value;
-            activeSchedule = schedules.find(s => s.id === scheduleId) || null;
+            activeSchedule = schedules.find(s => String(s.id) === String(scheduleId)) || null;
             if (!activeSchedule) {
                 rows = [];
                 renderStatsAndTable();
@@ -244,7 +351,7 @@
                     .order('voted_at', { ascending: true }),
                 supabase
                     .from('members')
-                    .select('id, member_code, full_name, wallet_address')
+                    .select('id, member_code, username, pi_username, full_name, wallet_address, status')
             ]);
 
             const memberMap = new Map((membersRes.data || []).map(m => [m.id, m]));
@@ -254,6 +361,8 @@
                     vote_id: v.id,
                     member_id: v.member_id,
                     member_code: mem.member_code || 'UNKNOWN',
+                    member_status: mem.status || 'ACTIVE',
+                    username: mem.username || mem.pi_username || '',
                     full_name: mem.full_name || 'Anggota',
                     wallet_address: mem.wallet_address || '',
                     main_choice: v.main_choice,
@@ -268,13 +377,13 @@
         }
 
         async function runBatchPayout() {
-            if (isBatchPaying || !activeSchedule) return;
+            if (isBatchPaying || !activeSchedule || !enforcePiBrowserAccess()) return;
             const unitReward = Number(activeSchedule.reward_amount || 0);
-            const pendingList = rows.filter(r => !r.is_rewarded);
+            const pendingList = rows.filter(r => r.member_status === 'ACTIVE' && !r.is_rewarded);
 
             if (!pendingList.length) {
                 payoutLog.className = 'text-xs text-emerald-400';
-                payoutLog.textContent = 'Semua partisipan pada jadwal ini sudah berstatus TERBAYAR.';
+                payoutLog.textContent = 'Tidak ada partisipan berstatus Aktif yang menunggu pembayaran.';
                 return;
             }
 
@@ -300,16 +409,7 @@
                     payoutLog.className = 'text-xs text-cyan-300';
                     payoutLog.textContent = `Memproses ${i + 1}/${pendingList.length}: ${item.member_code} (${unitReward})...`;
 
-                    if (window.Pi && typeof window.Pi.createPayment === 'function') {
-                        await executeSinglePiPayment(item, unitReward);
-                    } else {
-                        const simRef = `SETTLED-${Date.now()}-${item.member_code}`;
-                        const { error } = await supabase
-                            .from('votes')
-                            .update({ is_rewarded: true, tx_hash: simRef })
-                            .eq('id', item.vote_id);
-                        if (error) throw new Error(error.message);
-                    }
+                    await executeSinglePiPayment(item, unitReward);
                     successCount += 1;
                 }
 
@@ -319,7 +419,7 @@
             } catch (err) {
                 await loadParticipationData();
                 payoutLog.className = 'text-xs text-rose-400';
-                payoutLog.textContent = `Sebagian/seluruh proses terhenti: ${err.message}`;
+                payoutLog.textContent = `Proses pembayaran terhenti: ${err.message}`;
             } finally {
                 isBatchPaying = false;
                 batchBtn.disabled = false;
@@ -328,7 +428,9 @@
         }
 
         async function init() {
+            if (!enforcePiBrowserAccess()) return;
             initPiSdk();
+
             const { data } = await supabase
                 .from('voting_schedules')
                 .select('*')
@@ -339,7 +441,7 @@
             scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
                 schedules.map(s => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
 
-            if (urlId && schedules.some(s => s.id === urlId)) {
+            if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
                 scheduleSelect.value = urlId;
             } else if (schedules.length > 0) {
                 scheduleSelect.value = schedules[0].id;
@@ -354,10 +456,20 @@
                 payoutLog.className = 'text-xs text-emerald-400';
                 payoutLog.textContent = auth?.user?.username
                     ? `Terhubung sebagai @${auth.user.username}`
-                    : 'Mode ledger siap digunakan.';
+                    : 'Pi SDK terhubung.';
             } catch (err) {
                 payoutLog.className = 'text-xs text-amber-300';
                 payoutLog.textContent = `Koneksi Pi: ${err.message}`;
+            }
+        });
+
+        document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
+            const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
+            const feedback = document.getElementById('copyUrlFeedback');
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(targetUrl);
+                feedback.classList.remove('hidden');
+                feedback.textContent = 'URL berhasil disalin. Tempelkan di Pi Browser.';
             }
         });
 
@@ -369,13 +481,28 @@
         const unsubVotes = subscribeTableChanges('rt-partisipasi-votes', 'votes', () => {
             if (!isBatchPaying) loadParticipationData();
         });
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && !isBatchPaying) loadParticipationData();
-        });
-        window.addEventListener('focus', () => {
+        const unsubMembers = subscribeTableChanges('rt-partisipasi-members', 'members', () => {
             if (!isBatchPaying) loadParticipationData();
         });
-        window.addEventListener('beforeunload', unsubVotes);
+        const handleVisibility = () => {
+            if (enforcePiBrowserAccess() && document.visibilityState === 'visible' && !isBatchPaying) {
+                loadParticipationData();
+            }
+        };
+        const handleFocus = () => {
+            if (enforcePiBrowserAccess() && !isBatchPaying) {
+                loadParticipationData();
+            }
+        };
+
+        document.addEventListener('visibilitychange', handleVisibility);
+        window.addEventListener('focus', handleFocus);
+        window.addEventListener('beforeunload', () => {
+            document.removeEventListener('visibilitychange', handleVisibility);
+            window.removeEventListener('focus', handleFocus);
+            unsubVotes();
+            unsubMembers();
+        }, { once: true });
 
         applyTranslations();
         init();
