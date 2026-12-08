@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Daftar Anggota - Global Vote Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -30,22 +31,43 @@
                 <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_members">Daftar Anggota</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">ADMIN</span>
             </div>
-            <div class="flex items-center gap-2 text-xs">
+            <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
                 <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
                 <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
                 <a href="pendaftaran.html" class="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-200 font-semibold">Form Pendaftaran</a>
+                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold">Partisipasi & Pi Pay</a>
                 <a href="jadwal.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Jadwal & Materi</a>
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-i18n="nav_portal">Halaman Utama</a>
             </div>
         </div>
     </header>
 
-    <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <!-- Form Tambah Anggota Manual oleh Admin -->
+    <!-- Pi Browser Guard -->
+    <section id="piBrowserGuardScreen" class="hidden max-w-xl mx-auto px-4 py-12">
+        <div class="bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-4 shadow-2xl">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                PI BROWSER REQUIRED
+            </span>
+            <h1 class="text-lg sm:text-xl font-extrabold text-white">Akses Khusus di Dalam Pi Browser</h1>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Halaman <strong>Daftar Anggota</strong> hanya dapat diakses secara resmi melalui <strong>Pi Browser</strong>.
+            </p>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+                <code id="piAppUrlDisplay" class="text-xs font-mono text-cyan-300 break-all"></code>
+                <button type="button" id="copyPiUrlBtn"
+                    class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-semibold shrink-0">
+                    Salin URL
+                </button>
+            </div>
+            <div id="copyUrlFeedback" class="hidden text-xs text-emerald-400"></div>
+        </div>
+    </section>
+
+    <main id="mainWorkspace" class="max-w-6xl mx-auto px-4 py-6 space-y-6">
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
             <h1 class="text-lg sm:text-xl font-bold text-white mb-1">Registrasi Anggota Pemilih (Admin)</h1>
             <p class="text-xs text-slate-400 mb-4">
-                Data dari halaman pendaftaran pengguna otomatis masuk ke tabel di bawah. Admin juga dapat menambahkan atau mengubah status Aktif/Blokir secara langsung.
+                Data pendaftaran otomatis masuk ke tabel di bawah. Admin dapat menambahkan anggota atau mengubah status Aktif / Blokir secara langsung.
             </p>
 
             <form id="memberForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -98,11 +120,10 @@
             </form>
         </section>
 
-        <!-- Daftar Anggota dengan Kolom Status di Depan Username -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Anggota Terdaftar (Real-Time)</h2>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Anggota Terdaftar</h2>
                     <p id="memberCount" class="text-xs text-slate-400">Memuat data anggota...</p>
                 </div>
                 <input id="searchInput" type="search" placeholder="Cari status, username, kode (#999/D#999), chapter, atau hash..."
@@ -113,7 +134,6 @@
                 <table class="w-full text-left text-xs sm:text-sm">
                     <thead class="bg-slate-950 text-cyan-300 border-b border-slate-800">
                         <tr>
-                            <!-- Kolom Status di depan Username sesuai spesifikasi -->
                             <th class="py-3 px-3">Status</th>
                             <th class="py-3 px-3">Username</th>
                             <th class="py-3 px-3">Kode</th>
@@ -134,10 +154,45 @@
         import { setLang, applyTranslations } from './js/i18n.js';
         import { enforceAdminPageAccess, sha256Hex } from './js/auth-guard.js';
 
-        // Hanya admin terautentikasi yang dapat membuka halaman ini & mengubah status Aktif/Blokir
+        function isPiBrowserOnly() {
+            const ua = String(navigator.userAgent || '');
+            return /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
+        }
+
+        function enforcePiBrowserAccess() {
+            const allowed = isPiBrowserOnly();
+            const urlDisplay = document.getElementById('piAppUrlDisplay');
+            if (urlDisplay) {
+                urlDisplay.textContent = window.location.origin || 'https://global-vote-hub.vercel.app';
+            }
+            const guard = document.getElementById('piBrowserGuardScreen');
+            const workspace = document.getElementById('mainWorkspace');
+            const controls = document.getElementById('headerControls');
+
+            if (!allowed) {
+                workspace?.classList.add('hidden');
+                controls?.classList.add('hidden');
+                guard?.classList.remove('hidden');
+                return false;
+            }
+            guard?.classList.add('hidden');
+            workspace?.classList.remove('hidden');
+            controls?.classList.remove('hidden');
+            if (window.Pi && typeof window.Pi.init === 'function') {
+                try { window.Pi.init({ version: '2.0', sandbox: false }); } catch (_) {}
+            }
+            return true;
+        }
+
+        if (!enforcePiBrowserAccess()) {
+            throw new Error('Pi Browser required');
+        }
+
         enforceAdminPageAccess();
 
         let members = [];
+        let isSubmittingMember = false;
+
         const memberForm = document.getElementById('memberForm');
         const memberTableBody = document.getElementById('memberTableBody');
         const memberCount = document.getElementById('memberCount');
@@ -176,6 +231,70 @@
             `;
         }
 
+        function bindRowActionListeners() {
+            document.querySelectorAll('.status-select').forEach(sel => {
+                sel.addEventListener('change', async () => {
+                    if (!enforcePiBrowserAccess()) return;
+                    const id = sel.getAttribute('data-status-id');
+                    const nextStatus = sel.value;
+                    sel.disabled = true;
+
+                    const { error } = await supabase
+                        .from('members')
+                        .update({ status: nextStatus })
+                        .eq('id', id);
+
+                    sel.disabled = false;
+                    if (error) {
+                        memberFeedback.className = 'text-xs text-rose-400';
+                        memberFeedback.textContent = 'Gagal memperbarui status: ' + error.message;
+                        await loadMembers();
+                    } else {
+                        memberFeedback.className = 'text-xs text-emerald-400';
+                        memberFeedback.textContent = `Status anggota diperbarui menjadi ${nextStatus === 'ACTIVE' ? 'Aktif' : 'Blokir'}.`;
+                        await loadMembers();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.reset-pass-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (!enforcePiBrowserAccess()) return;
+                    const id = btn.getAttribute('data-reset-pass-id');
+                    const code = btn.getAttribute('data-code');
+                    const newPass = prompt(`Masukkan password baru untuk anggota ${code} (minimal 4 karakter):`);
+                    if (!newPass) return;
+                    if (newPass.trim().length < 4) {
+                        alert('Password minimal 4 karakter.');
+                        return;
+                    }
+                    const password_hash = await sha256Hex(newPass.trim());
+                    const { error } = await supabase.from('members').update({ password_hash }).eq('id', id);
+                    if (error) {
+                        alert('Gagal memperbarui password: ' + error.message);
+                    } else {
+                        memberFeedback.className = 'text-xs text-emerald-400';
+                        memberFeedback.textContent = `Password untuk ${code} berhasil diperbarui.`;
+                        await loadMembers();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.del-member-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (!enforcePiBrowserAccess()) return;
+                    const id = btn.getAttribute('data-del-id');
+                    if (!confirm('Hapus anggota ini secara permanen?')) return;
+                    const { error } = await supabase.from('members').delete().eq('id', id);
+                    if (error) {
+                        alert('Gagal menghapus anggota: ' + error.message);
+                    } else {
+                        await loadMembers();
+                    }
+                });
+            });
+        }
+
         function renderMembers() {
             const q = searchInput.value.trim().toLowerCase();
             const filtered = q
@@ -209,14 +328,12 @@
                 const statusBadgeClass = isActive
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                     : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
-                const statusText = isActive ? 'Aktif' : 'Blokir';
                 const displayUsername = m.username || m.pi_username || '-';
                 const hasPass = Boolean(m.password_hash);
                 const roleLabel = m.governance_role === 'GROUP_LEADER' ? 'Group Leader (1.0)' : 'Member (0.5)';
 
                 return `
                     <tr class="hover:bg-slate-800/40 align-top">
-                        <!-- Kolom 1: Status Aktif / Blokir (Tepat di depan Username) -->
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <select data-status-id="${m.id}"
                                 class="status-select rounded-lg px-2.5 py-1 text-xs font-bold border focus:outline-none cursor-pointer ${statusBadgeClass} bg-slate-950">
@@ -228,25 +345,21 @@
                             </div>
                         </td>
 
-                        <!-- Kolom 2: Username -->
                         <td class="py-2.5 px-3 font-mono font-bold text-amber-300 whitespace-nowrap">
                             @${escapeHtml(displayUsername)}
                             ${m.delegator_owner_username ? `<div class="text-[10px] text-purple-300 font-normal">Owner: @${escapeHtml(m.delegator_owner_username)}</div>` : ''}
                         </td>
 
-                        <!-- Kolom 3: Kode (#999 / D#999) -->
                         <td class="py-2.5 px-3 font-mono font-extrabold text-cyan-300 whitespace-nowrap">
                             ${escapeHtml(m.member_code)}
                             <div class="text-[10px] font-normal text-slate-400">${escapeHtml(roleLabel)}</div>
                         </td>
 
-                        <!-- Kolom 4: Nama & Chapter -->
                         <td class="py-2.5 px-3">
                             <div class="font-medium text-white">${escapeHtml(m.full_name)}</div>
                             <div class="text-[11px] font-mono text-slate-400">${escapeHtml(m.chapter || '-')}</div>
                         </td>
 
-                        <!-- Kolom 5: Pi Wallet & Hash NFT -->
                         <td class="py-2.5 px-3">
                             <div class="font-mono text-[11px] text-slate-300 max-w-[190px] truncate" title="${escapeHtml(m.wallet_address || '-')}">
                                 ${escapeHtml(m.wallet_address || '-')}
@@ -254,14 +367,12 @@
                             ${formatNftSummary(m)}
                         </td>
 
-                        <!-- Kolom 6: Password -->
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <span class="px-2 py-0.5 rounded text-[11px] font-mono ${hasPass ? 'bg-cyan-500/15 text-cyan-300' : 'bg-amber-500/15 text-amber-300'}">
                                 ${hasPass ? 'Terpasang' : 'Belum Ada'}
                             </span>
                         </td>
 
-                        <!-- Kolom 7: Aksi Admin -->
                         <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
                             <button type="button" data-reset-pass-id="${m.id}" data-code="${escapeHtml(m.member_code)}"
                                 class="reset-pass-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700">
@@ -276,67 +387,11 @@
                 `;
             }).join('');
 
-            // Handler ubah status Aktif / Blokir (Hanya Admin)
-            document.querySelectorAll('.status-select').forEach(sel => {
-                sel.addEventListener('change', async () => {
-                    const id = sel.getAttribute('data-status-id');
-                    const nextStatus = sel.value;
-                    sel.disabled = true;
-
-                    const { error } = await supabase
-                        .from('members')
-                        .update({ status: nextStatus })
-                        .eq('id', id);
-
-                    sel.disabled = false;
-                    if (error) {
-                        alert('Gagal memperbarui status: ' + error.message);
-                        await loadMembers();
-                    } else {
-                        memberFeedback.className = 'text-xs text-emerald-400';
-                        memberFeedback.textContent = `Status anggota berhasil diubah menjadi ${nextStatus === 'ACTIVE' ? 'Aktif' : 'Blokir'}.`;
-                        await loadMembers();
-                    }
-                });
-            });
-
-            document.querySelectorAll('.reset-pass-btn').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const id = btn.getAttribute('data-reset-pass-id');
-                    const code = btn.getAttribute('data-code');
-                    const newPass = prompt(`Masukkan password baru untuk anggota ${code} (minimal 4 karakter):`);
-                    if (!newPass) return;
-                    if (newPass.trim().length < 4) {
-                        alert('Password minimal 4 karakter.');
-                        return;
-                    }
-                    const password_hash = await sha256Hex(newPass.trim());
-                    const { error } = await supabase.from('members').update({ password_hash }).eq('id', id);
-                    if (error) {
-                        alert('Gagal memperbarui password: ' + error.message);
-                    } else {
-                        memberFeedback.className = 'text-xs text-emerald-400';
-                        memberFeedback.textContent = `Password untuk ${code} berhasil diperbarui.`;
-                        await loadMembers();
-                    }
-                });
-            });
-
-            document.querySelectorAll('.del-member-btn').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const id = btn.getAttribute('data-del-id');
-                    if (!confirm('Hapus anggota ini secara permanen?')) return;
-                    const { error } = await supabase.from('members').delete().eq('id', id);
-                    if (error) {
-                        alert('Gagal menghapus anggota: ' + error.message);
-                    } else {
-                        await loadMembers();
-                    }
-                });
-            });
+            bindRowActionListeners();
         }
 
         async function loadMembers() {
+            if (!enforcePiBrowserAccess()) return;
             const { data, error } = await supabase
                 .from('members')
                 .select('*')
@@ -353,6 +408,8 @@
 
         memberForm.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (isSubmittingMember || !enforcePiBrowserAccess()) return;
+
             const status = document.getElementById('statusInput').value;
             const username = document.getElementById('usernameInput').value.replace(/^@/, '').trim();
             const member_code = document.getElementById('memberCodeInput').value.trim().toUpperCase();
@@ -366,35 +423,48 @@
                 return;
             }
 
+            isSubmittingMember = true;
             const btn = document.getElementById('addMemberBtn');
             btn.disabled = true;
             btn.textContent = 'Menyimpan...';
 
-            const password_hash = await sha256Hex(rawPass);
+            try {
+                const password_hash = await sha256Hex(rawPass);
+                const { error } = await supabase.from('members').insert([{
+                    member_code,
+                    username,
+                    pi_username: username,
+                    full_name,
+                    password_hash,
+                    wallet_address,
+                    status
+                }]);
 
-            const { error } = await supabase.from('members').insert([{
-                member_code,
-                username,
-                pi_username: username,
-                full_name,
-                password_hash,
-                wallet_address,
-                status
-            }]);
+                if (error) {
+                    memberFeedback.className = 'text-xs text-rose-400';
+                    memberFeedback.textContent = 'Gagal mendaftar: ' + error.message;
+                    return;
+                }
 
-            btn.disabled = false;
-            btn.textContent = '+ Daftarkan Anggota';
-
-            if (error) {
-                memberFeedback.className = 'text-xs text-rose-400';
-                memberFeedback.textContent = 'Gagal mendaftar: ' + error.message;
-                return;
+                memberFeedback.className = 'text-xs text-emerald-400';
+                memberFeedback.textContent = `Anggota @${username} (${member_code}) berhasil didaftarkan.`;
+                memberForm.reset();
+                await loadMembers();
+            } finally {
+                isSubmittingMember = false;
+                btn.disabled = false;
+                btn.textContent = '+ Daftarkan Anggota';
             }
+        });
 
-            memberFeedback.className = 'text-xs text-emerald-400';
-            memberFeedback.textContent = `Anggota @${username} (${member_code}) berhasil didaftarkan dengan status ${status === 'ACTIVE' ? 'Aktif' : 'Blokir'}.`;
-            memberForm.reset();
-            await loadMembers();
+        document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
+            const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
+            const feedback = document.getElementById('copyUrlFeedback');
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(targetUrl);
+                feedback.classList.remove('hidden');
+                feedback.textContent = 'URL berhasil disalin. Tempelkan di Pi Browser.';
+            }
         });
 
         searchInput.addEventListener('input', renderMembers);
@@ -402,7 +472,12 @@
         document.getElementById('btnLangEn').addEventListener('click', () => { setLang('en'); renderMembers(); });
 
         const unsubMembers = subscribeTableChanges('rt-anggota-members', 'members', loadMembers);
-        window.addEventListener('beforeunload', unsubMembers);
+        const handleFocusSync = () => { if (enforcePiBrowserAccess()) loadMembers(); };
+        window.addEventListener('focus', handleFocusSync);
+        window.addEventListener('beforeunload', () => {
+            window.removeEventListener('focus', handleFocusSync);
+            unsubMembers();
+        }, { once: true });
 
         applyTranslations();
         loadMembers();
