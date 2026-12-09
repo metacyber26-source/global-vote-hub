@@ -348,8 +348,9 @@ function normalizeTwoDecimalString(rawValue) {
             }
 
             isPaymentBusy = true;
-            const bonusPool = toTwoDecimalsNumber(parseFloat(bonusPoolInput.value) || 1000);
+            const bonusPool = getManualBonusPool();
             showStatus(`Menyiapkan pembayaran Pi sebesar ${formatTwoDecimals(exactAmount)} untuk ${targetItem.code} (@${targetItem.username})...`, 'info');
+
 
             try {
                 if (typeof window.Pi.authenticate === 'function') {
