@@ -649,17 +649,33 @@ function normalizeTwoDecimalString(rawValue) {
             }
         }
 
-        bonusPoolInput.addEventListener('input', computeAndRender);
+        bonusPool        bonusPoolInput.addEventListener('input', () => {
+            isBonusPoolManualOverride = String(bonusPoolInput.value || '').trim().length > 0;
+            computeAndRender();
+        });
+
+        bonusPoolInput.addEventListener('blur', () => {
+            if (String(bonusPoolInput.value || '').trim().length > 0) {
+                bonusPoolInput.value = normalizeTwoDecimalString(bonusPoolInput.value);
+                isBonusPoolManualOverride = true;
+            } else {
+                isBonusPoolManualOverride = false;
+            }
+            computeAndRender();
+        });
+
         alphaInput.addEventListener('input', computeAndRender);
         searchMemberInput.addEventListener('input', computeAndRender);
         document.getElementById('saveAllocationsBtn').addEventListener('click', saveAllocationsToDb);
 
         document.getElementById('resetDemoBtn').addEventListener('click', () => {
             rows = structuredClone(DEFAULT_ROWS);
-            bonusPoolInput.value = '1000.00';
+            if (!isBonusPoolManualOverride) {
+                bonusPoolInput.value = '';
+            }
             alphaInput.value = '0.35';
             computeAndRender();
-            showStatus('Data contoh dimuat ulang.', 'info');
+            showStatus('Data contoh dimuat ulang. Silakan input Total Bonus (Pi) secara manual.', 'info');
         });
 
         document.getElementById('syncSupabaseBtn').addEventListener('click', syncFromSupabase);
