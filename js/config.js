@@ -1,6 +1,9 @@
 // js/config.js
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
+const DEFAULT_SUPABASE_URL = 'https://nvjimdkswoxvlnlapibw.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable__vaGe8raiv10gzz-rjPAag_LOXx7WK4';
+
 const DEFAULT_TELEGRAM_CHAT_ID = '-1005689076284';
 const DEFAULT_TELEGRAM_THREAD_ID = 5;
 const LEGACY_PLACEHOLDER_IDS = new Set(['', '1000000000000', '-1000000000000']);
@@ -56,14 +59,14 @@ function readRuntimeConfig() {
         runtimeEnv.supabaseUrl ||
         metaUrl ||
         storedUrl ||
-        'https://YOUR_PROJECT_REF.supabase.co'
-    ).trim();
+        DEFAULT_SUPABASE_URL
+    ).trim().replace(/\/+$/, '');
 
     const supabaseAnonKey = String(
         runtimeEnv.supabaseAnonKey ||
         metaKey ||
         storedKey ||
-        'YOUR_SUPABASE_ANON_KEY'
+        DEFAULT_SUPABASE_ANON_KEY
     ).trim();
 
     const piSandbox = Boolean(
@@ -73,6 +76,7 @@ function readRuntimeConfig() {
 
     const isConfigured =
         Boolean(supabaseUrl) &&
+        /^https?:\/\//i.test(supabaseUrl) &&
         !supabaseUrl.includes('YOUR_PROJECT_REF') &&
         Boolean(supabaseAnonKey) &&
         !supabaseAnonKey.includes('YOUR_SUPABASE_ANON_KEY');
@@ -292,15 +296,26 @@ export function getVoterSession() {
 
 export function setVoterSession(memberRow, piUser = null) {
     if (!memberRow || typeof memberRow !== 'object') return null;
+    const normalizedMemberCode = String(
+        memberRow.member_code ?? memberRow.memberCode ?? piUser?.username ?? ''
+    ).trim().toUpperCase();
+    const resolvedFullName =
+        memberRow.full_name ??
+        memberRow.fullName ??
+        piUser?.username ??
+        normalizedMemberCode ??
+        'Anggota';
+
     const session = writeJsonStorage(VOTER_SESSION_STORAGE_KEY, {
         memberId: memberRow.id ?? memberRow.memberId ?? null,
-        memberCode: String(memberRow.member_code ?? memberRow.memberCode ?? '').trim().toUpperCase(),
-        fullName: memberRow.full_name ?? memberRow.fullName ?? memberRow.member_code ?? 'Anggota',
+        memberCode: normalizedMemberCode,
+        fullName: resolvedFullName,
         walletAddress: memberRow.wallet_address ?? memberRow.walletAddress ?? '',
         piUsername: piUser?.username || memberRow.pi_username || memberRow.username || null,
         piUid: piUser?.uid || memberRow.pi_uid || null,
         status: String(memberRow.status || 'ACTIVE').toUpperCase()
     });
+
     if (session) {
         setActiveMemberSession({
             id: session.memberId,
@@ -365,7 +380,7 @@ export async function verifyAdminCredentials(username, password) {
 
     const passHash = await sha256Hex(cleanPass);
 
-    // 1. Verify registered administrator accounts immediately (works even offline/unconfigured DB)
+    // 1. Verify registered administrator accounts immediately
     if (await verifyRegisteredAdminAccount(cleanUser, cleanPass, passHash)) {
         issueAdminSession(cleanUser);
         return true;
@@ -499,7 +514,7 @@ export async function loginWithMemberCredentials(memberCode, password) {
         return { ok: true, member, session };
     }
 
-    // Fallback to RPC verification (handles bcrypt / server-side hashed passwords or strict RLS)
+    // Fallback to RPC verification (handles server-side hashed passwords or strict RLS)
     for (const candidateCode of codeCandidates) {
         try {
             const { data: rpcData, error: rpcError } = await withTimeout(
@@ -633,6 +648,7 @@ export function ensurePiSdkReady() {
                 sandbox: piSandbox
             });
             piSdkInitialized = true;
+            resumePendingPiPayments().catch(() => {});
         } catch {
             return false;
         }
@@ -740,7 +756,6 @@ export async function loginWithPiSdk(scopes = ['username', 'payments']) {
             return { ok: false, reason: 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.' };
         }
 
-        // Proactively recover any lingering local payment records in background
         resumePendingPiPayments().catch(() => {});
 
         const session = setActiveMemberSession({
@@ -791,7 +806,6 @@ export async function createGuaranteedPiPayment({ amount, memo, metadata = {} })
             resolve(payload);
         };
 
-        // Extended safety net with proactive recovery check so payments never silently expire
         const guardTimer = setTimeout(async () => {
             if (settled) return;
             if (currentPaymentId) {
@@ -1007,4 +1021,15 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
     }
 
     return { ok: false, reason: lastReason };
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('focus', () => {
+        resumePendingPiPayments().catch(() => {});
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            resumePendingPiPayments().catch(() => {});
+        }
+    });
 }
