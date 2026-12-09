@@ -649,7 +649,7 @@ function normalizeTwoDecimalString(rawValue) {
             }
         }
 
-        bonusPool        bonusPoolInput.addEventListener('input', () => {
+        bonusPoolInput.addEventListener('input', () => {
             isBonusPoolManualOverride = String(bonusPoolInput.value || '').trim().length > 0;
             computeAndRender();
         });
