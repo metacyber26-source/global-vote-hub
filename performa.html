@@ -690,9 +690,29 @@ function normalizeTwoDecimalString(rawValue) {
             }
         });
 
-        const unsubMembers = subscribeTableChanges('rt-perf-members', 'members', syncFromSupabase);
-        const unsubVotes = subscribeTableChanges('rt-perf-votes', 'votes', syncFromSupabase);
+        function scheduleBackgroundSync() {
+            if (isPaymentBusy) return;
+            const activeEl = document.activeElement;
+            if (activeEl && (activeEl === bonusPoolInput || activeEl.classList?.contains('session-score-input'))) {
+                return;
+            }
+            const now = Date.now();
+            if (now - lastSyncTimestamp < 800) return;
+            lastSyncTimestamp = now;
+            syncFromSupabase();
+        }
+
+        const unsubMembers = subscribeTableChanges('rt-perf-members', 'members', scheduleBackgroundSync);
+        const unsubVotes = subscribeTableChanges('rt-perf-votes', 'votes', scheduleBackgroundSync);
+        const handleVisibilitySync = () => {
+            if (document.visibilityState === 'visible') scheduleBackgroundSync();
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilitySync);
+        window.addEventListener('focus', scheduleBackgroundSync);
         window.addEventListener('beforeunload', () => {
+            document.removeEventListener('visibilitychange', handleVisibilitySync);
+            window.removeEventListener('focus', scheduleBackgroundSync);
             unsubMembers();
             unsubVotes();
         }, { once: true });
