@@ -829,20 +829,20 @@
         }
 
         function renderSchedules() {
-            const enriched = allSchedules.map(item => ({
+            const enriched = allSchedules.map((item) => ({
                 ...item,
                 computedStatus: getScheduleStatus(item.start_time, item.end_time)
             }));
 
-            const openTopicsCount = enriched.filter(x => x.computedStatus === 'ACTIVE' || x.computedStatus === 'UPCOMING').length;
-            const activeCount = enriched.filter(x => x.computedStatus === 'ACTIVE').length;
-            const endedCount = enriched.filter(x => x.computedStatus === 'ENDED').length;
+            const openTopicsCount = enriched.filter((x) => x.computedStatus === 'ACTIVE' || x.computedStatus === 'UPCOMING').length;
+            const activeCount = enriched.filter((x) => x.computedStatus === 'ACTIVE').length;
+            const endedCount = enriched.filter((x) => x.computedStatus === 'ENDED').length;
 
             scheduleCounter.textContent = `Slot Aktif/Terjadwal: ${openTopicsCount}/${ACTIVE_TOPIC_BASE_LIMIT} (+${ACTIVE_TOPIC_TOLERANCE} toleransi) | Berlangsung: ${activeCount} | Arsip Selesai: ${Math.min(endedCount, ENDED_TOPIC_RETENTION_LIMIT)}/${ENDED_TOPIC_RETENTION_LIMIT}`;
 
             const filtered = currentFilter === 'ALL'
                 ? enriched
-                : enriched.filter(x => x.computedStatus === currentFilter);
+                : enriched.filter((x) => x.computedStatus === currentFilter);
 
             if (!filtered.length) {
                 scheduleList.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-400 border border-dashed border-slate-800 rounded-xl">Tidak ada jadwal pada kategori ini.</div>`;
@@ -850,19 +850,27 @@
             }
 
             const locale = getLang() === 'id' ? 'id-ID' : 'en-US';
-            scheduleList.innerHTML = filtered.map(item => {
+            scheduleList.innerHTML = filtered.map((item) => {
                 const startStr = new Date(item.start_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
                 const endStr = new Date(item.end_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
                 const safeId = escapeHtml(String(item.id));
                 const encodedId = encodeURIComponent(String(item.id));
                 const mediaHtml = renderMaterialAttachments(item);
+                const teleReminderBadge = item.telegram_reminder_sent_at
+                    ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Tele H-5m Terkirim</span>`
+                    : (item.computedStatus === 'UPCOMING'
+                        ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Tele H-5m Terjadwal</span>`
+                        : '');
 
                 return `
                     <article class="bg-slate-950/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
                         <div class="space-y-2">
                             <div class="flex items-start justify-between gap-2">
                                 <h3 class="font-bold text-sm sm:text-base text-white leading-snug">${escapeHtml(item.title)}</h3>
-                                ${renderBadge(item.computedStatus)}
+                                <div class="flex flex-col items-end gap-1 shrink-0">
+                                    ${renderBadge(item.computedStatus)}
+                                    ${teleReminderBadge}
+                                </div>
                             </div>
                             <p class="text-xs text-slate-300 whitespace-pre-line">${escapeHtml(item.description)}</p>
                             ${mediaHtml}
@@ -887,10 +895,10 @@
                 `;
             }).join('');
 
-            document.querySelectorAll('.resend-btn').forEach(btn => {
+            document.querySelectorAll('.resend-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     const id = btn.getAttribute('data-resend-id');
-                    const target = allSchedules.find(s => String(s.id) === id);
+                    const target = allSchedules.find((s) => String(s.id) === id);
                     if (!target) return;
                     btn.disabled = true;
                     try {
@@ -906,7 +914,7 @@
                 });
             });
 
-            document.querySelectorAll('.delete-btn').forEach(btn => {
+            document.querySelectorAll('.delete-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     const id = btn.getAttribute('data-delete-id');
                     if (!confirm('Hapus jadwal beserta materi dan data suara terkait?')) return;
@@ -915,7 +923,7 @@
                     try {
                         const attachedMaterials = materialsByScheduleId.get(String(id)) || [];
                         const storagePaths = attachedMaterials
-                            .map(m => m.storage_path)
+                            .map((m) => m.storage_path)
                             .filter(Boolean);
 
                         if (storagePaths.length > 0) {
@@ -942,6 +950,20 @@
                     }
                 });
             });
+        }
+
+        async function checkUpcomingPreVoteReminders(schedulesSnapshot) {
+            const now = Date.now();
+            const fiveMinMs = 5 * 60 * 1000;
+            const dueSoon = schedulesSnapshot.some((item) => {
+                if (item.telegram_reminder_sent_at) return false;
+                const startMs = new Date(item.start_time).getTime();
+                return Number.isFinite(startMs) && startMs > now - 60000 && startMs - now <= fiveMinMs;
+            });
+
+            if (dueSoon) {
+                await triggerPreVoteReminderSweep();
+            }
         }
 
         async function dispatchTelegramAnnouncement(scheduleRecord) {
