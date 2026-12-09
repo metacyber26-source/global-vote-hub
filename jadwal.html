@@ -51,12 +51,12 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                     <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal & Materi Voting</h1>
-                    <p class="text-xs text-slate-400">Input pokok materi (deskripsi, link, gambar, video, audio) langsung saat membuat jadwal secara paralel dan terisolasi per ID jadwal.</p>
+                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung. File gambar, video, dan audio dioptimalkan otomatis saat dipilih.</p>
                 </div>
                 <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
             </div>
 
-            <form id="scheduleForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form id="scheduleForm" novalidate class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2">
                     <label for="titleInput" class="block text-xs font-semibold text-cyan-300 mb-1">Tema / Judul Agenda Voting *</label>
                     <input id="titleInput" type="text" required placeholder="Contoh: Proposal #104 - Alokasi Kas Komunitas Global"
@@ -82,9 +82,9 @@
                 </div>
 
                 <div>
-                    <label for="rewardInput" class="block text-xs font-semibold text-purple-300 mb-1">Reward per Partisipan (Pi / Opsional)</label>
-                    <input id="rewardInput" type="number" step="0.0001" min="0" value="0"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    <label for="rewardInput" class="block text-xs font-semibold text-cyan-300 mb-1">Reward per Partisipan (Pi) *</label>
+                    <input id="rewardInput" type="number" step="0.0001" min="0.0001" required placeholder="Contoh: 0.25"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
@@ -98,7 +98,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="text-sm font-bold text-purple-300">Lampiran Materi Pendukung (Opsional)</h2>
-                            <p class="text-[11px] text-slate-400">Dukung tautan eksternal serta file Gambar, Video, dan Audio (maks. 50 MB per file).</p>
+                            <p class="text-[11px] text-slate-400">Dukung tautan eksternal serta file Gambar, Video, dan Audio (maks. 50 MB sebelum kompresi).</p>
                         </div>
                         <span class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-purple-500/15 text-purple-200 border border-purple-500/30">
                             LINK • IMG • VIDEO • AUDIO
@@ -119,7 +119,7 @@
                         </div>
 
                         <div>
-                            <label for="imageFileInput" class="block text-xs font-semibold text-cyan-300 mb-1">Upload Gambar (JPG, PNG, WEBP, GIF)</label>
+                            <label for="imageFileInput" class="block text-xs font-semibold text-cyan-300 mb-1">Upload Gambar / Foto (JPG, PNG, WEBP, GIF)</label>
                             <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
                                 class="w-full rounded-xl bg-slate-900 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 hover:file:bg-cyan-500/30 text-xs text-slate-300 px-2.5 py-2" />
                             <div id="imagePreviewBox" class="mt-2 hidden"></div>
@@ -142,11 +142,17 @@
                 </div>
 
                 <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
-                    <div id="formFeedback" class="text-xs text-cyan-300"></div>
-                    <button type="submit" id="submitScheduleBtn"
-                        class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-sm shadow-md shadow-cyan-500/20 transition disabled:opacity-60">
-                        + Simpan & Umumkan Jadwal
-                    </button>
+                    <div id="formFeedback" class="text-xs text-cyan-300 min-h-[1.25rem]"></div>
+                    <div class="flex flex-wrap items-center gap-2.5 ml-auto">
+                        <button type="submit" id="saveScheduleBtn"
+                            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm shadow-md shadow-cyan-500/20 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            Simpan Jadwal
+                        </button>
+                        <button type="button" id="sendTelegramBtn" disabled
+                            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-md shadow-purple-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                            Kirim ke Tele
+                        </button>
+                    </div>
                 </div>
             </form>
         </section>
@@ -180,15 +186,27 @@
         import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
 
         const MATERIAL_BUCKET = 'voting-materials';
-        const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+        const MAX_RAW_MEDIA_BYTES = 50 * 1024 * 1024;
+        const ACTIVE_TOPIC_BASE_LIMIT = 20;
+        const ACTIVE_TOPIC_TOLERANCE = 5;
+        const ACTIVE_TOPIC_MAX_CAPACITY = ACTIVE_TOPIC_BASE_LIMIT + ACTIVE_TOPIC_TOLERANCE;
+        const ENDED_TOPIC_RETENTION_LIMIT = 10;
 
         let allSchedules = [];
         let materialsByScheduleId = new Map();
         let currentFilter = 'ALL';
         let isSubmitting = false;
+        let isSendingTelegram = false;
         let isLoading = false;
+        let isPruningEnded = false;
+        let lastSavedSchedule = null;
 
-        // Track temporary object URLs to prevent memory leaks
+        const compressedMediaState = {
+            image: null,
+            video: null,
+            audio: null
+        };
+
         const activeObjectUrls = new Set();
 
         const scheduleForm = document.getElementById('scheduleForm');
@@ -198,6 +216,17 @@
         const liveClock = document.getElementById('liveClock');
         const btnLangId = document.getElementById('btnLangId');
         const btnLangEn = document.getElementById('btnLangEn');
+        const saveScheduleBtn = document.getElementById('saveScheduleBtn');
+        const sendTelegramBtn = document.getElementById('sendTelegramBtn');
+
+        const titleInput = document.getElementById('titleInput');
+        const descriptionInput = document.getElementById('descriptionInput');
+        const startTimeInput = document.getElementById('startTimeInput');
+        const endTimeInput = document.getElementById('endTimeInput');
+        const rewardInput = document.getElementById('rewardInput');
+        const docUrlInput = document.getElementById('docUrlInput');
+        const materialLinkInput = document.getElementById('materialLinkInput');
+        const materialLinkTitleInput = document.getElementById('materialLinkTitleInput');
 
         const imageFileInput = document.getElementById('imageFileInput');
         const videoFileInput = document.getElementById('videoFileInput');
@@ -205,6 +234,25 @@
         const imagePreviewBox = document.getElementById('imagePreviewBox');
         const videoPreviewBox = document.getElementById('videoPreviewBox');
         const audioPreviewBox = document.getElementById('audioPreviewBox');
+
+        function setFeedback(message, tone = 'info') {
+            const toneClass = {
+                info: 'text-xs text-cyan-300 min-h-[1.25rem]',
+                success: 'text-xs text-emerald-400 min-h-[1.25rem]',
+                warning: 'text-xs text-amber-300 min-h-[1.25rem]',
+                error: 'text-xs text-rose-400 min-h-[1.25rem]'
+            };
+            formFeedback.className = toneClass[tone] || toneClass.info;
+            formFeedback.textContent = message;
+        }
+
+        function formatBytes(bytes) {
+            if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB'];
+            const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+            const val = bytes / Math.pow(1024, idx);
+            return `${val.toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`;
+        }
 
         function clearObjectUrls() {
             activeObjectUrls.forEach(url => {
@@ -219,37 +267,304 @@
 
         function resetMediaPreviews() {
             clearObjectUrls();
+            compressedMediaState.image = null;
+            compressedMediaState.video = null;
+            compressedMediaState.audio = null;
             [imagePreviewBox, videoPreviewBox, audioPreviewBox].forEach(box => {
                 box.innerHTML = '';
                 box.classList.add('hidden');
             });
         }
 
+        // Prevent leading zero padding like "05" when user types manually
+        rewardInput.addEventListener('input', () => {
+            const raw = rewardInput.value;
+            if (/^0\d+/.test(raw)) {
+                rewardInput.value = raw.replace(/^0+/, '');
+            }
+        });
+
+        // Client-side image optimization via HTMLCanvasElement
+        async function compressImageFile(file) {
+            if (file.type === 'image/gif') {
+                return file;
+            }
+            return new Promise((resolve) => {
+                const tempUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const maxDimension = 1280;
+                        let { width, height } = img;
+                        if (width > maxDimension || height > maxDimension) {
+                            const ratio = Math.min(maxDimension / width, maxDimension / height);
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            URL.revokeObjectURL(tempUrl);
+                            resolve(file);
+                            return;
+                        }
+                        ctx.drawImage(img, 0, 0, width, height);
+                        const targetMime = 'image/webp';
+                        canvas.toBlob((blob) => {
+                            URL.revokeObjectURL(tempUrl);
+                            if (!blob || blob.size >= file.size) {
+                                resolve(file);
+                                return;
+                            }
+                            const baseName = file.name.replace(/\.[^.]+$/, '');
+                            const optimizedFile = new File([blob], `${baseName}.webp`, {
+                                type: targetMime,
+                                lastModified: Date.now()
+                            });
+                            resolve(optimizedFile);
+                        }, targetMime, 0.78);
+                    } catch {
+                        URL.revokeObjectURL(tempUrl);
+                        resolve(file);
+                    }
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(tempUrl);
+                    resolve(file);
+                };
+                img.src = tempUrl;
+            });
+        }
+
+        // Client-side audio downsampling & mono WAV/WebM re-encoding
+        async function compressAudioFile(file) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return file;
+
+                const arrayBuffer = await file.arrayBuffer();
+                const audioCtx = new AudioCtx();
+                const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+                await audioCtx.close();
+
+                const targetSampleRate = 22050;
+                const lengthInSamples = Math.ceil(decoded.duration * targetSampleRate);
+                const offlineCtx = new OfflineAudioContext(1, lengthInSamples, targetSampleRate);
+                const source = offlineCtx.createBufferSource();
+                source.buffer = decoded;
+                source.connect(offlineCtx.destination);
+                source.start(0);
+
+                const renderedBuffer = await offlineCtx.startRendering();
+                const wavBlob = encodeMonoWav(renderedBuffer);
+                if (!wavBlob || wavBlob.size >= file.size) {
+                    return file;
+                }
+                const baseName = file.name.replace(/\.[^.]+$/, '');
+                return new File([wavBlob], `${baseName}_opt.wav`, {
+                    type: 'audio/wav',
+                    lastModified: Date.now()
+                });
+            } catch {
+                return file;
+            }
+        }
+
+        function encodeMonoWav(audioBuffer) {
+            const samples = audioBuffer.getChannelData(0);
+            const sampleRate = audioBuffer.sampleRate;
+            const buffer = new ArrayBuffer(44 + samples.length * 2);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + samples.length * 2, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, samples.length * 2, true);
+
+            let offset = 44;
+            for (let i = 0; i < samples.length; i++, offset += 2) {
+                const s = Math.max(-1, Math.min(1, samples[i]));
+                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        // Client-side video transcoding via Canvas + MediaRecorder when supported
+        async function compressVideoFile(file) {
+            if (typeof MediaRecorder === 'undefined' || file.size <= 3 * 1024 * 1024) {
+                return file;
+            }
+            const preferredMime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+                .find(m => MediaRecorder.isTypeSupported(m));
+            if (!preferredMime) return file;
+
+            return new Promise((resolve) => {
+                const tempUrl = URL.createObjectURL(file);
+                const video = document.createElement('video');
+                video.src = tempUrl;
+                video.muted = true;
+                video.playsInline = true;
+                video.preload = 'auto';
+
+                const cleanupTemp = () => {
+                    try {
+                        video.pause();
+                        video.removeAttribute('src');
+                        video.load();
+                    } catch {
+                        // Ignore cleanup error
+                    }
+                    URL.revokeObjectURL(tempUrl);
+                };
+
+                // Safety timeout so long videos never block UI
+                const safetyTimer = setTimeout(() => {
+                    cleanupTemp();
+                    resolve(file);
+                }, 20000);
+
+                video.onloadedmetadata = async () => {
+                    try {
+                        if (!Number.isFinite(video.duration) || video.duration > 45) {
+                            clearTimeout(safetyTimer);
+                            cleanupTemp();
+                            resolve(file);
+                            return;
+                        }
+
+                        const maxSide = 854;
+                        let width = video.videoWidth || 640;
+                        let height = video.videoHeight || 360;
+                        if (width > maxSide || height > maxSide) {
+                            const scale = Math.min(maxSide / width, maxSide / height);
+                            width = Math.round(width * scale);
+                            height = Math.round(height * scale);
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            clearTimeout(safetyTimer);
+                            cleanupTemp();
+                            resolve(file);
+                            return;
+                        }
+
+                        const canvasStream = canvas.captureStream(24);
+                        const recorder = new MediaRecorder(canvasStream, {
+                            mimeType: preferredMime,
+                            videoBitsPerSecond: 900000
+                        });
+
+                        const chunks = [];
+                        recorder.ondataavailable = (e) => {
+                            if (e.data && e.data.size > 0) chunks.push(e.data);
+                        };
+
+                        recorder.onstop = () => {
+                            clearTimeout(safetyTimer);
+                            cleanupTemp();
+                            const blob = new Blob(chunks, { type: 'video/webm' });
+                            if (!blob.size || blob.size >= file.size) {
+                                resolve(file);
+                                return;
+                            }
+                            const baseName = file.name.replace(/\.[^.]+$/, '');
+                            resolve(new File([blob], `${baseName}_opt.webm`, {
+                                type: 'video/webm',
+                                lastModified: Date.now()
+                            }));
+                        };
+
+                        const drawFrame = () => {
+                            if (video.paused || video.ended) return;
+                            ctx.drawImage(video, 0, 0, width, height);
+                            requestAnimationFrame(drawFrame);
+                        };
+
+                        video.onended = () => {
+                            if (recorder.state !== 'inactive') recorder.stop();
+                        };
+
+                        recorder.start(250);
+                        await video.play();
+                        drawFrame();
+                    } catch {
+                        clearTimeout(safetyTimer);
+                        cleanupTemp();
+                        resolve(file);
+                    }
+                };
+
+                video.onerror = () => {
+                    clearTimeout(safetyTimer);
+                    cleanupTemp();
+                    resolve(file);
+                };
+            });
+        }
+
         function bindMediaPreview(fileInput, previewBox, kind) {
-            fileInput.addEventListener('change', () => {
+            fileInput.addEventListener('change', async () => {
                 previewBox.innerHTML = '';
                 previewBox.classList.add('hidden');
+                compressedMediaState[kind] = null;
 
-                const file = fileInput.files && fileInput.files[0];
-                if (!file) return;
+                const rawFile = fileInput.files && fileInput.files[0];
+                if (!rawFile) return;
 
-                if (file.size > MAX_MEDIA_BYTES) {
-                    formFeedback.className = 'text-xs text-rose-400';
-                    formFeedback.textContent = `Ukuran file "${file.name}" melebihi batas 50 MB.`;
+                if (rawFile.size > MAX_RAW_MEDIA_BYTES) {
+                    setFeedback(`Ukuran file "${rawFile.name}" melebihi batas 50 MB.`, 'error');
                     fileInput.value = '';
                     return;
                 }
 
-                const objectUrl = URL.createObjectURL(file);
-                activeObjectUrls.add(objectUrl);
                 previewBox.classList.remove('hidden');
+                previewBox.innerHTML = `<div class="text-[11px] text-cyan-300 animate-pulse">Mengoptimalkan ukuran ${escapeHtml(rawFile.name)}...</div>`;
+
+                let processedFile = rawFile;
+                if (kind === 'image') {
+                    processedFile = await compressImageFile(rawFile);
+                } else if (kind === 'audio') {
+                    processedFile = await compressAudioFile(rawFile);
+                } else if (kind === 'video') {
+                    processedFile = await compressVideoFile(rawFile);
+                }
+
+                compressedMediaState[kind] = processedFile;
+
+                const objectUrl = URL.createObjectURL(processedFile);
+                activeObjectUrls.add(objectUrl);
+
+                const sizeBadge = processedFile.size < rawFile.size
+                    ? `<div class="text-[10px] text-emerald-400 mb-1">Terkompresi: ${formatBytes(rawFile.size)} → ${formatBytes(processedFile.size)}</div>`
+                    : `<div class="text-[10px] text-slate-400 mb-1">Ukuran siap unggah: ${formatBytes(processedFile.size)}</div>`;
 
                 if (kind === 'image') {
-                    previewBox.innerHTML = `<img src="${escapeHtml(objectUrl)}" alt="Preview gambar materi" class="max-h-36 rounded-lg border border-slate-700 object-cover" />`;
+                    previewBox.innerHTML = `${sizeBadge}<img src="${escapeHtml(objectUrl)}" alt="Preview gambar materi" class="max-h-36 rounded-lg border border-slate-700 object-cover" />`;
                 } else if (kind === 'video') {
-                    previewBox.innerHTML = `<video src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full max-h-40 rounded-lg border border-slate-700 bg-black"></video>`;
+                    previewBox.innerHTML = `${sizeBadge}<video src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full max-h-40 rounded-lg border border-slate-700 bg-black"></video>`;
                 } else if (kind === 'audio') {
-                    previewBox.innerHTML = `<audio src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full"></audio>`;
+                    previewBox.innerHTML = `${sizeBadge}<audio src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full"></audio>`;
                 }
             });
         }
@@ -326,6 +641,60 @@
             };
         }
 
+        // Background retention manager: keep max 10 most recent ENDED topics and purge older ones + their storage files
+        async function enforceEndedTopicsRetention(schedulesSnapshot) {
+            if (isPruningEnded || !Array.isArray(schedulesSnapshot) || !schedulesSnapshot.length) return;
+
+            const endedTopics = schedulesSnapshot
+                .filter(item => getScheduleStatus(item.start_time, item.end_time) === 'ENDED')
+                .sort((a, b) => new Date(b.end_time).getTime() - new Date(a.end_time).getTime());
+
+            if (endedTopics.length <= ENDED_TOPIC_RETENTION_LIMIT) return;
+
+            const overflowTopics = endedTopics.slice(ENDED_TOPIC_RETENTION_LIMIT);
+            const overflowIds = overflowTopics.map(t => t.id);
+
+            isPruningEnded = true;
+            try {
+                const storagePathsToRemove = [];
+                for (const id of overflowIds) {
+                    const mats = materialsByScheduleId.get(String(id)) || [];
+                    for (const m of mats) {
+                        if (m.storage_path) storagePathsToRemove.push(m.storage_path);
+                    }
+                }
+
+                if (storagePathsToRemove.length > 0) {
+                    await supabase.storage.from(MATERIAL_BUCKET).remove(storagePathsToRemove);
+                }
+
+                await supabase
+                    .from('voting_schedules')
+                    .delete()
+                    .in('id', overflowIds);
+            } catch {
+                // Silent background cleanup recovery on next sync cycle
+            } finally {
+                isPruningEnded = false;
+            }
+        }
+
+        // Normalize schedule fields before saving and sending announcement
+        function prepareSchedulePayload({ title, description, startDate, endDate, rewardVal, docUrl }) {
+            const cleanTitle = title.replace(/\s+/g, ' ').trim();
+            const cleanDescription = description.replace(/\r\n/g, '\n').trim();
+            const normalizedReward = Math.round(rewardVal * 10000) / 10000;
+
+            return {
+                title: cleanTitle,
+                description: cleanDescription,
+                start_time: startDate.toISOString(),
+                end_time: endDate.toISOString(),
+                reward_amount: normalizedReward,
+                document_url: docUrl
+            };
+        }
+
         function renderMaterialAttachments(schedule) {
             const extraMaterials = materialsByScheduleId.get(String(schedule.id)) || [];
             const blocks = [];
@@ -392,8 +761,11 @@
                 computedStatus: getScheduleStatus(item.start_time, item.end_time)
             }));
 
+            const openTopicsCount = enriched.filter(x => x.computedStatus === 'ACTIVE' || x.computedStatus === 'UPCOMING').length;
             const activeCount = enriched.filter(x => x.computedStatus === 'ACTIVE').length;
-            scheduleCounter.textContent = `Total: ${enriched.length} jadwal | Sedang Berlangsung: ${activeCount}`;
+            const endedCount = enriched.filter(x => x.computedStatus === 'ENDED').length;
+
+            scheduleCounter.textContent = `Slot Aktif/Terjadwal: ${openTopicsCount}/${ACTIVE_TOPIC_BASE_LIMIT} (+${ACTIVE_TOPIC_TOLERANCE} toleransi) | Berlangsung: ${activeCount} | Arsip Selesai: ${Math.min(endedCount, ENDED_TOPIC_RETENTION_LIMIT)}/${ENDED_TOPIC_RETENTION_LIMIT}`;
 
             const filtered = currentFilter === 'ALL'
                 ? enriched
@@ -424,7 +796,7 @@
                             <div class="text-[11px] font-mono text-cyan-300/90 space-y-0.5 pt-1">
                                 <div>Mulai  : ${escapeHtml(startStr)}</div>
                                 <div>Selesai: ${escapeHtml(endStr)}</div>
-                                <div>Reward : ${Number(item.reward_amount || 0)} / voter</div>
+                                <div>Reward : ${Number(item.reward_amount || 0)} Pi / voter</div>
                             </div>
                         </div>
 
@@ -449,11 +821,12 @@
                     if (!target) return;
                     btn.disabled = true;
                     try {
-                        const res = await sendTelegramScheduleAnnouncement(target);
-                        formFeedback.className = res.ok ? 'text-xs text-emerald-400' : 'text-xs text-amber-300';
-                        formFeedback.textContent = res.ok
-                            ? `Jadwal "${target.title}" terkirim ke Telegram.`
-                            : `Pengumuman Telegram belum terkirim (${res.reason || 'gagal'}).`;
+                        const res = await dispatchTelegramAnnouncement(target);
+                        if (res.ok) {
+                            setFeedback(`Pengumuman jadwal "${target.title}" berhasil dikirim ke Telegram.`, 'success');
+                        } else {
+                            setFeedback(`Pengumuman Telegram belum terkirim (${res.reason || 'gagal'}).`, 'warning');
+                        }
                     } finally {
                         btn.disabled = false;
                     }
@@ -478,15 +851,33 @@
                     const { error } = await supabase.from('voting_schedules').delete().eq('id', id);
                     if (error) {
                         btn.disabled = false;
-                        formFeedback.className = 'text-xs text-rose-400';
-                        formFeedback.textContent = 'Gagal menghapus: ' + error.message;
+                        setFeedback('Gagal menghapus: ' + error.message, 'error');
                     } else {
-                        formFeedback.className = 'text-xs text-emerald-400';
-                        formFeedback.textContent = 'Jadwal dan materi terkait berhasil dihapus.';
+                        if (lastSavedSchedule && String(lastSavedSchedule.id) === String(id)) {
+                            lastSavedSchedule = null;
+                            sendTelegramBtn.disabled = true;
+                        }
+                        setFeedback('Jadwal dan materi terkait berhasil dihapus.', 'success');
                         await loadSchedules();
                     }
                 });
             });
+        }
+
+        // Dispatch announcement with automatic retry guard
+        async function dispatchTelegramAnnouncement(scheduleRecord) {
+            const attached = materialsByScheduleId.get(String(scheduleRecord.id)) || [];
+            const enrichedPayload = {
+                ...scheduleRecord,
+                materials: attached
+            };
+
+            let result = await sendTelegramScheduleAnnouncement(enrichedPayload);
+            if (!result?.ok) {
+                await new Promise(r => setTimeout(r, 900));
+                result = await sendTelegramScheduleAnnouncement(enrichedPayload);
+            }
+            return result;
         }
 
         async function loadSchedules() {
@@ -515,81 +906,117 @@
 
                 allSchedules = schedRes.data || [];
                 materialsByScheduleId = grouped;
+
+                await enforceEndedTopicsRetention(allSchedules);
                 renderSchedules();
             } finally {
                 isLoading = false;
             }
         }
 
+        // Step 1: Save Schedule & Attachments
         scheduleForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isSubmitting) return;
 
-            const title = document.getElementById('titleInput').value.trim();
-            const description = document.getElementById('descriptionInput').value.trim();
-            const startRaw = document.getElementById('startTimeInput').value;
-            const endRaw = document.getElementById('endTimeInput').value;
-            const rewardVal = parseFloat(document.getElementById('rewardInput').value || '0');
-            const docUrl = document.getElementById('docUrlInput').value.trim() || null;
-            const extraLink = document.getElementById('materialLinkInput').value.trim() || null;
-            const extraLinkTitle = document.getElementById('materialLinkTitleInput').value.trim() || null;
+            const title = titleInput.value.trim();
+            const description = descriptionInput.value.trim();
+            const startRaw = startTimeInput.value.trim();
+            const endRaw = endTimeInput.value.trim();
+            const rewardRaw = rewardInput.value.trim();
+            const rewardVal = parseFloat(rewardRaw);
+            const docUrl = docUrlInput.value.trim() || null;
+            const extraLink = materialLinkInput.value.trim() || null;
+            const extraLinkTitle = materialLinkTitleInput.value.trim() || null;
 
-            const imageFile = imageFileInput.files && imageFileInput.files[0] ? imageFileInput.files[0] : null;
-            const videoFile = videoFileInput.files && videoFileInput.files[0] ? videoFileInput.files[0] : null;
-            const audioFile = audioFileInput.files && audioFileInput.files[0] ? audioFileInput.files[0] : null;
+            // Strict mandatory field validation
+            if (!title) {
+                titleInput.focus();
+                setFeedback('Kolom Tema / Judul Agenda Voting wajib diisi.', 'error');
+                return;
+            }
+            if (!description) {
+                descriptionInput.focus();
+                setFeedback('Kolom Ringkasan / Deskripsi Pokok Materi wajib diisi.', 'error');
+                return;
+            }
+            if (!startRaw) {
+                startTimeInput.focus();
+                setFeedback('Kolom Waktu Mulai wajib diisi.', 'error');
+                return;
+            }
+            if (!endRaw) {
+                endTimeInput.focus();
+                setFeedback('Kolom Waktu Selesai wajib diisi.', 'error');
+                return;
+            }
+            if (!rewardRaw || !Number.isFinite(rewardVal) || rewardVal <= 0) {
+                rewardInput.focus();
+                setFeedback('Kolom Reward per Partisipan wajib diisi manual dengan nilai lebih dari 0.', 'error');
+                return;
+            }
 
             const startDate = new Date(startRaw);
             const endDate = new Date(endRaw);
 
-            if (!title || !description) {
-                formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = 'Judul dan ringkasan pokok materi wajib diisi.';
-                return;
-            }
-
             if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
-                formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = 'Waktu selesai harus lebih akhir dari waktu mulai.';
+                endTimeInput.focus();
+                setFeedback('Waktu selesai harus lebih akhir dari waktu mulai.', 'error');
                 return;
             }
 
             if (!isValidHttpUrl(docUrl) || !isValidHttpUrl(extraLink)) {
-                formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = 'Semua link wajib diawali http:// atau https://.';
+                setFeedback('Semua link pendukung wajib diawali http:// atau https://.', 'error');
                 return;
             }
 
+            // Enforce active/upcoming topic limit (20 + 5 tolerance = 25 max)
+            const currentOpenCount = allSchedules.filter(item => {
+                const st = getScheduleStatus(item.start_time, item.end_time);
+                return st === 'ACTIVE' || st === 'UPCOMING';
+            }).length;
+
+            if (currentOpenCount >= ACTIVE_TOPIC_MAX_CAPACITY) {
+                setFeedback(`Kapasitas topik aktif/belum mulai penuh (${currentOpenCount}/${ACTIVE_TOPIC_MAX_CAPACITY} termasuk toleransi). Tunggu hingga ada topik selesai atau hapus salah satu topik.`, 'error');
+                return;
+            }
+
+            const imageFile = compressedMediaState.image || (imageFileInput.files && imageFileInput.files[0]) || null;
+            const videoFile = compressedMediaState.video || (videoFileInput.files && videoFileInput.files[0]) || null;
+            const audioFile = compressedMediaState.audio || (audioFileInput.files && audioFileInput.files[0]) || null;
+
             const mediaFiles = [imageFile, videoFile, audioFile].filter(Boolean);
-            if (mediaFiles.some(f => f.size > MAX_MEDIA_BYTES)) {
-                formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = 'Setiap file gambar, video, atau audio maksimal 50 MB.';
+            if (mediaFiles.some(f => f.size > MAX_RAW_MEDIA_BYTES)) {
+                setFeedback('Setiap file lampiran maksimal 50 MB.', 'error');
                 return;
             }
 
             isSubmitting = true;
-            const btn = document.getElementById('submitScheduleBtn');
-            btn.disabled = true;
-            btn.textContent = 'Menyimpan & Mengunggah...';
+            saveScheduleBtn.disabled = true;
+            sendTelegramBtn.disabled = true;
+            saveScheduleBtn.textContent = 'Menyimpan...';
+            setFeedback('Memproses dan menyimpan jadwal voting...', 'info');
+
+            const preparedSchedule = prepareSchedulePayload({
+                title,
+                description,
+                startDate,
+                endDate,
+                rewardVal,
+                docUrl
+            });
 
             const { data: createdSchedule, error } = await supabase
                 .from('voting_schedules')
-                .insert([{
-                    title,
-                    description,
-                    start_time: startDate.toISOString(),
-                    end_time: endDate.toISOString(),
-                    reward_amount: Number.isFinite(rewardVal) && rewardVal >= 0 ? rewardVal : 0,
-                    document_url: docUrl
-                }])
+                .insert([preparedSchedule])
                 .select()
                 .single();
 
             if (error || !createdSchedule) {
                 isSubmitting = false;
-                btn.disabled = false;
-                btn.textContent = '+ Simpan & Umumkan Jadwal';
-                formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = 'Gagal menyimpan: ' + (error?.message || 'Unknown error');
+                saveScheduleBtn.disabled = false;
+                saveScheduleBtn.textContent = 'Simpan Jadwal';
+                setFeedback('Gagal menyimpan jadwal: ' + (error?.message || 'Terjadi kesalahan jaringan.'), 'error');
                 return;
             }
 
@@ -597,7 +1024,7 @@
                 schedule_id: createdSchedule.id,
                 material_type: 'DESCRIPTION',
                 title: 'Deskripsi Pokok Materi',
-                content_text: description,
+                content_text: preparedSchedule.description,
                 media_url: null,
                 storage_path: null,
                 mime_type: 'text/plain',
@@ -677,28 +1104,60 @@
                 }
                 await supabase.from('voting_schedules').delete().eq('id', createdSchedule.id);
                 isSubmitting = false;
-                btn.disabled = false;
-                btn.textContent = '+ Simpan & Umumkan Jadwal';
-                formFeedback.className = 'text-xs text-rose-400';
-                formFeedback.textContent = mediaErr.message || 'Gagal memproses lampiran materi.';
+                saveScheduleBtn.disabled = false;
+                saveScheduleBtn.textContent = 'Simpan Jadwal';
+                setFeedback(mediaErr.message || 'Gagal memproses lampiran materi.', 'error');
                 return;
             }
 
             isSubmitting = false;
-            btn.disabled = false;
-            btn.textContent = '+ Simpan & Umumkan Jadwal';
+            saveScheduleBtn.disabled = false;
+            saveScheduleBtn.textContent = 'Simpan Jadwal';
+
+            // Activate Telegram announcement button after successful save
+            lastSavedSchedule = createdSchedule;
+            sendTelegramBtn.disabled = false;
 
             scheduleForm.reset();
             resetMediaPreviews();
             await loadSchedules();
 
-            const teleResult = await sendTelegramScheduleAnnouncement(createdSchedule);
-            if (teleResult?.ok) {
-                formFeedback.className = 'text-xs text-emerald-400';
-                formFeedback.textContent = 'Jadwal & materi tersimpan + pengumuman terkirim ke Telegram.';
+            const afterOpenCount = allSchedules.filter(item => {
+                const st = getScheduleStatus(item.start_time, item.end_time);
+                return st === 'ACTIVE' || st === 'UPCOMING';
+            }).length;
+
+            if (afterOpenCount > ACTIVE_TOPIC_BASE_LIMIT) {
+                setFeedback(`Jadwal berhasil disimpan (masuk kuota toleransi ${afterOpenCount}/${ACTIVE_TOPIC_MAX_CAPACITY}). Klik "Kirim ke Tele" untuk mengumumkan jadwal.`, 'warning');
             } else {
-                formFeedback.className = 'text-xs text-amber-300';
-                formFeedback.textContent = `Jadwal & materi tersimpan. Telegram belum terkirim (${teleResult?.reason || 'gagal'}).`;
+                setFeedback('Jadwal & lampiran berhasil disimpan. Tombol "Kirim ke Tele" telah aktif untuk mengirim pengumuman.', 'success');
+            }
+        });
+
+        // Step 2: Send Announcement to Telegram (enabled only after successful save)
+        sendTelegramBtn.addEventListener('click', async () => {
+            if (!lastSavedSchedule || isSendingTelegram) return;
+
+            isSendingTelegram = true;
+            sendTelegramBtn.disabled = true;
+            const originalLabel = sendTelegramBtn.textContent;
+            sendTelegramBtn.textContent = 'Mengirim ke Tele...';
+            setFeedback('Menyiapkan dan mengirim pengumuman jadwal voting ke Telegram...', 'info');
+
+            try {
+                const teleResult = await dispatchTelegramAnnouncement(lastSavedSchedule);
+                if (teleResult?.ok) {
+                    setFeedback(`Pengumuman jadwal "${lastSavedSchedule.title}" berhasil dikirim ke Telegram.`, 'success');
+                } else {
+                    sendTelegramBtn.disabled = false;
+                    setFeedback(`Pengumuman Telegram gagal dikirim (${teleResult?.reason || 'gangguan koneksi'}). Silakan klik "Kirim ke Tele" lagi.`, 'warning');
+                }
+            } catch (err) {
+                sendTelegramBtn.disabled = false;
+                setFeedback(`Terjadi kendala pengiriman Telegram: ${err?.message || 'gagal'}.`, 'error');
+            } finally {
+                isSendingTelegram = false;
+                sendTelegramBtn.textContent = originalLabel;
             }
         });
 
@@ -737,7 +1196,10 @@
         });
 
         const clockInterval = setInterval(updateClock, 1000);
-        const statusInterval = setInterval(renderSchedules, 15000);
+        const statusInterval = setInterval(async () => {
+            await enforceEndedTopicsRetention(allSchedules);
+            renderSchedules();
+        }, 15000);
 
         function cleanup() {
             clearInterval(clockInterval);
