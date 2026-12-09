@@ -103,12 +103,15 @@
                     </button>
                 </div>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
                 <a href="jadwal.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-cyan-300 transition">
                     Jadwal & Materi
                 </a>
                 <a href="anggota.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Kelola Anggota
+                </a>
+                <a href="performa.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-emerald-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
+                    Performa & Bonus
                 </a>
                 <a href="partisipasi.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-purple-300 transition">
                     Partisipasi & Pi Pay
@@ -116,7 +119,7 @@
                 <a href="berita-acara.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Berita Acara
                 </a>
-                <a href="kesimpulan.html" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
+                <a href="kesimpulan.html" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-cyan-200 transition">
                     Kesimpulan
                 </a>
             </div>
@@ -511,7 +514,6 @@
             return days > 0 ? `${days}h ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
         }
 
-        // Kirim pengumuman otomatis ke antrean/Telegram saat status jadwal aktif/selesai (tanpa duplikasi)
         async function announceScheduleTransitionIfNeeded(schedule, status) {
             if (!schedule?.id || (status !== 'ACTIVE' && status !== 'ENDED')) return;
             const dedupeKey = `gvh_tg_announced_${schedule.id}_${status}`;
