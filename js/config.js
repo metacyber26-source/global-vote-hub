@@ -5,7 +5,22 @@ const DEFAULT_TELEGRAM_CHAT_ID = '-1005689076284';
 const DEFAULT_TELEGRAM_THREAD_ID = 5;
 const LEGACY_PLACEHOLDER_IDS = new Set(['', '1000000000000', '-1000000000000']);
 const AUTH_SESSION_STORAGE_KEY = 'gvh_auth_session_v1';
-const PI_REQUEST_TIMEOUT_MS = 12000;
+const VOTER_SESSION_STORAGE_KEY = 'gvh_voter_session_v1';
+const ADMIN_SESSION_STORAGE_KEY = 'gvh_admin_session_v1';
+const PI_REQUEST_TIMEOUT_MS = 15000;
+const PI_PAYMENT_TIMEOUT_MS = 90000;
+
+export const VOTE_CONFIG = {
+    AGREE: {
+        weights: { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }
+    },
+    NEUTRAL: {
+        weights: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+    },
+    DISAGREE: {
+        weights: { 1: -1, 2: -2, 3: -3, 4: -4, 5: -5 }
+    }
+};
 
 function readRuntimeConfig() {
     const runtimeEnv = typeof window !== 'undefined' ? (window.__GVH_CONFIG__ || {}) : {};
@@ -83,6 +98,16 @@ export function getScheduleStatus(startTime, endTime, referenceNow = Date.now())
     return 'ENDED';
 }
 
+export function getScheduleIdFromUrl() {
+    if (typeof window === 'undefined') return '';
+    try {
+        const params = new URLSearchParams(window.location.search);
+        return String(params.get('schedule_id') || params.get('id') || '').trim();
+    } catch {
+        return '';
+    }
+}
+
 export function subscribeTableChanges(channelName, tableName, onChangeCallback) {
     if (!supabase || typeof supabase.channel !== 'function' || typeof onChangeCallback !== 'function') {
         return () => {};
@@ -113,17 +138,40 @@ export function subscribeTableChanges(channelName, tableName, onChangeCallback) 
 }
 
 // ============================================================================
-// Authentication & Session Management
+// Cryptographic & Session Helpers
 // ============================================================================
 
-export function getActiveMemberSession() {
+export async function sha256Hex(plainText) {
+    const raw = String(plainText ?? '');
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const encoded = new TextEncoder().encode(raw);
+        const digest = await crypto.subtle.digest('SHA-256', encoded);
+        return Array.from(new Uint8Array(digest))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+    }
+    return raw;
+}
+
+function isSecretMatch(storedSecret, plainInput, inputHash) {
+    const stored = String(storedSecret ?? '').trim();
+    if (!stored) return false;
+    const isHex64 = /^[a-f0-9]{64}$/i.test(stored);
+    if (isHex64) {
+        return stored.toLowerCase() === String(inputHash || '').toLowerCase();
+    }
+    return stored === String(plainInput ?? '');
+}
+
+function readJsonStorage(key) {
     try {
-        const raw = sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY) || localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+        const raw = sessionStorage.getItem(key) || localStorage.getItem(key);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') return null;
         if (parsed.expiresAt && Date.now() > Number(parsed.expiresAt)) {
-            clearActiveMemberSession();
+            sessionStorage.removeItem(key);
+            localStorage.removeItem(key);
             return null;
         }
         return parsed;
@@ -132,18 +180,18 @@ export function getActiveMemberSession() {
     }
 }
 
-export function setActiveMemberSession(sessionData, persistent = true) {
-    if (!sessionData || typeof sessionData !== 'object') return null;
+function writeJsonStorage(key, payload, persistent = true, ttlMs = 24 * 60 * 60 * 1000) {
+    if (!payload || typeof payload !== 'object') return null;
     const normalized = {
-        ...sessionData,
+        ...payload,
         authenticatedAt: Date.now(),
-        expiresAt: Date.now() + 24 * 60 * 60 * 1000
+        expiresAt: Date.now() + ttlMs
     };
     const serialized = JSON.stringify(normalized);
     try {
-        sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, serialized);
+        sessionStorage.setItem(key, serialized);
         if (persistent) {
-            localStorage.setItem(AUTH_SESSION_STORAGE_KEY, serialized);
+            localStorage.setItem(key, serialized);
         }
     } catch {
         // Ignore storage quota or private mode restrictions
@@ -151,85 +199,220 @@ export function setActiveMemberSession(sessionData, persistent = true) {
     return normalized;
 }
 
-export function clearActiveMemberSession() {
+function clearJsonStorage(key) {
     try {
-        sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
-        localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(key);
+        localStorage.removeItem(key);
     } catch {
         // Ignore storage cleanup errors
     }
 }
+
+export function getActiveMemberSession() {
+    return readJsonStorage(AUTH_SESSION_STORAGE_KEY);
+}
+
+export function setActiveMemberSession(sessionData, persistent = true) {
+    return writeJsonStorage(AUTH_SESSION_STORAGE_KEY, sessionData, persistent);
+}
+
+export function clearActiveMemberSession() {
+    clearJsonStorage(AUTH_SESSION_STORAGE_KEY);
+}
+
+export function getVoterSession() {
+    return readJsonStorage(VOTER_SESSION_STORAGE_KEY);
+}
+
+export function setVoterSession(memberRow, piUser = null) {
+    if (!memberRow || typeof memberRow !== 'object') return null;
+    const session = writeJsonStorage(VOTER_SESSION_STORAGE_KEY, {
+        memberId: memberRow.id ?? memberRow.memberId ?? null,
+        memberCode: String(memberRow.member_code ?? memberRow.memberCode ?? '').trim().toUpperCase(),
+        fullName: memberRow.full_name ?? memberRow.fullName ?? memberRow.member_code ?? 'Anggota',
+        walletAddress: memberRow.wallet_address ?? memberRow.walletAddress ?? '',
+        piUsername: piUser?.username || memberRow.pi_username || memberRow.username || null,
+        piUid: piUser?.uid || memberRow.pi_uid || null,
+        status: memberRow.status || 'ACTIVE'
+    });
+    if (session) {
+        setActiveMemberSession({
+            id: session.memberId,
+            member_code: session.memberCode,
+            full_name: session.fullName,
+            pi_username: session.piUsername,
+            role: 'MEMBER',
+            auth_method: piUser ? 'PI_SDK' : 'CREDENTIALS'
+        });
+    }
+    return session;
+}
+
+export function clearVoterSession() {
+    clearJsonStorage(VOTER_SESSION_STORAGE_KEY);
+    clearActiveMemberSession();
+}
+
+export function getAdminSession() {
+    return readJsonStorage(ADMIN_SESSION_STORAGE_KEY);
+}
+
+export function isAdminAuthenticated() {
+    return Boolean(getAdminSession());
+}
+
+export function logoutAdmin() {
+    clearJsonStorage(ADMIN_SESSION_STORAGE_KEY);
+}
+
+export async function verifyAdminCredentials(username, password) {
+    const cleanUser = String(username || '').trim().toLowerCase();
+    const cleanPass = String(password || '');
+    if (!cleanUser || !cleanPass) return false;
+
+    const passHash = await sha256Hex(cleanPass);
+
+    try {
+        const { data: adminRow, error } = await supabase
+            .from('admin_users')
+            .select('id, username, password_hash, is_active')
+            .ilike('username', cleanUser)
+            .maybeSingle();
+
+        if (!error && adminRow) {
+            if (adminRow.is_active === false) return false;
+            if (isSecretMatch(adminRow.password_hash, cleanPass, passHash)) {
+                writeJsonStorage(ADMIN_SESSION_STORAGE_KEY, {
+                    id: adminRow.id || null,
+                    username: adminRow.username || cleanUser,
+                    role: 'ADMIN'
+                }, false, 12 * 60 * 60 * 1000);
+                return true;
+            }
+        }
+    } catch {
+        // Fallback to app_settings or RPC if admin_users table is absent
+    }
+
+    try {
+        const { data: settingRow, error } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'admin_credentials')
+            .maybeSingle();
+
+        if (!error && settingRow?.setting_value && typeof settingRow.setting_value === 'object') {
+            const cfg = settingRow.setting_value;
+            const cfgUser = String(cfg.username || 'admin').trim().toLowerCase();
+            const cfgSecret = cfg.password_hash || cfg.password || '';
+            if (cleanUser === cfgUser && isSecretMatch(cfgSecret, cleanPass, passHash)) {
+                writeJsonStorage(ADMIN_SESSION_STORAGE_KEY, {
+                    username: cfgUser,
+                    role: 'ADMIN'
+                }, false, 12 * 60 * 60 * 1000);
+                return true;
+            }
+        }
+    } catch {
+        // Ignore fallback lookup errors
+    }
+
+    return false;
+}
+
+// ============================================================================
+// Fast & Resilient Member Authentication
+// ============================================================================
 
 export async function loginWithMemberCredentials(memberCode, password) {
     const cleanCode = String(memberCode || '').trim().toUpperCase();
     const cleanPassword = String(password || '');
 
     if (!cleanCode || !cleanPassword) {
-        return { ok: false, reason: 'Kode Anggota dan Password wajib diisi.' };
+        return { ok: false, code: 'EMPTY_FIELDS', reason: 'Kode Anggota dan Password wajib diisi.' };
     }
 
+    const passwordHash = await sha256Hex(cleanPassword);
+
     try {
-        const { data: rpcData, error: rpcError } = await supabase.rpc('verify_member_login', {
-            p_member_code: cleanCode,
-            p_password: cleanPassword
-        });
+        const { data: rpcData, error: rpcError } = await withTimeout(
+            supabase.rpc('verify_member_login', {
+                p_member_code: cleanCode,
+                p_password: cleanPassword
+            }),
+            PI_REQUEST_TIMEOUT_MS,
+            'Waktu verifikasi login habis. Silakan coba lagi.'
+        );
 
         if (!rpcError && rpcData) {
             const memberRow = Array.isArray(rpcData) ? rpcData[0] : rpcData;
             if (memberRow && (memberRow.id || memberRow.member_code)) {
-                const session = setActiveMemberSession({
-                    id: memberRow.id || null,
-                    member_code: memberRow.member_code || cleanCode,
-                    full_name: memberRow.full_name || memberRow.name || cleanCode,
-                    role: memberRow.role || 'MEMBER',
-                    auth_method: 'CREDENTIALS'
-                });
-                return { ok: true, session };
+                if (memberRow.status && String(memberRow.status).toUpperCase() !== 'ACTIVE') {
+                    return {
+                        ok: false,
+                        code: 'BLOCKED',
+                        member: memberRow,
+                        reason: `Akun ${memberRow.member_code || cleanCode} berstatus BLOKIR.`
+                    };
+                }
+                const session = setVoterSession(memberRow);
+                return { ok: true, member: memberRow, session };
             }
         }
     } catch {
-        // Fallback to direct table query if RPC is not deployed
+        // Fallback to direct table query when RPC is unavailable
     }
 
     try {
-        const { data: member, error } = await supabase
-            .from('members')
-            .select('id, member_code, full_name, role, password_hash, password')
-            .ilike('member_code', cleanCode)
-            .maybeSingle();
+        const { data: member, error } = await withTimeout(
+            supabase
+                .from('members')
+                .select('id, member_code, full_name, wallet_address, status, password_hash, password, pi_username, username')
+                .ilike('member_code', cleanCode)
+                .maybeSingle(),
+            PI_REQUEST_TIMEOUT_MS,
+            'Koneksi ke server autentikasi melebihi batas waktu.'
+        );
 
         if (error) {
-            return { ok: false, reason: `Gagal memeriksa data anggota: ${error.message}` };
+            return { ok: false, code: 'DB_ERROR', reason: `Gagal memeriksa data anggota: ${error.message}` };
         }
 
         if (!member) {
-            return { ok: false, reason: 'Kode Anggota tidak ditemukan.' };
+            return { ok: false, code: 'NOT_FOUND', reason: 'Kode Anggota tidak ditemukan.' };
         }
 
-        const storedSecret = member.password ?? member.password_hash ?? '';
-        if (!storedSecret || storedSecret !== cleanPassword) {
-            return { ok: false, reason: 'Kode Anggota atau Password tidak sesuai.' };
+        if (member.status && String(member.status).toUpperCase() !== 'ACTIVE') {
+            return {
+                ok: false,
+                code: 'BLOCKED',
+                member,
+                reason: `Akun ${member.member_code || cleanCode} berstatus BLOKIR.`
+            };
         }
 
-        const session = setActiveMemberSession({
-            id: member.id,
-            member_code: member.member_code || cleanCode,
-            full_name: member.full_name || cleanCode,
-            role: member.role || 'MEMBER',
-            auth_method: 'CREDENTIALS'
-        });
+        const storedSecret = member.password_hash ?? member.password ?? '';
+        if (!storedSecret) {
+            return { ok: false, code: 'NO_PASSWORD', reason: 'Password anggota belum diatur.' };
+        }
 
-        return { ok: true, session };
+        if (!isSecretMatch(storedSecret, cleanPassword, passwordHash)) {
+            return { ok: false, code: 'INVALID_CREDENTIALS', reason: 'Kode Anggota atau Password tidak sesuai.' };
+        }
+
+        const session = setVoterSession(member);
+        return { ok: true, member, session };
     } catch (err) {
-        return { ok: false, reason: err?.message || 'Terjadi kendala saat masuk.' };
+        return { ok: false, code: 'NETWORK_ERROR', reason: err?.message || 'Terjadi kendala saat masuk.' };
     }
 }
 
 // ============================================================================
-// Pi Network SDK Authentication & Payment Guard
+// Pi Network SDK Authentication & Non-Expiring Payment Pipeline
 // ============================================================================
 
 let piSdkInitialized = false;
+const activePaymentIds = new Set();
 
 function withTimeout(promise, timeoutMs, timeoutMessage) {
     let timerId = null;
@@ -242,6 +425,42 @@ function withTimeout(promise, timeoutMs, timeoutMessage) {
     return Promise.race([promise, timeoutPromise]).finally(() => {
         if (timerId !== null) clearTimeout(timerId);
     });
+}
+
+async function postJsonWithRetry(url, payload, maxAttempts = 3) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+            const response = await withTimeout(
+                fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }),
+                PI_REQUEST_TIMEOUT_MS,
+                `Permintaan ${url} melebihi batas waktu.`
+            );
+
+            const data = await response.json().catch(() => ({}));
+            if (response.ok && data?.ok !== false) {
+                return { ok: true, data, status: response.status };
+            }
+
+            const msg = data?.reason || data?.error || `HTTP ${response.status}`;
+            if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
+                return { ok: false, data, status: response.status, reason: msg };
+            }
+            lastError = new Error(msg);
+        } catch (err) {
+            lastError = err;
+        }
+
+        if (attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, 350 * attempt));
+        }
+    }
+
+    return { ok: false, reason: lastError?.message || 'Gagal menghubungi server pembayaran Pi.' };
 }
 
 export function ensurePiSdkReady() {
@@ -258,52 +477,74 @@ export function ensurePiSdkReady() {
     return true;
 }
 
+export async function resolveIncompletePiPayment(payment) {
+    const paymentId = payment?.identifier;
+    if (!paymentId || activePaymentIds.has(paymentId)) {
+        return { ok: false, reason: 'Pembayaran sedang diproses atau tidak valid.' };
+    }
+    activePaymentIds.add(paymentId);
+
+    try {
+        const txid = payment?.transaction?.txid || payment?.txid || '';
+        const backendRes = await postJsonWithRetry('/api/pi/payments', {
+            action: 'recover_or_complete',
+            paymentId,
+            txid,
+            metadata: payment?.metadata || {}
+        });
+
+        if (!backendRes.ok && txid && typeof window.Pi?.completePayment === 'function') {
+            try {
+                await window.Pi.completePayment(paymentId, txid);
+            } catch {
+                // Ignore SDK completion error if already finalized
+            }
+        }
+
+        const voteId = payment?.metadata?.voteId;
+        if (voteId && txid) {
+            await supabase
+                .from('votes')
+                .update({ is_rewarded: true, tx_hash: txid })
+                .eq('id', voteId);
+        }
+
+        return { ok: true, paymentId, txid };
+    } catch (err) {
+        return { ok: false, reason: err?.message || 'Gagal memulihkan pembayaran Pi.' };
+    } finally {
+        activePaymentIds.delete(paymentId);
+    }
+}
+
 export async function loginWithPiSdk(scopes = ['username', 'payments']) {
-    if (!ensurePiSdkReady()) {
+    if (!ensurePiSdkReady() || typeof window.Pi.authenticate !== 'function') {
         return { ok: false, reason: 'Pi SDK belum tersedia. Buka aplikasi melalui Pi Browser.' };
     }
 
-    const activePaymentIds = new Set();
-
-    const onIncompletePaymentFound = async (payment) => {
-        const paymentId = payment?.identifier;
-        if (!paymentId || activePaymentIds.has(paymentId)) return;
-        activePaymentIds.add(paymentId);
-
-        try {
-            const txid = payment?.transaction?.txid || '';
-            await fetch('/api/pi/payments', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'recover_or_complete',
-                    paymentId,
-                    txid
-                })
-            }).catch(() => {});
-        } finally {
-            activePaymentIds.delete(paymentId);
-        }
-    };
-
     try {
         const authResult = await withTimeout(
-            window.Pi.authenticate(scopes, onIncompletePaymentFound),
+            window.Pi.authenticate(scopes, resolveIncompletePiPayment),
             PI_REQUEST_TIMEOUT_MS,
             'Waktu autentikasi Pi SDK habis. Silakan coba lagi.'
         );
 
-        const piUser = authResult?.user || {};
+        const piUser = authResult?.user || null;
+        if (!piUser || (!piUser.username && !piUser.uid)) {
+            return { ok: false, reason: 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.' };
+        }
+
         const session = setActiveMemberSession({
             pi_uid: piUser.uid || null,
             member_code: piUser.username || piUser.uid || 'PI_MEMBER',
             full_name: piUser.username || 'Pi Member',
+            pi_username: piUser.username || null,
             role: 'MEMBER',
             auth_method: 'PI_SDK',
             access_token: authResult?.accessToken || null
         });
 
-        return { ok: true, session, authResult };
+        return { ok: true, piUser, session, authResult };
     } catch (err) {
         return { ok: false, reason: err?.message || 'Autentikasi Pi SDK gagal.' };
     }
@@ -315,7 +556,7 @@ export async function createGuaranteedPiPayment({ amount, memo, metadata = {} })
         return { ok: false, reason: 'Nominal pembayaran Pi tidak valid.' };
     }
 
-    if (!ensurePiSdkReady()) {
+    if (!ensurePiSdkReady() || typeof window.Pi.createPayment !== 'function') {
         return { ok: false, reason: 'Pi SDK belum siap untuk memproses pembayaran.' };
     }
 
@@ -324,12 +565,15 @@ export async function createGuaranteedPiPayment({ amount, memo, metadata = {} })
         memo: String(memo || 'Global Vote Hub Payment').slice(0, 120),
         metadata: {
             ...metadata,
+            idempotencyKey: metadata.idempotencyKey || `gvh_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
             createdAt: new Date().toISOString()
         }
     };
 
     return new Promise((resolve) => {
         let settled = false;
+        let currentPaymentId = null;
+
         const finish = (payload) => {
             if (settled) return;
             settled = true;
@@ -337,63 +581,106 @@ export async function createGuaranteedPiPayment({ amount, memo, metadata = {} })
             resolve(payload);
         };
 
-        // Prevent expired/hanging payment callbacks
-        const guardTimer = setTimeout(() => {
-            finish({ ok: false, reason: 'Pembayaran melebihi batas waktu respons. Periksa status transaksi Anda.' });
-        }, 45000);
+        // Extended safety net with proactive recovery check so payments never silently expire
+        const guardTimer = setTimeout(async () => {
+            if (settled) return;
+            if (currentPaymentId) {
+                const recovered = await resolveIncompletePiPayment({
+                    identifier: currentPaymentId,
+                    metadata: paymentData.metadata
+                });
+                if (recovered.ok && recovered.txid) {
+                    finish({
+                        ok: true,
+                        paymentId: currentPaymentId,
+                        txid: recovered.txid,
+                        recovered: true
+                    });
+                    return;
+                }
+            }
+            finish({
+                ok: false,
+                reason: 'Batas waktu tunggu tercapai. Status pembayaran aman dan dapat dipulihkan otomatis.',
+                paymentId: currentPaymentId
+            });
+        }, PI_PAYMENT_TIMEOUT_MS);
 
         const callbacks = {
             onReadyForServerApproval: async (paymentId) => {
-                try {
-                    const res = await fetch('/api/pi/payments', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            action: 'approve',
-                            paymentId,
-                            amount: numericAmount,
-                            metadata: paymentData.metadata
-                        })
+                currentPaymentId = paymentId;
+                const res = await postJsonWithRetry('/api/pi/payments', {
+                    action: 'approve',
+                    paymentId,
+                    amount: numericAmount,
+                    metadata: paymentData.metadata
+                });
+
+                if (!res.ok) {
+                    finish({
+                        ok: false,
+                        reason: res.reason || 'Persetujuan server pembayaran gagal.',
+                        paymentId
                     });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || data?.ok === false) {
-                        finish({ ok: false, reason: data?.reason || 'Persetujuan server pembayaran gagal.' });
-                    }
-                } catch (err) {
-                    finish({ ok: false, reason: err?.message || 'Gangguan saat persetujuan server.' });
                 }
             },
             onReadyForServerCompletion: async (paymentId, txid) => {
-                try {
-                    const res = await fetch('/api/pi/payments', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            action: 'complete',
-                            paymentId,
-                            txid,
-                            amount: numericAmount,
-                            metadata: paymentData.metadata
-                        })
+                currentPaymentId = paymentId;
+                const res = await postJsonWithRetry('/api/pi/payments', {
+                    action: 'complete',
+                    paymentId,
+                    txid,
+                    amount: numericAmount,
+                    metadata: paymentData.metadata
+                });
+
+                if (!res.ok) {
+                    finish({
+                        ok: false,
+                        reason: res.reason || 'Penyelesaian pembayaran di server gagal.',
+                        paymentId,
+                        txid
                     });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || data?.ok === false) {
-                        finish({ ok: false, reason: data?.reason || 'Penyelesaian pembayaran di server gagal.' });
-                        return;
-                    }
-                    finish({ ok: true, paymentId, txid, data });
-                } catch (err) {
-                    finish({ ok: false, reason: err?.message || 'Gangguan saat penyelesaian pembayaran.' });
+                    return;
                 }
+
+                finish({
+                    ok: true,
+                    paymentId,
+                    txid,
+                    data: res.data
+                });
             },
             onCancel: (paymentId) => {
-                finish({ ok: false, reason: 'Pembayaran dibatalkan.', paymentId });
+                finish({
+                    ok: false,
+                    cancelled: true,
+                    reason: 'Pembayaran dibatalkan.',
+                    paymentId: paymentId || currentPaymentId
+                });
             },
-            onError: (error, payment) => {
+            onError: async (error, payment) => {
+                const pid = payment?.identifier || currentPaymentId;
+                if (pid) {
+                    const recovered = await resolveIncompletePiPayment({
+                        identifier: pid,
+                        transaction: payment?.transaction,
+                        metadata: payment?.metadata || paymentData.metadata
+                    });
+                    if (recovered.ok && recovered.txid) {
+                        finish({
+                            ok: true,
+                            paymentId: pid,
+                            txid: recovered.txid,
+                            recovered: true
+                        });
+                        return;
+                    }
+                }
                 finish({
                     ok: false,
                     reason: error?.message || 'Terjadi kesalahan pada pembayaran Pi SDK.',
-                    paymentId: payment?.identifier || null
+                    paymentId: pid || null
                 });
             }
         };
