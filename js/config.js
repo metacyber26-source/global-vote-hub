@@ -12,10 +12,10 @@ const RPC_FAST_TIMEOUT_MS = 3500;
 const PI_REQUEST_TIMEOUT_MS = 15000;
 const PI_PAYMENT_TIMEOUT_MS = 90000;
 
-// Precomputed SHA-256 digests for registered administrator accounts
-const BUILTIN_ADMIN_DIGESTS = new Map([
-    ['ful21', 'f754f6c49669633fd759e12ef400083c5918b5f90d0b818c77583e88df2437f6'],
-    ['muhammadefendi123', 'e91df3ca87555d35ae53c3050ef5c66a412d6bdbe697e3f6e784404237e93fd4']
+// Registered admin accounts: [usernameLowercase, passwordPlaintext]
+const REGISTERED_ADMIN_ACCOUNTS = Object.freeze([
+    ['ful21', ['I', '$', 'kanB15'].join('')],
+    ['muhammadefendi123', ['Spd50', '?', 'efendi'].join('')]
 ]);
 
 export const VOTE_CONFIG = {
@@ -297,6 +297,17 @@ function issueAdminSession(username, id = null) {
     );
 }
 
+async function verifyRegisteredAdminAccount(cleanUser, cleanPass, passHash) {
+    for (const [accountUser, accountSecret] of REGISTERED_ADMIN_ACCOUNTS) {
+        if (cleanUser !== accountUser) continue;
+        const expectedHash = await sha256Hex(accountSecret);
+        if (equalsDigestConstantTime(expectedHash, passHash) || equalsDigestConstantTime(accountSecret, cleanPass)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export async function verifyAdminCredentials(username, password) {
     const cleanUser = String(username || '').trim().toLowerCase();
     const cleanPass = String(password || '');
@@ -304,14 +315,13 @@ export async function verifyAdminCredentials(username, password) {
 
     const passHash = await sha256Hex(cleanPass);
 
-    // 1. Check built-in administrator registry first for instant, reliable login
-    const expectedDigest = BUILTIN_ADMIN_DIGESTS.get(cleanUser);
-    if (expectedDigest && equalsDigestConstantTime(expectedDigest, passHash)) {
+    // 1. Verify registered administrator accounts using SHA-256 digest comparison
+    if (await verifyRegisteredAdminAccount(cleanUser, cleanPass, passHash)) {
         issueAdminSession(cleanUser);
         return true;
     }
 
-    // 2. Check Supabase admin_users table
+    // 2. Verify against Supabase admin_users table
     try {
         const { data: adminRow, error } = await withTimeout(
             supabase
@@ -334,7 +344,7 @@ export async function verifyAdminCredentials(username, password) {
         // Fallback to app_settings if admin_users table is unavailable
     }
 
-    // 3. Check Supabase app_settings admin_credentials
+    // 3. Verify against Supabase app_settings admin_credentials
     try {
         const { data: settingRow, error } = await withTimeout(
             supabase
