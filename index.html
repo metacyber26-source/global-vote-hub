@@ -366,6 +366,7 @@
     <script type="module">
         import {
             supabase,
+            isSupabaseConfigured,
             VOTE_CONFIG,
             getScheduleStatus,
             getScheduleIdFromUrl,
@@ -380,6 +381,7 @@
             logoutAdmin,
             loginWithMemberCredentials,
             ensurePiSdkReady,
+            waitForPiSdk,
             loginWithPiSdk
         } from './js/config.js';
         import {
@@ -467,10 +469,11 @@
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
-            const hasPiUserAgent = /PiBrowser/i.test(ua);
-            const hasPiSdk = Boolean(window.Pi && typeof window.Pi.init === 'function');
-            const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-            return hasPiUserAgent || hasPiSdk || isLocalHost;
+            const hasPiUserAgent = /PiBrowser|MinePi/i.test(ua);
+            const hasPiSdk = Boolean(window.Pi);
+            const isLocalOrPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
+                window.location.search.includes('pi_preview=1');
+            return hasPiUserAgent || hasPiSdk || isLocalOrPreview;
         }
 
         function enforcePiBrowserAccess() {
@@ -493,9 +496,9 @@
             return true;
         }
 
-        function initPiSdk() {
+        async function initPiSdk() {
             const badge = document.getElementById('piNetworkBadge');
-            if (ensurePiSdkReady()) {
+            if (ensurePiSdkReady() || await waitForPiSdk(2500)) {
                 badge.textContent = t('pi_sdk_connected');
                 badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
                 return true;
@@ -519,74 +522,78 @@
         }
 
         async function announceScheduleTransitionIfNeeded(schedule, status) {
-            if (!schedule?.id || (status !== 'ACTIVE' && status !== 'ENDED')) return;
+            if (!schedule?.id || !isSupabaseConfigured || (status !== 'ACTIVE' && status !== 'ENDED')) return;
             const dedupeKey = `gvh_tg_announced_${schedule.id}_${status}`;
             try {
                 if (localStorage.getItem(dedupeKey)) return;
             } catch (_) {}
 
-            const { data: existing } = await supabase
-                .from('telegram_announcements')
-                .select('id')
-                .eq('schedule_id', schedule.id)
-                .eq('event_type', `STATUS_${status}`)
-                .limit(1);
+            try {
+                const { data: existing } = await supabase
+                    .from('telegram_announcements')
+                    .select('id')
+                    .eq('schedule_id', schedule.id)
+                    .eq('event_type', `STATUS_${status}`)
+                    .limit(1);
 
-            if (existing && existing.length > 0) {
-                try { localStorage.setItem(dedupeKey, '1'); } catch (_) {}
-                return;
-            }
-
-            const titleText = status === 'ACTIVE'
-                ? `🟢 *VOTING DIBUKA*: ${schedule.title}`
-                : `🔴 *VOTING DITUTUP*: ${schedule.title}`;
-
-            const { data: cfg } = await supabase
-                .from('telegram_config')
-                .select('bot_token, chat_id, enabled')
-                .eq('config_key', 'default')
-                .maybeSingle();
-
-            let deliveryStatus = 'QUEUED';
-            let tgMsgId = null;
-            let errDetail = null;
-
-            if (cfg?.enabled && cfg?.bot_token && cfg?.chat_id) {
-                try {
-                    const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.bot_token)}/sendMessage`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            chat_id: cfg.chat_id,
-                            text: `${titleText}\nReward: *${Number(schedule.reward_amount || 0)} Pi*`,
-                            parse_mode: 'Markdown'
-                        })
-                    });
-                    const json = await res.json();
-                    if (res.ok && json?.ok) {
-                        deliveryStatus = 'SENT';
-                        tgMsgId = String(json?.result?.message_id || '');
-                    } else {
-                        deliveryStatus = 'FAILED';
-                        errDetail = json?.description || 'Telegram API error';
-                    }
-                } catch (e) {
-                    deliveryStatus = 'FAILED';
-                    errDetail = e.message;
+                if (existing && existing.length > 0) {
+                    try { localStorage.setItem(dedupeKey, '1'); } catch (_) {}
+                    return;
                 }
+
+                const titleText = status === 'ACTIVE'
+                    ? `🟢 *VOTING DIBUKA*: ${schedule.title}`
+                    : `🔴 *VOTING DITUTUP*: ${schedule.title}`;
+
+                const { data: cfg } = await supabase
+                    .from('telegram_config')
+                    .select('bot_token, chat_id, enabled')
+                    .eq('config_key', 'default')
+                    .maybeSingle();
+
+                let deliveryStatus = 'QUEUED';
+                let tgMsgId = null;
+                let errDetail = null;
+
+                if (cfg?.enabled && cfg?.bot_token && cfg?.chat_id) {
+                    try {
+                        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.bot_token)}/sendMessage`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                chat_id: cfg.chat_id,
+                                text: `${titleText}\nReward: *${Number(schedule.reward_amount || 0)} Pi*`,
+                                parse_mode: 'Markdown'
+                            })
+                        });
+                        const json = await res.json();
+                        if (res.ok && json?.ok) {
+                            deliveryStatus = 'SENT';
+                            tgMsgId = String(json?.result?.message_id || '');
+                        } else {
+                            deliveryStatus = 'FAILED';
+                            errDetail = json?.description || 'Telegram API error';
+                        }
+                    } catch (e) {
+                        deliveryStatus = 'FAILED';
+                        errDetail = e.message;
+                    }
+                }
+
+                await supabase.from('telegram_announcements').insert([{
+                    schedule_id: schedule.id,
+                    event_type: `STATUS_${status}`,
+                    message_text: `${titleText} | Reward: ${Number(schedule.reward_amount || 0)} Pi`,
+                    delivery_status: deliveryStatus,
+                    telegram_message_id: tgMsgId,
+                    error_detail: errDetail,
+                    sent_at: deliveryStatus === 'SENT' ? new Date().toISOString() : null
+                }]);
+
+                try { localStorage.setItem(dedupeKey, '1'); } catch (_) {}
+            } catch {
+                // Ignore background announcement failures
             }
-
-            await supabase.from('telegram_announcements').insert([{
-                schedule_id: schedule.id,
-                event_type: `STATUS_${status}`,
-                message_text: `${titleText} | Reward: ${Number(schedule.reward_amount || 0)} Pi`,
-                delivery_status: deliveryStatus,
-                telegram_message_id: tgMsgId,
-                error_detail: errDetail,
-                sent_at: deliveryStatus === 'SENT' ? new Date().toISOString() : null
-            }]);
-
-            try { localStorage.setItem(dedupeKey, '1'); } catch (_) {}
         }
 
         function tickIndexCountdown() {
@@ -664,14 +671,22 @@
         }
 
         async function loadRegistrationSetting() {
-            const { data, error } = await supabase
-                .from('app_settings')
-                .select('setting_value')
-                .eq('setting_key', 'registration_enabled')
-                .maybeSingle();
+            if (!isSupabaseConfigured) {
+                renderRegistrationButtonsState();
+                return;
+            }
+            try {
+                const { data, error } = await supabase
+                    .from('app_settings')
+                    .select('setting_value')
+                    .eq('setting_key', 'registration_enabled')
+                    .maybeSingle();
 
-            if (!error && data) {
-                isRegistrationEnabled = Boolean(data.setting_value);
+                if (!error && data && data.setting_value !== null && data.setting_value !== undefined) {
+                    isRegistrationEnabled = Boolean(data.setting_value);
+                }
+            } catch {
+                // Keep default true if unavailable
             }
             renderRegistrationButtonsState();
         }
@@ -722,20 +737,25 @@
         }
 
         async function verifyCurrentVoterLiveStatus() {
-            if (!currentVoter || !currentVoter.memberId) {
+            if (!currentVoter || !currentVoter.memberId || !isSupabaseConfigured) {
                 unlockAllPanelsSurface();
                 return true;
             }
 
-            const { data: liveMember, error } = await supabase
-                .from('members')
-                .select('id, member_code, full_name, wallet_address, status, pi_username')
-                .eq('id', currentVoter.memberId)
-                .maybeSingle();
+            try {
+                const { data: liveMember, error } = await supabase
+                    .from('members')
+                    .select('id, member_code, full_name, wallet_address, status, pi_username')
+                    .eq('id', currentVoter.memberId)
+                    .maybeSingle();
 
-            if (error || !liveMember || liveMember.status !== 'ACTIVE') {
-                lockAllPanelsForBlockedUser(currentVoter.memberCode);
-                return false;
+                // Only block if record explicitly confirms non-ACTIVE status; do not kick out on transient network error
+                if (!error && liveMember && String(liveMember.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+                    lockAllPanelsForBlockedUser(currentVoter.memberCode);
+                    return false;
+                }
+            } catch {
+                // Keep cached active session during transient network hiccups
             }
 
             unlockAllPanelsSurface();
@@ -746,7 +766,7 @@
             if (!enforcePiBrowserAccess()) {
                 throw new Error('Silakan buka aplikasi ini di dalam Pi Browser.');
             }
-            initPiSdk();
+            await initPiSdk();
             const authRes = await loginWithPiSdk(['username', 'payments']);
             if (!authRes.ok || !authRes.piUser) {
                 throw new Error(authRes.reason || 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.');
@@ -1053,6 +1073,8 @@
                 return;
             }
 
+            if (!isSupabaseConfigured || !currentVoter.memberId) return;
+
             const { data, error } = await supabase
                 .from('votes')
                 .select('id, main_choice, intensity_level, weight_score, voted_at')
@@ -1132,14 +1154,28 @@
                 const user = await authenticatePiNetwork();
                 if (!user) return;
 
+                if (!isSupabaseConfigured) {
+                    unlockAllPanelsSurface();
+                    currentVoter = setVoterSession({
+                        id: user.uid,
+                        member_code: user.username,
+                        full_name: user.username,
+                        status: 'ACTIVE',
+                        pi_username: user.username
+                    }, user);
+                    syncVoterUi();
+                    return;
+                }
+
                 const { data: linkedMember } = await supabase
                     .from('members')
                     .select('id, member_code, full_name, wallet_address, status, pi_username, username')
                     .or(`pi_username.ilike.${user.username},username.ilike.${user.username}`)
+                    .limit(1)
                     .maybeSingle();
 
                 if (linkedMember) {
-                    if (linkedMember.status !== 'ACTIVE') {
+                    if (String(linkedMember.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
                         lockAllPanelsForBlockedUser(linkedMember.member_code);
                         throw new Error(`Akun @${user.username} (${linkedMember.member_code}) berstatus BLOKIR dan tidak dapat mengakses semua panel.`);
                     }
@@ -1161,7 +1197,8 @@
                         member_code: currentVoter.memberCode,
                         full_name: currentVoter.fullName,
                         wallet_address: currentVoter.walletAddress,
-                        pi_username: user.username
+                        pi_username: user.username,
+                        status: 'ACTIVE'
                     }, user);
                     syncVoterUi();
                     loginFeedback.classList.remove('hidden');
@@ -1399,7 +1436,7 @@
         }
 
         async function loadSchedulesAndMaterials() {
-            if (isReloadingSchedules || !enforcePiBrowserAccess()) return;
+            if (isReloadingSchedules || !enforcePiBrowserAccess() || !isSupabaseConfigured) return;
             isReloadingSchedules = true;
 
             try {
@@ -1484,7 +1521,7 @@
 
             setupMultiLanguageSelector();
             applyTranslations(document, getLang());
-            initPiSdk();
+            await initPiSdk();
             currentVoter = getVoterSession();
             syncVoterUi();
             syncAdminUi();
