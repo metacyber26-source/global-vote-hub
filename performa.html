@@ -544,7 +544,13 @@ function normalizeTwoDecimalString(rawValue) {
 
         async function saveAllocationsToDb() {
             if (!enforcePiBrowserAccess()) return;
-            const bonusPool = toTwoDecimalsNumber(parseFloat(bonusPoolInput.value) || 1000);
+            const bonusPool = getManualBonusPool();
+            if (bonusPool <= 0) {
+                showStatus('Masukkan Total Bonus (Pi) manual lebih dari 0.00 sebelum menyimpan rekap.', 'error');
+                bonusPoolInput?.focus();
+                return;
+            }
+
             const payload = latestComputedList
                 .filter(item => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id))
                 .map(item => ({
