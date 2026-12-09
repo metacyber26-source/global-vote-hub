@@ -29,7 +29,7 @@
             <div class="flex items-center gap-2">
                 <span class="h-2.5 w-2.5 rounded-full bg-neoncyan"></span>
                 <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300">Performa Komulatif & Bonus Pi</span>
-                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI WEB3</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI SDK PAY</span>
             </div>
             <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
                 <a href="anggota.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-200 font-semibold">Daftar Anggota</a>
@@ -89,15 +89,19 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-white">Kalkulator & Rekap Performa Komulatif</h1>
+                    <h1 class="text-lg sm:text-xl font-bold text-white">Kalkulator, Rekap & Pembayaran Bonus Pi</h1>
                     <p class="text-xs text-slate-400">
-                        Performa komulatif menggabungkan performa sebelumnya dengan sesi saat ini. Pembagian bonus dihitung presisi 2 desimal (0.00 pi).
+                        Performa komulatif menggabungkan histori sebelumnya dan sesi saat ini. Setiap nominal bonus dikirim dengan presisi 2 desimal (0.00).
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" id="syncSupabaseBtn"
                         class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-bold">
                         Sinkron Data DB
+                    </button>
+                    <button type="button" id="saveAllocationsBtn"
+                        class="px-3.5 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-500/40 text-xs font-bold">
+                        Simpan Rekap Bonus
                     </button>
                     <button type="button" id="resetDemoBtn"
                         class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">
@@ -130,8 +134,8 @@
         <!-- Tabel Performa Komulatif & Bonus -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-base sm:text-lg font-bold text-white">Rincian Performa & Alokasi Bonus</h2>
-                <span class="text-xs text-slate-400">Ubah skor sesi terbaru untuk melihat efek komulatif dan pembagian bonus secara langsung.</span>
+                <h2 class="text-base sm:text-lg font-bold text-white">Rincian Performa & Pembayaran Bonus</h2>
+                <span class="text-xs text-slate-400">Klik "Bayar Bonus Pi" untuk memproses nominal presisi 2 desimal melalui Pi SDK.</span>
             </div>
 
             <div class="overflow-x-auto rounded-xl border border-slate-800">
@@ -144,7 +148,8 @@
                             <th class="py-3 px-3">Skor Sesi Ini (0–100)</th>
                             <th class="py-3 px-3">Performa Komulatif</th>
                             <th class="py-3 px-3">Porsi (%)</th>
-                            <th class="py-3 px-3 text-right">Bonus (0.00 pi)</th>
+                            <th class="py-3 px-3 text-right">Bonus (0.00)</th>
+                            <th class="py-3 px-3 text-right">Pembayaran Pi</th>
                         </tr>
                     </thead>
                     <tbody id="performanceTableBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
@@ -194,14 +199,16 @@
         try { enforceAdminPageAccess(); } catch (_) {}
 
         const DEFAULT_ROWS = [
-            { id: 'm1', code: '#101', username: 'ful21', name: 'Raka Pratama', role: 'GROUP_LEADER', status: 'ACTIVE', prevPerf: 92.40, currentSessionScore: 55.00 },
-            { id: 'm2', code: '#102', username: 'sari_pi', name: 'Sari Wulandari', role: 'MEMBER', status: 'ACTIVE', prevPerf: 48.00, currentSessionScore: 94.00 },
-            { id: 'm3', code: 'D#201', username: 'bima_vote', name: 'Bima Santoso', role: 'MEMBER', status: 'ACTIVE', prevPerf: 76.50, currentSessionScore: 72.00 },
-            { id: 'm4', code: '#104', username: 'dewi_k', name: 'Dewi Kusuma', role: 'MEMBER', status: 'ACTIVE', prevPerf: 64.00, currentSessionScore: 0.00 },
-            { id: 'm5', code: '#105', username: 'andi_blk', name: 'Andi Wijaya', role: 'MEMBER', status: 'BLOCKED', prevPerf: 80.00, currentSessionScore: 80.00 }
+            { id: 'm1', code: '#101', username: 'ful21', name: 'Raka Pratama', role: 'GROUP_LEADER', status: 'ACTIVE', prevPerf: 92.40, currentSessionScore: 55.00, paymentStatus: 'PENDING', txHash: '' },
+            { id: 'm2', code: '#102', username: 'sari_pi', name: 'Sari Wulandari', role: 'MEMBER', status: 'ACTIVE', prevPerf: 48.00, currentSessionScore: 94.00, paymentStatus: 'PENDING', txHash: '' },
+            { id: 'm3', code: 'D#201', username: 'bima_vote', name: 'Bima Santoso', role: 'MEMBER', status: 'ACTIVE', prevPerf: 76.50, currentSessionScore: 72.00, paymentStatus: 'PENDING', txHash: '' },
+            { id: 'm4', code: '#104', username: 'dewi_k', name: 'Dewi Kusuma', role: 'MEMBER', status: 'ACTIVE', prevPerf: 64.00, currentSessionScore: 0.00, paymentStatus: 'PENDING', txHash: '' },
+            { id: 'm5', code: '#105', username: 'andi_blk', name: 'Andi Wijaya', role: 'MEMBER', status: 'BLOCKED', prevPerf: 80.00, currentSessionScore: 80.00, paymentStatus: 'BLOCKED', txHash: '' }
         ];
 
         let rows = structuredClone(DEFAULT_ROWS);
+        let latestComputedList = [];
+        let isPaymentBusy = false;
 
         const bonusPoolInput = document.getElementById('bonusPoolInput');
         const alphaInput = document.getElementById('alphaInput');
@@ -217,9 +224,14 @@
                 .replaceAll('"', '&quot;');
         }
 
-        function formatPi(val) {
-            const num = Number.isFinite(val) ? val : 0;
-            return `${num.toFixed(2)} pi`;
+        function toTwoDecimalsNumber(val) {
+            const num = Number(val);
+            if (!Number.isFinite(num) || num <= 0) return 0;
+            return Math.round(num * 100) / 100;
+        }
+
+        function formatTwoDecimals(val) {
+            return toTwoDecimalsNumber(val).toFixed(2);
         }
 
         function showStatus(msg, type = 'info') {
@@ -234,7 +246,6 @@
             statusBanner.textContent = msg;
         }
 
-        // Hitung skor sesi dari waktu vote relatif terhadap durasi voting (0..100)
         function computeSessionScoreFromVote(vote, schedule) {
             if (!vote || !schedule) return 0;
             const startMs = new Date(schedule.start_time).getTime();
@@ -242,12 +253,10 @@
             const votedMs = new Date(vote.voted_at).getTime();
             const duration = Math.max(1, endMs - startMs);
             const progress = Math.min(1, Math.max(0, (votedMs - startMs) / duration));
-            // Semakin awal vote, semakin tinggi timeFactor (0.50 s/d 1.00)
             const timeFactor = 1 - (0.5 * progress);
             return Number((timeFactor * 100).toFixed(2));
         }
 
-        // Alokasi bonus presisi 2 desimal (0.00 pi) dengan metode sisa terbesar dalam satuan 0.01 pi
         function allocateBonusTwoDecimals(items, bonusPool) {
             const totalCents = Math.max(0, Math.round(bonusPool * 100));
             const eligible = items.filter(it => it.status === 'ACTIVE' && it.cumulativePerf > 0);
@@ -284,6 +293,94 @@
             return { mapBonusCents, totalPerf, distributedCents: allocatedSumCents };
         }
 
+        async function markBonusPaidInDb(memberId, bonusPool, amountTwoDec, paymentId, txHash) {
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(memberId)) {
+                return;
+            }
+            await supabase
+                .from('member_bonus_allocations')
+                .upsert({
+                    member_id: memberId,
+                    bonus_pool_pi: toTwoDecimalsNumber(bonusPool),
+                    allocated_bonus_pi: amountTwoDec,
+                    payment_status: 'PAID',
+                    pi_payment_id: paymentId || null,
+                    tx_hash: txHash || null,
+                    paid_at: new Date().toISOString(),
+                    calculated_at: new Date().toISOString()
+                }, { onConflict: 'member_id,bonus_pool_pi' });
+        }
+
+        async function payBonusViaPiSdk(targetItem) {
+            if (isPaymentBusy || !enforcePiBrowserAccess()) return;
+            const exactAmount = toTwoDecimalsNumber(targetItem.bonusPi);
+            if (exactAmount <= 0 || targetItem.status !== 'ACTIVE') {
+                showStatus('Nominal bonus 0.00 atau anggota tidak aktif.', 'error');
+                return;
+            }
+
+            if (!window.Pi || typeof window.Pi.createPayment !== 'function') {
+                showStatus('Pi SDK pembayaran tidak tersedia di lingkungan ini.', 'error');
+                return;
+            }
+
+            isPaymentBusy = true;
+            const bonusPool = toTwoDecimalsNumber(parseFloat(bonusPoolInput.value) || 1000);
+            showStatus(`Menyiapkan pembayaran Pi sebesar ${formatTwoDecimals(exactAmount)} untuk ${targetItem.code} (@${targetItem.username})...`, 'info');
+
+            try {
+                if (typeof window.Pi.authenticate === 'function') {
+                    await window.Pi.authenticate(['username', 'payments'], async (incompletePayment) => {
+                        const incId = incompletePayment?.identifier;
+                        const incTxid = incompletePayment?.transaction?.txid || incId || `PI_INC_${Date.now()}`;
+                        if (incId && typeof window.Pi.completePayment === 'function') {
+                            try { await window.Pi.completePayment(incId, incTxid); } catch (_) {}
+                        }
+                    });
+                }
+
+                await new Promise((resolve, reject) => {
+                    window.Pi.createPayment(
+                        {
+                            amount: exactAmount,
+                            memo: `Bonus Performa ${targetItem.code} (${formatTwoDecimals(exactAmount)})`,
+                            metadata: {
+                                memberId: targetItem.id,
+                                memberCode: targetItem.code,
+                                username: targetItem.username,
+                                cumulativePerf: targetItem.cumulativePerf,
+                                amountTwoDecimals: formatTwoDecimals(exactAmount)
+                            }
+                        },
+                        {
+                            onReadyForServerApproval: async (paymentId) => {
+                                showStatus(`Menyetujui pembayaran Pi (${paymentId})...`, 'info');
+                            },
+                            onReadyForServerCompletion: async (paymentId, txid) => {
+                                const cleanTx = txid || paymentId || `PI_TX_${Date.now()}`;
+                                targetItem.paymentStatus = 'PAID';
+                                targetItem.txHash = cleanTx;
+                                await markBonusPaidInDb(targetItem.id, bonusPool, exactAmount, paymentId, cleanTx);
+                                computeAndRender();
+                                showStatus(`Pembayaran ${formatTwoDecimals(exactAmount)} untuk ${targetItem.code} selesai (TX: ${cleanTx}).`, 'success');
+                                resolve();
+                            },
+                            onCancel: () => {
+                                reject(new Error('Pembayaran Pi dibatalkan oleh pengguna.'));
+                            },
+                            onError: (err) => {
+                                reject(new Error(err?.message || 'Terjadi kesalahan saat memproses pembayaran Pi SDK.'));
+                            }
+                        }
+                    );
+                });
+            } catch (err) {
+                showStatus(err.message || 'Gagal memproses pembayaran Pi.', 'error');
+            } finally {
+                isPaymentBusy = false;
+            }
+        }
+
         function computeAndRender() {
             const bonusPool = Math.max(0, parseFloat(bonusPoolInput.value) || 0);
             const alpha = Math.min(0.8, Math.max(0.1, parseFloat(alphaInput.value) || 0.35));
@@ -309,41 +406,55 @@
 
             const { mapBonusCents, totalPerf, distributedCents } = allocateBonusTwoDecimals(enriched, bonusPool);
 
-            const activeRows = enriched.filter(r => r.status === 'ACTIVE');
+            latestComputedList = enriched.map(r => ({
+                ...r,
+                bonusPi: toTwoDecimalsNumber((mapBonusCents.get(r.id) || 0) / 100),
+                sharePct: (r.status === 'ACTIVE' && totalPerf > 0) ? (r.cumulativePerf / totalPerf) * 100 : 0
+            }));
+
+            const activeRows = latestComputedList.filter(r => r.status === 'ACTIVE');
             const avgPerf = activeRows.length
                 ? activeRows.reduce((s, r) => s + r.cumulativePerf, 0) / activeRows.length
                 : 0;
 
-            document.getElementById('kpiBonusPool').textContent = formatPi(bonusPool);
-            document.getElementById('kpiBonusDiff').textContent = `Terdistribusi: ${formatPi(distributedCents / 100)}`;
-            document.getElementById('kpiMemberCount').textContent = String(enriched.length);
+            document.getElementById('kpiBonusPool').textContent = formatTwoDecimals(bonusPool);
+            document.getElementById('kpiBonusDiff').textContent = `Terdistribusi: ${formatTwoDecimals(distributedCents / 100)}`;
+            document.getElementById('kpiMemberCount').textContent = String(latestComputedList.length);
             document.getElementById('kpiActiveCount').textContent = `Aktif: ${activeRows.length}`;
             document.getElementById('kpiAvgPerf').textContent = avgPerf.toFixed(2);
             document.getElementById('kpiAlphaLabel').textContent = alpha.toFixed(2);
 
             const filtered = query
-                ? enriched.filter(r =>
+                ? latestComputedList.filter(r =>
                     r.code.toLowerCase().includes(query) ||
                     r.username.toLowerCase().includes(query) ||
                     r.name.toLowerCase().includes(query)
                 )
-                : enriched;
+                : latestComputedList;
 
             if (!filtered.length) {
-                tableBody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Tidak ada data anggota yang cocok.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Tidak ada data anggota yang cocok.</td></tr>`;
                 return;
             }
 
             tableBody.innerHTML = filtered.map(r => {
                 const isActive = r.status === 'ACTIVE';
-                const bonusPi = (mapBonusCents.get(r.id) || 0) / 100;
-                const sharePct = (isActive && totalPerf > 0) ? (r.cumulativePerf / totalPerf) * 100 : 0;
+                const isPaid = r.paymentStatus === 'PAID';
                 const delta = Number((r.cumulativePerf - r.prevPerf).toFixed(2));
                 const deltaBadge = !isActive
-                    ? `<span class="text-[11px] text-rose-400">Diblokir (0.00 pi)</span>`
+                    ? `<span class="text-[11px] text-rose-400">Diblokir (0.00)</span>`
                     : (delta >= 0
                         ? `<span class="text-[11px] text-emerald-400">+${delta.toFixed(2)} vs lalu</span>`
                         : `<span class="text-[11px] text-amber-300">${delta.toFixed(2)} vs lalu</span>`);
+
+                const payActionHtml = !isActive
+                    ? `<span class="text-[11px] text-slate-500">Terkunci</span>`
+                    : (isPaid
+                        ? `<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" title="${escapeHtml(r.txHash || '')}">Lunas</span>`
+                        : `<button type="button" data-pay-id="${escapeHtml(r.id)}" ${r.bonusPi <= 0 ? 'disabled' : ''}
+                            class="pay-bonus-btn px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 disabled:opacity-40 text-white text-xs font-bold">
+                            Bayar ${formatTwoDecimals(r.bonusPi)}
+                        </button>`);
 
                 return `
                     <tr class="hover:bg-slate-800/40 align-middle">
@@ -368,8 +479,9 @@
                             <div class="font-mono font-bold text-purple-300">${r.cumulativePerf.toFixed(2)}</div>
                             <div>${deltaBadge}</div>
                         </td>
-                        <td class="py-3 px-3 font-mono text-slate-200">${sharePct.toFixed(2)}%</td>
-                        <td class="py-3 px-3 text-right font-mono font-extrabold text-cyan-300">${formatPi(bonusPi)}</td>
+                        <td class="py-3 px-3 font-mono text-slate-200">${r.sharePct.toFixed(2)}%</td>
+                        <td class="py-3 px-3 text-right font-mono font-extrabold text-cyan-300">${formatTwoDecimals(r.bonusPi)}</td>
+                        <td class="py-3 px-3 text-right whitespace-nowrap">${payActionHtml}</td>
                     </tr>
                 `;
             }).join('');
@@ -385,17 +497,68 @@
                     }
                 });
             });
+
+            document.querySelectorAll('.pay-bonus-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.getAttribute('data-pay-id');
+                    const item = latestComputedList.find(x => x.id === id);
+                    const rowRef = rows.find(x => x.id === id);
+                    if (item && rowRef) {
+                        await payBonusViaPiSdk({
+                            ...item,
+                            onPaidCallback: () => { rowRef.paymentStatus = 'PAID'; }
+                        });
+                        if (item.paymentStatus === 'PAID') {
+                            rowRef.paymentStatus = 'PAID';
+                            rowRef.txHash = item.txHash;
+                        }
+                    }
+                });
+            });
+        }
+
+        async function saveAllocationsToDb() {
+            if (!enforcePiBrowserAccess()) return;
+            const bonusPool = toTwoDecimalsNumber(parseFloat(bonusPoolInput.value) || 1000);
+            const payload = latestComputedList
+                .filter(item => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id))
+                .map(item => ({
+                    member_id: item.id,
+                    bonus_pool_pi: bonusPool,
+                    cumulative_performance: Number(item.cumulativePerf.toFixed(2)),
+                    performance_share_pct: Number(item.sharePct.toFixed(4)),
+                    allocated_bonus_pi: toTwoDecimalsNumber(item.bonusPi),
+                    payment_status: item.paymentStatus === 'PAID' ? 'PAID' : 'PENDING',
+                    tx_hash: item.txHash || null,
+                    calculated_at: new Date().toISOString()
+                }));
+
+            if (!payload.length) {
+                showStatus('Rekap simulasi diperbarui secara lokal (belum ada UUID anggota di DB).', 'info');
+                return;
+            }
+
+            const { error } = await supabase
+                .from('member_bonus_allocations')
+                .upsert(payload, { onConflict: 'member_id,bonus_pool_pi' });
+
+            if (error) {
+                showStatus(`Gagal menyimpan rekap bonus: ${error.message}`, 'error');
+            } else {
+                showStatus(`Berhasil menyimpan ${payload.length} alokasi bonus presisi 2 desimal ke database.`, 'success');
+            }
         }
 
         async function syncFromSupabase() {
             if (!enforcePiBrowserAccess()) return;
-            showStatus('Menyinkronkan data anggota dan voting dari database...', 'info');
+            showStatus('Menyinkronkan data anggota, performa, dan voting dari database...', 'info');
 
             try {
-                const [memRes, schedRes, voteRes] = await Promise.all([
+                const [memRes, schedRes, voteRes, perfRes] = await Promise.all([
                     supabase.from('members').select('id, member_code, username, pi_username, full_name, status, governance_role, created_at').order('created_at', { ascending: true }),
                     supabase.from('voting_schedules').select('id, start_time, end_time').order('start_time', { ascending: false }).limit(1),
-                    supabase.from('votes').select('id, schedule_id, member_id, voted_at')
+                    supabase.from('votes').select('id, schedule_id, member_id, voted_at'),
+                    supabase.from('member_vote_performance').select('member_id, previous_cumulative, session_score, created_at').order('created_at', { ascending: false })
                 ]);
 
                 if (memRes.error) throw new Error(memRes.error.message);
@@ -419,9 +582,20 @@
                     }
                 }
 
+                const latestPerfByMember = new Map();
+                if (!perfRes.error && Array.isArray(perfRes.data)) {
+                    for (const p of perfRes.data) {
+                        const key = String(p.member_id);
+                        if (!latestPerfByMember.has(key)) {
+                            latestPerfByMember.set(key, p);
+                        }
+                    }
+                }
+
                 rows = membersData.map((m, idx) => {
                     const v = latestVoteByMember.get(String(m.id));
-                    const prevEstimate = Math.min(95, Math.max(40, 75 - (idx * 2)));
+                    const p = latestPerfByMember.get(String(m.id));
+                    const fallbackPrev = Math.min(95, Math.max(40, 75 - (idx * 2)));
                     return {
                         id: String(m.id),
                         code: m.member_code || `#${idx + 1}`,
@@ -429,8 +603,10 @@
                         name: m.full_name || 'Anggota',
                         role: m.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER',
                         status: m.status === 'ACTIVE' ? 'ACTIVE' : 'BLOCKED',
-                        prevPerf: prevEstimate,
-                        currentSessionScore: computeSessionScoreFromVote(v, latestSchedule)
+                        prevPerf: p ? Number(p.previous_cumulative || 0) : fallbackPrev,
+                        currentSessionScore: v ? computeSessionScoreFromVote(v, latestSchedule) : 0,
+                        paymentStatus: m.status === 'ACTIVE' ? 'PENDING' : 'BLOCKED',
+                        txHash: ''
                     };
                 });
 
@@ -445,6 +621,7 @@
         bonusPoolInput.addEventListener('input', computeAndRender);
         alphaInput.addEventListener('input', computeAndRender);
         searchMemberInput.addEventListener('input', computeAndRender);
+        document.getElementById('saveAllocationsBtn').addEventListener('click', saveAllocationsToDb);
 
         document.getElementById('resetDemoBtn').addEventListener('click', () => {
             rows = structuredClone(DEFAULT_ROWS);
