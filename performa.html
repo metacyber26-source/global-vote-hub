@@ -199,22 +199,45 @@
         try { enforceAdminPageAccess(); } catch (_) {}
 
         const DEFAULT_ROWS = [
-            { id: 'm1', code: '#101', username: 'ful21', name: 'Raka Pratama', role: 'GROUP_LEADER', status: 'ACTIVE', prevPerf: 92.40, currentSessionScore: 55.00, paymentStatus: 'PENDING', txHash: '' },
-            { id: 'm2', code: '#102', username: 'sari_pi', name: 'Sari Wulandari', role: 'MEMBER', status: 'ACTIVE', prevPerf: 48.00, currentSessionScore: 94.00, paymentStatus: 'PENDING', txHash: '' },
-            { id: 'm3', code: 'D#201', username: 'bima_vote', name: 'Bima Santoso', role: 'MEMBER', status: 'ACTIVE', prevPerf: 76.50, currentSessionScore: 72.00, paymentStatus: 'PENDING', txHash: '' },
-            { id: 'm4', code: '#104', username: 'dewi_k', name: 'Dewi Kusuma', role: 'MEMBER', status: 'ACTIVE', prevPerf: 64.00, currentSessionScore: 0.00, paymentStatus: 'PENDING', txHash: '' },
-            { id: 'm5', code: '#105', username: 'andi_blk', name: 'Andi Wijaya', role: 'MEMBER', status: 'BLOCKED', prevPerf: 80.00, currentSessionScore: 80.00, paymentStatus: 'BLOCKED', txHash: '' }
-        ];
+    { id: 'm1', code: '#101', username: 'ful21', name: 'Raka Pratama', role: 'GROUP_LEADER', status: 'ACTIVE', prevPerf: 92.40, currentSessionScore: 55.00, paymentStatus: 'PENDING', txHash: '' },
+    { id: 'm2', code: '#102', username: 'sari_pi', name: 'Sari Wulandari', role: 'MEMBER', status: 'ACTIVE', prevPerf: 48.00, currentSessionScore: 94.00, paymentStatus: 'PENDING', txHash: '' },
+    { id: 'm3', code: 'D#201', username: 'bima_vote', name: 'Bima Santoso', role: 'MEMBER', status: 'ACTIVE', prevPerf: 76.50, currentSessionScore: 72.00, paymentStatus: 'PENDING', txHash: '' },
+    { id: 'm4', code: '#104', username: 'dewi_k', name: 'Dewi Kusuma', role: 'MEMBER', status: 'ACTIVE', prevPerf: 64.00, currentSessionScore: 0.00, paymentStatus: 'PENDING', txHash: '' },
+    { id: 'm5', code: '#105', username: 'andi_blk', name: 'Andi Wijaya', role: 'MEMBER', status: 'BLOCKED', prevPerf: 80.00, currentSessionScore: 80.00, paymentStatus: 'BLOCKED', txHash: '' }
+];
 
-        let rows = structuredClone(DEFAULT_ROWS);
-        let latestComputedList = [];
-        let isPaymentBusy = false;
+let rows = structuredClone(DEFAULT_ROWS);
+let latestComputedList = [];
+let isPaymentBusy = false;
+let isBonusPoolManualOverride = false;
+let lastSyncTimestamp = 0;
 
-        const bonusPoolInput = document.getElementById('bonusPoolInput');
-        const alphaInput = document.getElementById('alphaInput');
-        const searchMemberInput = document.getElementById('searchMemberInput');
-        const tableBody = document.getElementById('performanceTableBody');
-        const statusBanner = document.getElementById('statusBanner');
+const bonusPoolInput = document.getElementById('bonusPoolInput');
+const alphaInput = document.getElementById('alphaInput');
+const searchMemberInput = document.getElementById('searchMemberInput');
+const tableBody = document.getElementById('performanceTableBody');
+const statusBanner = document.getElementById('statusBanner');
+
+if (bonusPoolInput) {
+    bonusPoolInput.value = '';
+    bonusPoolInput.placeholder = 'Input total bonus Pi (0.00)';
+}
+
+function getManualBonusPool() {
+    const raw = String(bonusPoolInput?.value ?? '').replace(',', '.').trim();
+    if (!raw) return 0;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) return 0;
+    return Math.round(parsed * 100) / 100;
+}
+
+function normalizeTwoDecimalString(rawValue) {
+    const cleaned = String(rawValue ?? '').replace(',', '.').trim();
+    if (!cleaned) return '';
+    const num = Number(cleaned);
+    if (!Number.isFinite(num) || num < 0) return '0.00';
+    return (Math.round(num * 100) / 100).toFixed(2);
+}
 
         function escapeHtml(str = '') {
             return String(str)
