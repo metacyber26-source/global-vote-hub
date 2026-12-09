@@ -51,7 +51,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                     <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal & Materi Voting</h1>
-                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung. File gambar, video, dan audio dioptimalkan saat dipilih.</p>
+                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung. Pengumuman ke Telegram hanya mengirim ringkasan jadwal voting.</p>
                 </div>
                 <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
             </div>
@@ -190,7 +190,6 @@
         const ACTIVE_TOPIC_TOLERANCE = 5;
         const ACTIVE_TOPIC_MAX_CAPACITY = ACTIVE_TOPIC_BASE_LIMIT + ACTIVE_TOPIC_TOLERANCE;
         const ENDED_TOPIC_RETENTION_LIMIT = 10;
-        const PRE_VOTE_SWEEP_COOLDOWN_MS = 25000;
 
         let allSchedules = [];
         let materialsByScheduleId = new Map();
@@ -199,8 +198,6 @@
         let isSendingTelegram = false;
         let isLoading = false;
         let isPruningEnded = false;
-        let isSweepingReminders = false;
-        let lastReminderSweepAt = 0;
         let lastSavedSchedule = null;
 
         const inFlightResendIds = new Set();
@@ -311,7 +308,7 @@
             const rawMessage = String(lastError?.message || lastError || 'Failed to fetch');
             if (rawMessage.includes('Failed to fetch') || rawMessage.includes('NetworkError')) {
                 throw new Error(
-                    'Koneksi ke server database gagal (Failed to fetch). Pastikan URL & API Key Supabase pada js/config.js valid, project Supabase aktif, dan CORS/jaringan tidak terblokir.'
+                    'Koneksi ke server database gagal (Failed to fetch). Pastikan URL & API Key Supabase valid dan jaringan tidak terblokir.'
                 );
             }
             throw lastError instanceof Error ? lastError : new Error(rawMessage);
@@ -860,11 +857,6 @@
                 const safeId = escapeHtml(String(item.id));
                 const encodedId = encodeURIComponent(String(item.id));
                 const mediaHtml = renderMaterialAttachments(item);
-                const teleReminderBadge = item.telegram_reminder_sent_at
-                    ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Tele H-5m Terkirim</span>`
-                    : (item.computedStatus === 'UPCOMING'
-                        ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Tele H-5m Terjadwal</span>`
-                        : '');
 
                 return `
                     <article class="bg-slate-950/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
@@ -873,7 +865,6 @@
                                 <h3 class="font-bold text-sm sm:text-base text-white leading-snug">${escapeHtml(item.title)}</h3>
                                 <div class="flex flex-col items-end gap-1 shrink-0">
                                     ${renderBadge(item.computedStatus)}
-                                    ${teleReminderBadge}
                                 </div>
                             </div>
                             <p class="text-xs text-slate-300 whitespace-pre-line">${escapeHtml(item.description)}</p>
@@ -908,16 +899,19 @@
 
                     inFlightResendIds.add(id);
                     btn.disabled = true;
+                    const originalText = btn.textContent;
+                    btn.textContent = 'Mengirim...';
                     try {
-                        const res = await dispatchTelegramAnnouncement(target);
+                        const res = await dispatchCompactScheduleAnnouncement(target);
                         if (res.ok) {
-                            setFeedback(`Pengumuman jadwal "${target.title}" berhasil dikirim ke Telegram.`, 'success');
+                            setFeedback(`Pengumuman singkat jadwal "${target.title}" berhasil dikirim ke Telegram.`, 'success');
                         } else {
-                            setFeedback(`Pengumuman Telegram belum terkirim (${res.reason || 'gagal'}).`, 'warning');
+                            setFeedback(`Pengumuman Telegram gagal dikirim (${res.reason || 'gagal'}).`, 'warning');
                         }
                     } finally {
                         inFlightResendIds.delete(id);
                         btn.disabled = false;
+                        btn.textContent = originalText;
                     }
                 });
             });
@@ -965,56 +959,19 @@
             });
         }
 
-        async function triggerPreVoteReminderSweep() {
-            const now = Date.now();
-            if (isSweepingReminders || now - lastReminderSweepAt < PRE_VOTE_SWEEP_COOLDOWN_MS) return;
-            isSweepingReminders = true;
-            lastReminderSweepAt = now;
-
-            try {
-                const res = await fetch('/api/cron/notify-upcoming', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                if (res.ok) {
-                    const payload = await res.json().catch(() => ({}));
-                    if (payload?.processed > 0) {
-                        await loadSchedules();
-                    }
-                }
-            } catch {
-                // Silent fallback; cron endpoint also runs on schedule
-            } finally {
-                isSweepingReminders = false;
-            }
-        }
-
-        async function checkUpcomingPreVoteReminders(schedulesSnapshot) {
-            if (!Array.isArray(schedulesSnapshot) || !schedulesSnapshot.length) return;
-            const now = Date.now();
-            const fiveMinMs = 5 * 60 * 1000;
-            const dueSoon = schedulesSnapshot.some((item) => {
-                if (item.telegram_reminder_sent_at) return false;
-                const startMs = new Date(item.start_time).getTime();
-                return Number.isFinite(startMs) && startMs > now - 60000 && startMs - now <= fiveMinMs;
-            });
-
-            if (dueSoon) {
-                await triggerPreVoteReminderSweep();
-            }
-        }
-
-        async function dispatchTelegramAnnouncement(scheduleRecord) {
-            const attached = materialsByScheduleId.get(String(scheduleRecord.id)) || scheduleRecord.materials || [];
-            const enrichedPayload = {
-                ...scheduleRecord,
-                materials: attached
+        async function dispatchCompactScheduleAnnouncement(scheduleRecord) {
+            const compactPayload = {
+                id: scheduleRecord.id,
+                title: scheduleRecord.title,
+                start_time: scheduleRecord.start_time,
+                end_time: scheduleRecord.end_time,
+                reward_amount: scheduleRecord.reward_amount
             };
 
-            let result = await sendTelegramScheduleAnnouncement(enrichedPayload);
+            let result = await sendTelegramScheduleAnnouncement(compactPayload);
             if (!result?.ok) {
-                await new Promise((r) => setTimeout(r, 900));
-                result = await sendTelegramScheduleAnnouncement(enrichedPayload);
+                await new Promise((r) => setTimeout(r, 700));
+                result = await sendTelegramScheduleAnnouncement(compactPayload);
             }
             return result;
         }
@@ -1052,7 +1009,6 @@
 
                 await enforceEndedTopicsRetention(allSchedules);
                 renderSchedules();
-                await checkUpcomingPreVoteReminders(allSchedules);
             } catch (loadErr) {
                 scheduleCounter.textContent = 'Gangguan koneksi database';
                 scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(loadErr?.message || 'Failed to fetch')}</div>`;
@@ -1269,10 +1225,7 @@
             saveScheduleBtn.textContent = 'Simpan Jadwal';
 
             materialsByScheduleId.set(String(createdSchedule.id), materialRows);
-            lastSavedSchedule = {
-                ...createdSchedule,
-                materials: materialRows
-            };
+            lastSavedSchedule = { ...createdSchedule };
             sendTelegramBtn.disabled = false;
 
             scheduleForm.reset();
@@ -1287,7 +1240,7 @@
             if (afterOpenCount > ACTIVE_TOPIC_BASE_LIMIT) {
                 setFeedback(`Jadwal berhasil disimpan (masuk kuota toleransi ${afterOpenCount}/${ACTIVE_TOPIC_MAX_CAPACITY}). Klik "Kirim ke Tele" untuk mengumumkan jadwal.`, 'warning');
             } else {
-                setFeedback('Jadwal & lampiran berhasil disimpan. Tombol "Kirim ke Tele" telah aktif untuk mengirim pengumuman.', 'success');
+                setFeedback('Jadwal & lampiran berhasil disimpan. Klik "Kirim ke Tele" untuk mengirim pengumuman singkat jadwal voting.', 'success');
             }
         });
 
@@ -1298,13 +1251,12 @@
             sendTelegramBtn.disabled = true;
             const originalLabel = sendTelegramBtn.textContent;
             sendTelegramBtn.textContent = 'Mengirim ke Tele...';
-            setFeedback('Menyiapkan dan mengirim pengumuman jadwal voting ke Telegram...', 'info');
+            setFeedback('Mengirim pengumuman singkat jadwal voting ke Telegram...', 'info');
 
             try {
-                const teleResult = await dispatchTelegramAnnouncement(lastSavedSchedule);
+                const teleResult = await dispatchCompactScheduleAnnouncement(lastSavedSchedule);
                 if (teleResult?.ok) {
-                    setFeedback(`Pengumuman jadwal "${lastSavedSchedule.title}" berhasil dikirim ke Telegram.`, 'success');
-                    await loadSchedules();
+                    setFeedback(`Pengumuman singkat jadwal "${lastSavedSchedule.title}" berhasil dikirim ke Telegram.`, 'success');
                 } else {
                     sendTelegramBtn.disabled = false;
                     setFeedback(`Pengumuman Telegram gagal dikirim (${teleResult?.reason || 'gangguan koneksi'}). Silakan klik "Kirim ke Tele" lagi.`, 'warning');
@@ -1356,7 +1308,6 @@
         const statusInterval = setInterval(async () => {
             await enforceEndedTopicsRetention(allSchedules);
             renderSchedules();
-            await checkUpcomingPreVoteReminders(allSchedules);
         }, 15000);
 
         function cleanup() {
