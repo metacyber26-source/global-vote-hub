@@ -12,6 +12,15 @@ const VOTER_SESSION_STORAGE_KEY = 'gvh_voter_session_v1';
 const ADMIN_SESSION_STORAGE_KEY = 'gvh_admin_session_v1';
 const PENDING_PI_PAYMENTS_KEY = 'gvh_pending_pi_payments_v1';
 
+const TELEGRAM_API_CANDIDATES = Object.freeze([
+    '/api/telegram-announce',
+    '/api/announce',
+    '/api/telegram',
+    '/api/send-telegram',
+    '/api/telegram/announce',
+    '/api/telegram/send'
+]);
+
 const RPC_FAST_TIMEOUT_MS = 4500;
 const PI_REQUEST_TIMEOUT_MS = 18000;
 const PI_PAYMENT_TIMEOUT_MS = 120000;
@@ -213,7 +222,6 @@ function isSecretMatch(storedSecret, plainInput, inputHash) {
     if (isHex64) {
         return equalsDigestConstantTime(stored, inputHash);
     }
-    // Case-sensitive exact comparison for plaintext passwords
     return equalsPlainConstantTime(stored, String(plainInput ?? ''));
 }
 
@@ -380,7 +388,6 @@ export async function verifyAdminCredentials(username, password) {
 
     const passHash = await sha256Hex(cleanPass);
 
-    // 1. Verify registered administrator accounts immediately
     if (await verifyRegisteredAdminAccount(cleanUser, cleanPass, passHash)) {
         issueAdminSession(cleanUser);
         return true;
@@ -390,7 +397,6 @@ export async function verifyAdminCredentials(username, password) {
         return false;
     }
 
-    // 2. Verify against Supabase admin_users table
     try {
         const { data: adminRow, error } = await withTimeout(
             supabase
@@ -413,7 +419,6 @@ export async function verifyAdminCredentials(username, password) {
         // Fallback to app_settings if admin_users table is unavailable
     }
 
-    // 3. Verify against Supabase app_settings admin_credentials
     try {
         const { data: settingRow, error } = await withTimeout(
             supabase
@@ -514,7 +519,6 @@ export async function loginWithMemberCredentials(memberCode, password) {
         return { ok: true, member, session };
     }
 
-    // Fallback to RPC verification (handles server-side hashed passwords or strict RLS)
     for (const candidateCode of codeCandidates) {
         try {
             const { data: rpcData, error: rpcError } = await withTimeout(
@@ -945,6 +949,25 @@ function isValidTelegramChatId(value) {
     return /^-?\d+$/.test(normalized) || /^@[a-zA-Z0-9_]{3,}$/.test(normalized);
 }
 
+function buildTelegramFallbackText(schedule) {
+    const startStr = schedule.start_time ? new Date(schedule.start_time).toLocaleString('id-ID') : '-';
+    const endStr = schedule.end_time ? new Date(schedule.end_time).toLocaleString('id-ID') : '-';
+    const reward = Number(schedule.reward_amount || 0);
+    const lines = [
+        'JADWAL & MATERI VOTING BARU',
+        `Agenda: ${schedule.title}`,
+        `Mulai: ${startStr}`,
+        `Selesai: ${endStr}`,
+        `Reward: ${reward} Pi / voter`,
+        '',
+        String(schedule.description || '').trim()
+    ];
+    if (schedule.document_url) {
+        lines.push('', `Referensi: ${schedule.document_url}`);
+    }
+    return lines.join('\n').slice(0, 3900);
+}
+
 export async function sendTelegramScheduleAnnouncement(schedule) {
     if (!schedule || !schedule.title) {
         return { ok: false, reason: 'Data jadwal tidak valid' };
@@ -988,10 +1011,10 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
         schedule
     };
 
-    const endpoints = ['/api/telegram-announce', '/api/announce'];
+    let notFoundCount = 0;
     let lastReason = 'Gagal terhubung ke layanan pengumuman';
 
-    for (const endpoint of endpoints) {
+    for (const endpoint of TELEGRAM_API_CANDIDATES) {
         try {
             const response = await withTimeout(
                 fetch(endpoint, {
@@ -1004,7 +1027,8 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
             );
 
             if (response.status === 404) {
-                lastReason = `Endpoint ${endpoint} tidak ditemukan`;
+                notFoundCount += 1;
+                lastReason = `Route ${endpoint} belum tersedia (404)`;
                 continue;
             }
 
@@ -1013,11 +1037,20 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
                 return { ok: true, data: result };
             }
 
-            lastReason = result?.reason || result?.error || `HTTP ${response.status}`;
-            break;
+            lastReason = result?.reason || result?.error || result?.description || `HTTP ${response.status}`;
+            return { ok: false, reason: lastReason };
         } catch (err) {
             lastReason = err?.message || 'Gangguan jaringan';
         }
+    }
+
+    // If all serverless API routes returned 404, provide clear diagnostic so the missing /api/ route is immediately obvious
+    if (notFoundCount === TELEGRAM_API_CANDIDATES.length) {
+        const textPreview = buildTelegramFallbackText(schedule);
+        return {
+            ok: false,
+            reason: `Endpoint API Telegram tidak ditemukan (404). Pastikan file serverless API ada di folder /api/ Vercel dan sudah di-deploy. Target: ${resolvedTarget.chat_id} (thread: ${resolvedTarget.thread_id ?? '-'}). Pesan siap kirim: ${textPreview.slice(0, 60)}...`
+        };
     }
 
     return { ok: false, reason: lastReason };
