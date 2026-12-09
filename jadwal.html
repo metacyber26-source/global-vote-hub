@@ -190,6 +190,7 @@
         const ACTIVE_TOPIC_TOLERANCE = 5;
         const ACTIVE_TOPIC_MAX_CAPACITY = ACTIVE_TOPIC_BASE_LIMIT + ACTIVE_TOPIC_TOLERANCE;
         const ENDED_TOPIC_RETENTION_LIMIT = 10;
+        const PRE_VOTE_SWEEP_COOLDOWN_MS = 25000;
 
         let allSchedules = [];
         let materialsByScheduleId = new Map();
@@ -198,7 +199,12 @@
         let isSendingTelegram = false;
         let isLoading = false;
         let isPruningEnded = false;
+        let isSweepingReminders = false;
+        let lastReminderSweepAt = 0;
         let lastSavedSchedule = null;
+
+        const inFlightResendIds = new Set();
+        const inFlightDeleteIds = new Set();
 
         const compressedMediaState = {
             image: null,
@@ -235,7 +241,6 @@
         const videoPreviewBox = document.getElementById('videoPreviewBox');
         const audioPreviewBox = document.getElementById('audioPreviewBox');
 
-        // Safe i18n helper so missing keys never render raw identifier strings
         function safeTranslate(key, fallback) {
             try {
                 const translated = typeof t === 'function' ? t(key) : '';
@@ -259,7 +264,7 @@
                 nav_minutes: getLang() === 'en' ? 'Minutes' : 'Berita Acara',
                 nav_conclusion: getLang() === 'en' ? 'Conclusion' : 'Kesimpulan'
             };
-            document.querySelectorAll('[data-i18n]').forEach(el => {
+            document.querySelectorAll('[data-i18n]').forEach((el) => {
                 const key = el.getAttribute('data-i18n');
                 if (key && el.textContent.trim() === key && fallbackMap[key]) {
                     el.textContent = fallbackMap[key];
@@ -267,7 +272,6 @@
             });
         }
 
-        // Resilient database/network executor with exponential backoff for transient "Failed to fetch"
         async function executeWithNetworkRetry(operationFn, maxAttempts = 3) {
             let lastError = null;
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -296,7 +300,7 @@
                 }
 
                 if (attempt < maxAttempts) {
-                    await new Promise(resolve => setTimeout(resolve, 600 * Math.pow(2, attempt - 1)));
+                    await new Promise((resolve) => setTimeout(resolve, 600 * Math.pow(2, attempt - 1)));
                 }
             }
 
@@ -333,7 +337,7 @@
         }
 
         function clearObjectUrls() {
-            activeObjectUrls.forEach(url => {
+            activeObjectUrls.forEach((url) => {
                 try {
                     URL.revokeObjectURL(url);
                 } catch {
@@ -348,7 +352,7 @@
             compressedMediaState.image = null;
             compressedMediaState.video = null;
             compressedMediaState.audio = null;
-            [imagePreviewBox, videoPreviewBox, audioPreviewBox].forEach(box => {
+            [imagePreviewBox, videoPreviewBox, audioPreviewBox].forEach((box) => {
                 box.innerHTML = '';
                 box.classList.add('hidden');
             });
@@ -486,7 +490,7 @@
                 return file;
             }
             const preferredMime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-                .find(m => MediaRecorder.isTypeSupported(m));
+                .find((m) => MediaRecorder.isTypeSupported(m));
             if (!preferredMime) return file;
 
             return new Promise((resolve) => {
@@ -720,13 +724,13 @@
             if (isPruningEnded || !Array.isArray(schedulesSnapshot) || !schedulesSnapshot.length) return;
 
             const endedTopics = schedulesSnapshot
-                .filter(item => getScheduleStatus(item.start_time, item.end_time) === 'ENDED')
+                .filter((item) => getScheduleStatus(item.start_time, item.end_time) === 'ENDED')
                 .sort((a, b) => new Date(b.end_time).getTime() - new Date(a.end_time).getTime());
 
             if (endedTopics.length <= ENDED_TOPIC_RETENTION_LIMIT) return;
 
             const overflowTopics = endedTopics.slice(ENDED_TOPIC_RETENTION_LIMIT);
-            const overflowIds = overflowTopics.map(t => t.id);
+            const overflowIds = overflowTopics.map((t) => t.id);
 
             isPruningEnded = true;
             try {
@@ -897,9 +901,12 @@
 
             document.querySelectorAll('.resend-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
-                    const id = btn.getAttribute('data-resend-id');
+                    const id = String(btn.getAttribute('data-resend-id') || '');
+                    if (!id || inFlightResendIds.has(id)) return;
                     const target = allSchedules.find((s) => String(s.id) === id);
                     if (!target) return;
+
+                    inFlightResendIds.add(id);
                     btn.disabled = true;
                     try {
                         const res = await dispatchTelegramAnnouncement(target);
@@ -909,6 +916,7 @@
                             setFeedback(`Pengumuman Telegram belum terkirim (${res.reason || 'gagal'}).`, 'warning');
                         }
                     } finally {
+                        inFlightResendIds.delete(id);
                         btn.disabled = false;
                     }
                 });
@@ -916,12 +924,15 @@
 
             document.querySelectorAll('.delete-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
-                    const id = btn.getAttribute('data-delete-id');
+                    const id = String(btn.getAttribute('data-delete-id') || '');
+                    if (!id || inFlightDeleteIds.has(id)) return;
                     if (!confirm('Hapus jadwal beserta materi dan data suara terkait?')) return;
+
+                    inFlightDeleteIds.add(id);
                     btn.disabled = true;
 
                     try {
-                        const attachedMaterials = materialsByScheduleId.get(String(id)) || [];
+                        const attachedMaterials = materialsByScheduleId.get(id) || [];
                         const storagePaths = attachedMaterials
                             .map((m) => m.storage_path)
                             .filter(Boolean);
@@ -937,7 +948,7 @@
                             btn.disabled = false;
                             setFeedback('Gagal menghapus: ' + error.message, 'error');
                         } else {
-                            if (lastSavedSchedule && String(lastSavedSchedule.id) === String(id)) {
+                            if (lastSavedSchedule && String(lastSavedSchedule.id) === id) {
                                 lastSavedSchedule = null;
                                 sendTelegramBtn.disabled = true;
                             }
@@ -947,12 +958,39 @@
                     } catch (delErr) {
                         btn.disabled = false;
                         setFeedback('Gagal menghapus: ' + (delErr?.message || 'Koneksi terputus'), 'error');
+                    } finally {
+                        inFlightDeleteIds.delete(id);
                     }
                 });
             });
         }
 
+        async function triggerPreVoteReminderSweep() {
+            const now = Date.now();
+            if (isSweepingReminders || now - lastReminderSweepAt < PRE_VOTE_SWEEP_COOLDOWN_MS) return;
+            isSweepingReminders = true;
+            lastReminderSweepAt = now;
+
+            try {
+                const res = await fetch('/api/cron/notify-upcoming', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                if (res.ok) {
+                    const payload = await res.json().catch(() => ({}));
+                    if (payload?.processed > 0) {
+                        await loadSchedules();
+                    }
+                }
+            } catch {
+                // Silent fallback; cron endpoint also runs on schedule
+            } finally {
+                isSweepingReminders = false;
+            }
+        }
+
         async function checkUpcomingPreVoteReminders(schedulesSnapshot) {
+            if (!Array.isArray(schedulesSnapshot) || !schedulesSnapshot.length) return;
             const now = Date.now();
             const fiveMinMs = 5 * 60 * 1000;
             const dueSoon = schedulesSnapshot.some((item) => {
@@ -967,7 +1005,7 @@
         }
 
         async function dispatchTelegramAnnouncement(scheduleRecord) {
-            const attached = materialsByScheduleId.get(String(scheduleRecord.id)) || [];
+            const attached = materialsByScheduleId.get(String(scheduleRecord.id)) || scheduleRecord.materials || [];
             const enrichedPayload = {
                 ...scheduleRecord,
                 materials: attached
@@ -975,7 +1013,7 @@
 
             let result = await sendTelegramScheduleAnnouncement(enrichedPayload);
             if (!result?.ok) {
-                await new Promise(r => setTimeout(r, 900));
+                await new Promise((r) => setTimeout(r, 900));
                 result = await sendTelegramScheduleAnnouncement(enrichedPayload);
             }
             return result;
@@ -1014,6 +1052,7 @@
 
                 await enforceEndedTopicsRetention(allSchedules);
                 renderSchedules();
+                await checkUpcomingPreVoteReminders(allSchedules);
             } catch (loadErr) {
                 scheduleCounter.textContent = 'Gangguan koneksi database';
                 scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(loadErr?.message || 'Failed to fetch')}</div>`;
@@ -1076,7 +1115,7 @@
                 return;
             }
 
-            const currentOpenCount = allSchedules.filter(item => {
+            const currentOpenCount = allSchedules.filter((item) => {
                 const st = getScheduleStatus(item.start_time, item.end_time);
                 return st === 'ACTIVE' || st === 'UPCOMING';
             }).length;
@@ -1091,7 +1130,7 @@
             const audioFile = compressedMediaState.audio || (audioFileInput.files && audioFileInput.files[0]) || null;
 
             const mediaFiles = [imageFile, videoFile, audioFile].filter(Boolean);
-            if (mediaFiles.some(f => f.size > MAX_RAW_MEDIA_BYTES)) {
+            if (mediaFiles.some((f) => f.size > MAX_RAW_MEDIA_BYTES)) {
                 setFeedback('Setiap file lampiran maksimal 50 MB.', 'error');
                 return;
             }
@@ -1229,14 +1268,18 @@
             saveScheduleBtn.disabled = false;
             saveScheduleBtn.textContent = 'Simpan Jadwal';
 
-            lastSavedSchedule = createdSchedule;
+            materialsByScheduleId.set(String(createdSchedule.id), materialRows);
+            lastSavedSchedule = {
+                ...createdSchedule,
+                materials: materialRows
+            };
             sendTelegramBtn.disabled = false;
 
             scheduleForm.reset();
             resetMediaPreviews();
             await loadSchedules();
 
-            const afterOpenCount = allSchedules.filter(item => {
+            const afterOpenCount = allSchedules.filter((item) => {
                 const st = getScheduleStatus(item.start_time, item.end_time);
                 return st === 'ACTIVE' || st === 'UPCOMING';
             }).length;
@@ -1261,6 +1304,7 @@
                 const teleResult = await dispatchTelegramAnnouncement(lastSavedSchedule);
                 if (teleResult?.ok) {
                     setFeedback(`Pengumuman jadwal "${lastSavedSchedule.title}" berhasil dikirim ke Telegram.`, 'success');
+                    await loadSchedules();
                 } else {
                     sendTelegramBtn.disabled = false;
                     setFeedback(`Pengumuman Telegram gagal dikirim (${teleResult?.reason || 'gangguan koneksi'}). Silakan klik "Kirim ke Tele" lagi.`, 'warning');
@@ -1274,10 +1318,10 @@
             }
         });
 
-        document.querySelectorAll('.filter-btn').forEach(btn => {
+        document.querySelectorAll('.filter-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 currentFilter = btn.getAttribute('data-filter');
-                document.querySelectorAll('.filter-btn').forEach(b => {
+                document.querySelectorAll('.filter-btn').forEach((b) => {
                     b.className = 'filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700';
                 });
                 btn.className = 'filter-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold';
@@ -1312,6 +1356,7 @@
         const statusInterval = setInterval(async () => {
             await enforceEndedTopicsRetention(allSchedules);
             renderSchedules();
+            await checkUpcomingPreVoteReminders(allSchedules);
         }, 15000);
 
         function cleanup() {
