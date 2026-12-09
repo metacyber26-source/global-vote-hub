@@ -406,8 +406,9 @@ function normalizeTwoDecimalString(rawValue) {
         }
 
         function computeAndRender() {
-            const bonusPool = Math.max(0, parseFloat(bonusPoolInput.value) || 0);
+            const bonusPool = getManualBonusPool();
             const alpha = Math.min(0.8, Math.max(0.1, parseFloat(alphaInput.value) || 0.35));
+
             const query = searchMemberInput.value.trim().toLowerCase();
 
             const enriched = rows.map(r => {
