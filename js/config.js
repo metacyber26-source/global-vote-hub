@@ -949,7 +949,7 @@ function isValidTelegramChatId(value) {
     return /^-?\d+$/.test(normalized) || /^@[a-zA-Z0-9_]{3,}$/.test(normalized);
 }
 
-function buildTelegramFallbackText(schedule) {
+function buildTelegramAnnouncementText(schedule) {
     const startStr = schedule.start_time ? new Date(schedule.start_time).toLocaleString('id-ID') : '-';
     const endStr = schedule.end_time ? new Date(schedule.end_time).toLocaleString('id-ID') : '-';
     const reward = Number(schedule.reward_amount || 0);
@@ -965,7 +965,13 @@ function buildTelegramFallbackText(schedule) {
     if (schedule.document_url) {
         lines.push('', `Referensi: ${schedule.document_url}`);
     }
-    return lines.join('\n').slice(0, 3900);
+    const extraMaterials = Array.isArray(schedule.materials) ? schedule.materials : [];
+    for (const mat of extraMaterials) {
+        if (mat?.material_type === 'LINK' && mat?.media_url) {
+            lines.push(`- ${mat.title || 'Tautan'}: ${mat.media_url}`);
+        }
+    }
+    return lines.join('\n').slice(0, 3950);
 }
 
 export async function sendTelegramScheduleAnnouncement(schedule) {
@@ -975,15 +981,25 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
 
     let resolvedTarget = {
         chat_id: DEFAULT_TELEGRAM_CHAT_ID,
-        thread_id: DEFAULT_TELEGRAM_THREAD_ID
+        thread_id: DEFAULT_TELEGRAM_THREAD_ID,
+        bot_token: ''
     };
+
+    try {
+        const runtimeEnv = typeof window !== 'undefined' ? (window.__GVH_CONFIG__ || {}) : {};
+        if (runtimeEnv.telegramBotToken) {
+            resolvedTarget.bot_token = String(runtimeEnv.telegramBotToken).trim();
+        }
+    } catch {
+        // Ignore runtime token read error
+    }
 
     try {
         if (isSupabaseConfigured && supabase && typeof supabase.from === 'function') {
             const { data, error } = await withTimeout(
                 supabase
                     .from('telegram_configs')
-                    .select('chat_id, thread_id, is_active')
+                    .select('chat_id, thread_id, bot_token, is_active')
                     .eq('config_key', 'voting_announcement')
                     .eq('is_active', true)
                     .maybeSingle(),
@@ -991,14 +1007,17 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
                 'Timeout membaca konfigurasi Telegram'
             );
 
-            if (!error && data && isValidTelegramChatId(data.chat_id)) {
-                const parsedThread = Number(data.thread_id);
-                resolvedTarget = {
-                    chat_id: String(data.chat_id).trim(),
-                    thread_id: Number.isInteger(parsedThread) && parsedThread > 0
+            if (!error && data) {
+                if (isValidTelegramChatId(data.chat_id)) {
+                    const parsedThread = Number(data.thread_id);
+                    resolvedTarget.chat_id = String(data.chat_id).trim();
+                    resolvedTarget.thread_id = Number.isInteger(parsedThread) && parsedThread > 0
                         ? parsedThread
-                        : null
-                };
+                        : null;
+                }
+                if (data.bot_token && String(data.bot_token).trim()) {
+                    resolvedTarget.bot_token = String(data.bot_token).trim();
+                }
             }
         }
     } catch {
@@ -1044,16 +1063,42 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
         }
     }
 
-    // If all serverless API routes returned 404, provide clear diagnostic so the missing /api/ route is immediately obvious
-    if (notFoundCount === TELEGRAM_API_CANDIDATES.length) {
-        const textPreview = buildTelegramFallbackText(schedule);
-        return {
-            ok: false,
-            reason: `Endpoint API Telegram tidak ditemukan (404). Pastikan file serverless API ada di folder /api/ Vercel dan sudah di-deploy. Target: ${resolvedTarget.chat_id} (thread: ${resolvedTarget.thread_id ?? '-'}). Pesan siap kirim: ${textPreview.slice(0, 60)}...`
-        };
+    // Fallback direct Telegram Bot API dispatch when serverless routes are not deployed (all 404)
+    if (notFoundCount === TELEGRAM_API_CANDIDATES.length && resolvedTarget.bot_token) {
+        try {
+            const tgPayload = {
+                chat_id: resolvedTarget.chat_id,
+                text: buildTelegramAnnouncementText(schedule),
+                disable_web_page_preview: false
+            };
+            if (resolvedTarget.thread_id) {
+                tgPayload.message_thread_id = resolvedTarget.thread_id;
+            }
+
+            const tgRes = await withTimeout(
+                fetch(`https://api.telegram.org/bot${resolvedTarget.bot_token}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(tgPayload)
+                }),
+                10000,
+                'Waktu pengiriman langsung ke Telegram habis'
+            );
+
+            const tgData = await tgRes.json().catch(() => ({}));
+            if (tgRes.ok && tgData?.ok) {
+                return { ok: true, data: tgData.result };
+            }
+            return { ok: false, reason: tgData?.description || `Telegram API HTTP ${tgRes.status}` };
+        } catch (tgErr) {
+            return { ok: false, reason: tgErr?.message || 'Gagal mengirim langsung ke Telegram' };
+        }
     }
 
-    return { ok: false, reason: lastReason };
+    return {
+        ok: false,
+        reason: `Route /api/telegram/send belum tersedia (404). Deploy folder api/ ke Vercel atau atur bot_token di telegram_configs.`
+    };
 }
 
 if (typeof window !== 'undefined') {
