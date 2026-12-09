@@ -1,115 +1,376 @@
-// js/i18n.js
-export const translations = {
+export const SUPPORTED_LANGUAGES = [
+    { code: 'id', label: 'ID', name: 'Bahasa Indonesia', dir: 'ltr' },
+    { code: 'en', label: 'EN', name: 'English', dir: 'ltr' },
+    { code: 'zh', label: 'ZH', name: '中文 (简体)', dir: 'ltr' },
+    { code: 'es', label: 'ES', name: 'Español', dir: 'ltr' },
+    { code: 'ar', label: 'AR', name: 'العربية', dir: 'rtl' },
+    { code: 'hi', label: 'HI', name: 'हिन्दी', dir: 'ltr' },
+    { code: 'fr', label: 'FR', name: 'Français', dir: 'ltr' },
+    { code: 'de', label: 'DE', name: 'Deutsch', dir: 'ltr' },
+    { code: 'ja', label: 'JA', name: '日本語', dir: 'ltr' },
+    { code: 'ko', label: 'KO', name: '한국어', dir: 'ltr' }
+];
+
+const STORAGE_KEY = 'gvh_multi_lang';
+
+const TRANSLATIONS = {
     id: {
-        // Navigasi & Umum
-        nav_portal: "Portal Utama",
-        nav_voting: "Bilik Suara",
-        nav_schedule: "Jadwal Voting",
-        nav_material: "Materi",
-        nav_members: "Anggota",
-        nav_participation: "Partisipasi & Reward",
-        nav_minutes: "Berita Acara",
-        nav_conclusion: "Kesimpulan",
-        select_schedule: "-- Pilih Jadwal Voting (Mode Mandiri) --",
-        status_upcoming: "BELUM MULAI",
-        status_active: "BERLANGSUNG",
-        status_ended: "SELESAI",
-
-        // Pilihan Utama & 5 Tingkatan
-        choice_agree: "SETUJU",
-        choice_neutral: "NETRAL",
-        choice_disagree: "TIDAK SETUJU",
-
-        agree_lvl_1: "1. Sangat Setuju (Mutlak)",
-        agree_lvl_2: "2. Setuju Kuat",
-        agree_lvl_3: "3. Setuju",
-        agree_lvl_4: "4. Cukup Setuju",
-        agree_lvl_5: "5. Tidak Begitu Setuju (Setuju Bersyarat)",
-
-        neutral_lvl_1: "1. Netral Absolut (Abstain Murni)",
-        neutral_lvl_2: "2. Netral Cenderung Menunggu",
-        neutral_lvl_3: "3. Netral Standar",
-        neutral_lvl_4: "4. Netral Dengan Catatan",
-        neutral_lvl_5: "5. Netral Pasif",
-
-        disagree_lvl_1: "1. Sangat Tidak Setuju (Menolak Keras)",
-        disagree_lvl_2: "2. Tidak Setuju Kuat",
-        disagree_lvl_3: "3. Tidak Setuju",
-        disagree_lvl_4: "4. Kurang Setuju",
-        disagree_lvl_5: "5. Sedikit Tidak Setuju",
-
-        // Validasi & Konfirmasi Voting
-        btn_reset_draft: "Ulangi Pilihan",
-        btn_confirm_final: "Konfirmasi & Kunci Suara",
-        warn_irreversible: "Perhatian: Setelah dikonfirmasi, suara dikunci permanen dan tidak dapat diubah.",
-        msg_already_voted: "Anda sudah memberikan suara sah pada jadwal ini."
+        nav_participation: 'Partisipasi & Reward',
+        nav_members: 'Daftar Anggota',
+        nav_portal: 'Portal Utama',
+        select_topic: '-- Pilih Topik / Jadwal Voting --',
+        countdown_active: 'Sisa Waktu Voting Berlangsung',
+        countdown_upcoming: 'Voting Akan Dimulai Dalam',
+        countdown_ended: 'Periode Voting Berakhir',
+        stat_participants: 'Partisipan Topik',
+        stat_reward_unit: 'Reward / Suara',
+        stat_unpaid: 'Menunggu Bayar',
+        stat_batch_total: 'Total Pending Topik',
+        batch_title: 'Partisipasi per Topik & Pembayaran Pi SDK',
+        batch_subtitle: 'Dikelompokkan per topik voting. Satu anggota dapat berpartisipasi di banyak topik tanpa pembayaran ganda.',
+        connect_pi: 'Hubungkan Akun Pi',
+        batch_pay: 'Pembayaran Massal',
+        pay_single: 'Bayar',
+        paid_badge: 'TERBAYAR',
+        pending_badge: 'PENDING',
+        locked_badge: 'TERKUNCI',
+        reset_topic_btn: 'Reset Topik (Admin)',
+        telegram_send_btn: 'Kirim Pengumuman Telegram',
+        col_status: 'Status',
+        col_code: 'Kode',
+        col_user: 'Username & Nama',
+        col_wallet: 'Wallet Peserta',
+        col_vote: 'Pilihan & Bobot',
+        col_amount: 'Nominal',
+        col_pay_status: 'Status Bayar',
+        col_tx: 'Referensi TX',
+        col_action: 'Pembayaran'
     },
     en: {
-        // Navigation & General
-        nav_portal: "Main Portal",
-        nav_voting: "Voting Booth",
-        nav_schedule: "Schedules",
-        nav_material: "Proposals",
-        nav_members: "Members",
-        nav_participation: "Participation & Payout",
-        nav_minutes: "Official Minutes",
-        nav_conclusion: "Conclusion",
-        select_schedule: "-- Select Voting Schedule (Standalone Mode) --",
-        status_upcoming: "UPCOMING",
-        status_active: "LIVE / ACTIVE",
-        status_ended: "ENDED",
-
-        // Main Choices & 5 Levels
-        choice_agree: "AGREE",
-        choice_neutral: "NEUTRAL",
-        choice_disagree: "DISAGREE",
-
-        agree_lvl_1: "1. Strongly Agree (Absolute)",
-        agree_lvl_2: "2. Firmly Agree",
-        agree_lvl_3: "3. Agree",
-        agree_lvl_4: "4. Moderately Agree",
-        agree_lvl_5: "5. Slightly Agree (Conditional)",
-
-        neutral_lvl_1: "1. Absolute Neutral (Pure Abstain)",
-        neutral_lvl_2: "2. Neutral - Wait & See",
-        neutral_lvl_3: "3. Standard Neutral",
-        neutral_lvl_4: "4. Neutral with Notes",
-        neutral_lvl_5: "5. Passive Neutral",
-
-        disagree_lvl_1: "1. Strongly Disagree (Hard Reject)",
-        disagree_lvl_2: "2. Firmly Disagree",
-        disagree_lvl_3: "3. Disagree",
-        disagree_lvl_4: "4. Moderately Disagree",
-        disagree_lvl_5: "5. Slightly Disagree",
-
-        // Validation & Confirmation
-        btn_reset_draft: "Reset Selection",
-        btn_confirm_final: "Confirm & Lock Vote",
-        warn_irreversible: "Warning: Once confirmed, your vote is permanently locked and cannot be changed.",
-        msg_already_voted: "You have already cast a verified vote for this schedule."
+        nav_participation: 'Participation & Rewards',
+        nav_members: 'Member Directory',
+        nav_portal: 'Main Portal',
+        select_topic: '-- Select Voting Topic / Schedule --',
+        countdown_active: 'Active Voting Countdown',
+        countdown_upcoming: 'Voting Starts In',
+        countdown_ended: 'Voting Period Ended',
+        stat_participants: 'Topic Participants',
+        stat_reward_unit: 'Reward / Vote',
+        stat_unpaid: 'Pending Payouts',
+        stat_batch_total: 'Topic Pending Total',
+        batch_title: 'Topic Participation & Pi SDK Payouts',
+        batch_subtitle: 'Grouped by voting topic. One member may participate across multiple topics with duplicate payout protection.',
+        connect_pi: 'Connect Pi Account',
+        batch_pay: 'Batch Payout',
+        pay_single: 'Pay',
+        paid_badge: 'PAID',
+        pending_badge: 'PENDING',
+        locked_badge: 'LOCKED',
+        reset_topic_btn: 'Reset Topic (Admin)',
+        telegram_send_btn: 'Send Telegram Announcement',
+        col_status: 'Status',
+        col_code: 'Code',
+        col_user: 'Username & Name',
+        col_wallet: 'Participant Wallet',
+        col_vote: 'Choice & Weight',
+        col_amount: 'Amount',
+        col_pay_status: 'Payout Status',
+        col_tx: 'TX Reference',
+        col_action: 'Payout'
+    },
+    zh: {
+        nav_participation: '参与与奖励',
+        nav_members: '成员列表',
+        nav_portal: '主门户',
+        select_topic: '-- 选择投票主题/日程 --',
+        countdown_active: '投票进行中倒计时',
+        countdown_upcoming: '投票开始倒计时',
+        countdown_ended: '投票已结束',
+        stat_participants: '主题参与人数',
+        stat_reward_unit: '单票奖励',
+        stat_unpaid: '待支付',
+        stat_batch_total: '主题待付总额',
+        batch_title: '按主题分组参与与 Pi SDK 支付',
+        batch_subtitle: '按投票主题分组。同一成员可参与多个主题，并防止同一主题重复打款。',
+        connect_pi: '连接 Pi 账户',
+        batch_pay: '批量支付',
+        pay_single: '支付',
+        paid_badge: '已支付',
+        pending_badge: '待处理',
+        locked_badge: '已锁定',
+        reset_topic_btn: '重置主题（管理员）',
+        telegram_send_btn: '发送 Telegram 公告',
+        col_status: '状态',
+        col_code: '编号',
+        col_user: '用户名与姓名',
+        col_wallet: '参与者钱包',
+        col_vote: '选项与权重',
+        col_amount: '金额',
+        col_pay_status: '支付状态',
+        col_tx: '交易哈希',
+        col_action: '支付操作'
+    },
+    es: {
+        nav_participation: 'Participación y Recompensas',
+        nav_members: 'Directorio de Miembros',
+        nav_portal: 'Portal Principal',
+        select_topic: '-- Seleccionar Tema / Horario de Votación --',
+        countdown_active: 'Cuenta Regresiva Activa',
+        countdown_upcoming: 'La Votación Inicia En',
+        countdown_ended: 'Período de Votación Finalizado',
+        stat_participants: 'Participantes del Tema',
+        stat_reward_unit: 'Recompensa / Voto',
+        stat_unpaid: 'Pendientes de Pago',
+        stat_batch_total: 'Total Pendiente del Tema',
+        batch_title: 'Participación por Tema y Pagos Pi SDK',
+        batch_subtitle: 'Agrupado por tema. Un miembro puede participar en varios temas sin pagos duplicados.',
+        connect_pi: 'Conectar Cuenta Pi',
+        batch_pay: 'Pago Masivo',
+        pay_single: 'Pagar',
+        paid_badge: 'PAGADO',
+        pending_badge: 'PENDIENTE',
+        locked_badge: 'BLOQUEADO',
+        reset_topic_btn: 'Reiniciar Tema (Admin)',
+        telegram_send_btn: 'Enviar Aviso a Telegram',
+        col_status: 'Estado',
+        col_code: 'Código',
+        col_user: 'Usuario y Nombre',
+        col_wallet: 'Wallet Participante',
+        col_vote: 'Opción y Peso',
+        col_amount: 'Monto',
+        col_pay_status: 'Estado de Pago',
+        col_tx: 'Ref. TX',
+        col_action: 'Pago'
+    },
+    ar: {
+        nav_participation: 'المشاركة والمكافآت',
+        nav_members: 'قائمة الأعضاء',
+        nav_portal: 'البوابة الرئيسية',
+        select_topic: '-- اختر موضوع / جدول التصويت --',
+        countdown_active: 'العد التنازلي للتصويت الجاري',
+        countdown_upcoming: 'يبدأ التصويت خلال',
+        countdown_ended: 'انتهت فترة التصويت',
+        stat_participants: 'مشاركو الموضوع',
+        stat_reward_unit: 'مكافأة / صوت',
+        stat_unpaid: 'بانتظار الدفع',
+        stat_batch_total: 'إجمالي المعلق للموضوع',
+        batch_title: 'المشاركة حسب الموضوع ومدفوعات Pi SDK',
+        batch_subtitle: 'مجمّع حسب موضوع التصويت مع منع تكرار الدفع لنفس الموضوع.',
+        connect_pi: 'ربط حساب Pi',
+        batch_pay: 'دفع جماعي',
+        pay_single: 'دفع',
+        paid_badge: 'مدفوع',
+        pending_badge: 'معلق',
+        locked_badge: 'مقفل',
+        reset_topic_btn: 'إعادة ضبط الموضوع (مشرف)',
+        telegram_send_btn: 'إرسال إعلان تلغرام',
+        col_status: 'الحالة',
+        col_code: 'الرمز',
+        col_user: 'اسم المستخدم والاسم',
+        col_wallet: 'محفظة المشارك',
+        col_vote: 'الخيار والوزن',
+        col_amount: 'المبلغ',
+        col_pay_status: 'حالة الدفع',
+        col_tx: 'مرجع المعاملة',
+        col_action: 'الدفع'
+    },
+    hi: {
+        nav_participation: 'भागीदारी और पुरस्कार',
+        nav_members: 'सदस्य सूची',
+        nav_portal: 'मुख्य पोर्टल',
+        select_topic: '-- मतदान विषय / समय-सारणी चुनें --',
+        countdown_active: 'सक्रिय मतदान काउंटडाउन',
+        countdown_upcoming: 'मतदान इतने समय में शुरू होगा',
+        countdown_ended: 'मतदान अवधि समाप्त',
+        stat_participants: 'विषय प्रतिभागी',
+        stat_reward_unit: 'रिवॉर्ड / वोट',
+        stat_unpaid: 'भुगतान प्रतीक्षित',
+        stat_batch_total: 'विषय लंबित कुल',
+        batch_title: 'विषयवार भागीदारी व Pi SDK भुगतान',
+        batch_subtitle: 'मतदान विषय के अनुसार समूहबद्ध। एक सदस्य कई विषयों में भाग ले सकता है और दोहरा भुगतान रोका गया है।',
+        connect_pi: 'Pi खाता जोड़ें',
+        batch_pay: 'सामूहिक भुगतान',
+        pay_single: 'भुगतान करें',
+        paid_badge: 'भुगतान पूर्ण',
+        pending_badge: 'लंबित',
+        locked_badge: 'लॉक',
+        reset_topic_btn: 'विषय रीसेट करें (एडमिन)',
+        telegram_send_btn: 'टेलीग्राम सूचना भेजें',
+        col_status: 'स्थिति',
+        col_code: 'कोड',
+        col_user: 'यूज़रनेम व नाम',
+        col_wallet: 'प्रतिभागी वॉलेट',
+        col_vote: 'विकल्प व वेटेज',
+        col_amount: 'राशि',
+        col_pay_status: 'भुगतान स्थिति',
+        col_tx: 'TX संदर्भ',
+        col_action: 'भुगतान'
+    },
+    fr: {
+        nav_participation: 'Participation & Récompenses',
+        nav_members: 'Liste des Membres',
+        nav_portal: 'Portail Principal',
+        select_topic: '-- Choisir un Sujet / Calendrier de Vote --',
+        countdown_active: 'Compte à Rebours Vote Actif',
+        countdown_upcoming: 'Le Vote Commence Dans',
+        countdown_ended: 'Période de Vote Terminée',
+        stat_participants: 'Participants du Sujet',
+        stat_reward_unit: 'Récompense / Vote',
+        stat_unpaid: 'En Attente de Paiement',
+        stat_batch_total: 'Total En Attente (Sujet)',
+        batch_title: 'Participation par Sujet & Paiements Pi SDK',
+        batch_subtitle: 'Groupé par sujet de vote. Un membre peut voter sur plusieurs sujets sans double paiement.',
+        connect_pi: 'Connecter Compte Pi',
+        batch_pay: 'Paiement Groupé',
+        pay_single: 'Payer',
+        paid_badge: 'PAYÉ',
+        pending_badge: 'EN ATTENTE',
+        locked_badge: 'VERROUILLÉ',
+        reset_topic_btn: 'Réinitialiser Sujet (Admin)',
+        telegram_send_btn: 'Envoyer Annonce Telegram',
+        col_status: 'Statut',
+        col_code: 'Code',
+        col_user: 'Pseudo & Nom',
+        col_wallet: 'Wallet Participant',
+        col_vote: 'Choix & Poids',
+        col_amount: 'Montant',
+        col_pay_status: 'Statut Paiement',
+        col_tx: 'Réf. TX',
+        col_action: 'Paiement'
+    },
+    de: {
+        nav_participation: 'Teilnahme & Belohnungen',
+        nav_members: 'Mitgliederliste',
+        nav_portal: 'Hauptportal',
+        select_topic: '-- Abstimmungsthema / Zeitplan wählen --',
+        countdown_active: 'Laufende Abstimmung Countdown',
+        countdown_upcoming: 'Abstimmung beginnt in',
+        countdown_ended: 'Abstimmungszeitraum beendet',
+        stat_participants: 'Themen-Teilnehmer',
+        stat_reward_unit: 'Belohnung / Stimme',
+        stat_unpaid: 'Ausstehende Zahlungen',
+        stat_batch_total: 'Offener Themen-Betrag',
+        batch_title: 'Teilnahme nach Thema & Pi SDK Auszahlungen',
+        batch_subtitle: 'Nach Thema gruppiert. Mehrfache Themen-Teilnahme möglich, Doppelzahlungen blockiert.',
+        connect_pi: 'Pi-Konto verbinden',
+        batch_pay: 'Massenzahlung',
+        pay_single: 'Zahlen',
+        paid_badge: 'BEZAHLT',
+        pending_badge: 'AUSSTEHEND',
+        locked_badge: 'GESPERRT',
+        reset_topic_btn: 'Thema zurücksetzen (Admin)',
+        telegram_send_btn: 'Telegram-Meldung senden',
+        col_status: 'Status',
+        col_code: 'Code',
+        col_user: 'Nutzername & Name',
+        col_wallet: 'Teilnehmer-Wallet',
+        col_vote: 'Wahl & Gewichtung',
+        col_amount: 'Betrag',
+        col_pay_status: 'Zahlungsstatus',
+        col_tx: 'TX-Referenz',
+        col_action: 'Zahlung'
+    },
+    ja: {
+        nav_participation: '参加と報酬',
+        nav_members: 'メンバー一覧',
+        nav_portal: 'メインポータル',
+        select_topic: '-- 投票トピック・スケジュールを選択 --',
+        countdown_active: '投票中カウントダウン',
+        countdown_upcoming: '投票開始まで',
+        countdown_ended: '投票期間終了',
+        stat_participants: 'トピック参加者数',
+        stat_reward_unit: '1票あたりの報酬',
+        stat_unpaid: '支払い待ち',
+        stat_batch_total: 'トピック未払い合計',
+        batch_title: 'トピック別参加状況と Pi SDK 支払い',
+        batch_subtitle: '投票トピック別に分類。1人のメンバーが複数トピックに参加可能、同一トピックの二重払いを防止。',
+        connect_pi: 'Piアカウント連携',
+        batch_pay: '一括支払い',
+        pay_single: '支払う',
+        paid_badge: '支払済',
+        pending_badge: '保留中',
+        locked_badge: 'ロック中',
+        reset_topic_btn: 'トピックをリセット（管理者）',
+        telegram_send_btn: 'Telegram通知を送信',
+        col_status: 'ステータス',
+        col_code: 'コード',
+        col_user: 'ユーザー名・氏名',
+        col_wallet: '参加者ウォレット',
+        col_vote: '選択と重み',
+        col_amount: '金額',
+        col_pay_status: '支払状況',
+        col_tx: 'TX参照',
+        col_action: '支払い'
+    },
+    ko: {
+        nav_participation: '참여 및 보상',
+        nav_members: '회원 목록',
+        nav_portal: '메인 포털',
+        select_topic: '-- 투표 주제 / 일정 선택 --',
+        countdown_active: '진행 중 투표 카운트다운',
+        countdown_upcoming: '투표 시작까지',
+        countdown_ended: '투표 기간 종료',
+        stat_participants: '주제 참여자 수',
+        stat_reward_unit: '투표당 보상',
+        stat_unpaid: '지급 대기',
+        stat_batch_total: '주제 대기 총액',
+        batch_title: '주제별 참여 및 Pi SDK 지급',
+        batch_subtitle: '투표 주제별 그룹화. 한 회원이 여러 주제에 참여 가능하며 동일 주제 중복 지급을 차단합니다.',
+        connect_pi: 'Pi 계정 연결',
+        batch_pay: '일괄 지급',
+        pay_single: '지급',
+        paid_badge: '지급완료',
+        pending_badge: '대기중',
+        locked_badge: '잠금',
+        reset_topic_btn: '주제 초기화 (관리자)',
+        telegram_send_btn: '텔레그램 공지 전송',
+        col_status: '상태',
+        col_code: '코드',
+        col_user: '아이디 및 이름',
+        col_wallet: '참여자 지갑',
+        col_vote: '선택 및 가중치',
+        col_amount: '금액',
+        col_pay_status: '지급 상태',
+        col_tx: 'TX 참조',
+        col_action: '지급'
     }
 };
 
-export function getLang() {
-    return localStorage.getItem('gvh_lang') || 'id';
+export function getMultiLang() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved && TRANSLATIONS[saved]) return saved;
+        const legacy = localStorage.getItem('gvh_lang');
+        if (legacy && TRANSLATIONS[legacy]) return legacy;
+    } catch (_) {}
+    return 'id';
 }
 
-export function setLang(lang) {
-    localStorage.setItem('gvh_lang', lang);
-    applyTranslations();
+export function setMultiLang(langCode) {
+    const normalized = TRANSLATIONS[langCode] ? langCode : 'id';
+    try {
+        localStorage.setItem(STORAGE_KEY, normalized);
+        localStorage.setItem('gvh_lang', normalized);
+    } catch (_) {}
+
+    const meta = SUPPORTED_LANGUAGES.find(item => item.code === normalized) || SUPPORTED_LANGUAGES[0];
+    document.documentElement.lang = normalized;
+    document.documentElement.dir = meta.dir || 'ltr';
+    return normalized;
 }
 
-export function t(key) {
-    const lang = getLang();
-    return translations[lang]?.[key] || translations['id'][key] || key;
+export function ml(key, langCode = null) {
+    const activeLang = langCode || getMultiLang();
+    const dict = TRANSLATIONS[activeLang] || TRANSLATIONS.id;
+    return dict[key] || TRANSLATIONS.id[key] || key;
 }
 
-export function applyTranslations() {
-    const lang = getLang();
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-        const key = el.getAttribute('data-i18n');
-        if (translations[lang] && translations[lang][key]) {
-            el.textContent = translations[lang][key];
+export function applyMultiTranslations(root = document, langCode = null) {
+    const activeLang = setMultiLang(langCode || getMultiLang());
+    root.querySelectorAll('[data-ml]').forEach(el => {
+        const key = el.getAttribute('data-ml');
+        if (key) {
+            el.textContent = ml(key, activeLang);
         }
     });
 }
