@@ -32,15 +32,15 @@
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI WEB3</span>
             </div>
             <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
-                <a id="headerRegisterBtn" href="pendaftaran.html"
+                <a id="headerRegisterBtn" href="pendaftaran.html" data-i18n="nav_register"
                     class="px-3 py-1 rounded border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold transition">
                     Pendaftaran
                 </a>
                 <label for="multiLangSelect" class="sr-only">Bahasa</label>
-                <select id="multiLangSelect"
+                <select id="multiLangSelect" aria-label="Pilih Bahasa (10 Bahasa)"
                     class="px-2.5 py-1 rounded border border-cyan-500/40 bg-slate-900 text-cyan-200 font-semibold focus:outline-none">
                 </select>
-                <button type="button" id="openAdminModalBtn"
+                <button type="button" id="openAdminModalBtn" data-i18n="nav_admin_panel"
                     class="px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition">
                     Panel Admin
                 </button>
@@ -52,22 +52,23 @@
     <section id="piBrowserGuardScreen" class="hidden max-w-xl mx-auto px-4 py-12">
         <div class="bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-5 shadow-2xl">
             <div class="space-y-1.5">
-                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                <span data-i18n="pi_guard_badge"
+                    class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
                     PI BROWSER REQUIRED
                 </span>
-                <h1 class="text-lg sm:text-xl font-extrabold text-white">
+                <h1 data-i18n="pi_guard_title" class="text-lg sm:text-xl font-extrabold text-white">
                     Akses Khusus di Dalam Pi Browser
                 </h1>
-                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Aplikasi <strong>Global Vote Hub</strong> hanya dapat diakses dan dijalankan secara resmi di dalam <strong>Pi Browser</strong>. Silakan buka tautan aplikasi melalui Pi Browser untuk melanjutkan.
+                <p data-i18n="pi_guard_desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Aplikasi Global Vote Hub hanya dapat diakses dan dijalankan secara resmi di dalam Pi Browser. Silakan buka tautan aplikasi melalui Pi Browser untuk melanjutkan.
                 </p>
             </div>
 
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
-                <div class="text-[11px] font-mono text-slate-400">URL Aplikasi:</div>
+                <div data-i18n="pi_guard_url_label" class="text-[11px] font-mono text-slate-400">URL Aplikasi:</div>
                 <div class="flex items-center justify-between gap-2">
                     <code id="piAppUrlDisplay" class="text-xs sm:text-sm font-mono text-cyan-300 break-all">https://global-vote-hub.vercel.app</code>
-                    <button type="button" id="copyPiUrlBtn"
+                    <button type="button" id="copyPiUrlBtn" data-i18n="pi_guard_copy"
                         class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-semibold shrink-0">
                         Salin URL
                     </button>
@@ -107,13 +108,13 @@
                 <a href="jadwal.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-cyan-300 transition">
                     Jadwal & Materi
                 </a>
-                <a href="anggota.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
+                <a href="anggota.html" data-i18n="nav_members" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Kelola Anggota
                 </a>
                 <a href="performa.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-emerald-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
                     Performa & Bonus
                 </a>
-                <a href="partisipasi.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-purple-300 transition">
+                <a href="partisipasi.html" data-i18n="nav_participation" class="px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-purple-300 transition">
                     Partisipasi & Pi Pay
                 </a>
                 <a href="berita-acara.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
@@ -129,19 +130,20 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-sm sm:text-base font-bold text-cyan-300">Autentikasi Pemilih</h2>
-                    <p class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk membuka hak suara.</p>
+                    <h2 data-i18n="voter_auth_title" class="text-sm sm:text-base font-bold text-cyan-300">Autentikasi Pemilih</h2>
+                    <p data-i18n="voter_auth_desc" class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk membuka hak suara.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <a id="cardRegisterBtn" href="pendaftaran.html"
+                    <a id="cardRegisterBtn" href="pendaftaran.html" data-i18n="nav_register_new"
                         class="px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-amber-500 to-cyan-500 text-slate-950 hover:opacity-90 transition">
                         + Daftar Anggota Baru
                     </a>
-                    <a href="partisipasi.html"
+                    <a href="partisipasi.html" data-i18n="nav_participation"
                         class="px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 transition">
                         Partisipasi
                     </a>
-                    <span id="piNetworkBadge" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300">
+                    <span id="piNetworkBadge" data-i18n="pi_sdk_ready"
+                        class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300">
                         Pi SDK: Siap
                     </span>
                 </div>
@@ -149,27 +151,29 @@
 
             <form id="voterLoginForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div class="sm:col-span-4">
-                    <label for="loginMemberCode" class="block text-xs text-slate-300 mb-1">Kode Anggota *</label>
-                    <input id="loginMemberCode" type="text" required autocomplete="username" placeholder="Contoh: #999 atau D#999"
+                    <label for="loginMemberCode" data-i18n="label_member_code" class="block text-xs text-slate-300 mb-1">Kode Anggota *</label>
+                    <input id="loginMemberCode" type="text" required autocomplete="username"
+                        data-i18n-placeholder="placeholder_member_code" placeholder="Contoh: #999 atau D#999"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2.5 text-sm text-white uppercase font-mono" />
                 </div>
                 <div class="sm:col-span-4">
-                    <label for="loginMemberPassword" class="block text-xs text-slate-300 mb-1">Password *</label>
+                    <label for="loginMemberPassword" data-i18n="label_password" class="block text-xs text-slate-300 mb-1">Password *</label>
                     <div class="relative">
-                        <input id="loginMemberPassword" type="password" required autocomplete="current-password" placeholder="Masukkan password..."
+                        <input id="loginMemberPassword" type="password" required autocomplete="current-password"
+                            data-i18n-placeholder="placeholder_password" placeholder="Masukkan password..."
                             class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2.5 pr-14 text-sm text-white" />
-                        <button type="button" id="toggleLoginPassBtn"
+                        <button type="button" id="toggleLoginPassBtn" data-i18n="btn_show"
                             class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-cyan-400 hover:text-cyan-300">
                             Lihat
                         </button>
                     </div>
                 </div>
                 <div class="sm:col-span-4 flex gap-2">
-                    <button type="submit" id="voterLoginBtn"
+                    <button type="submit" id="voterLoginBtn" data-i18n="btn_login_verify"
                         class="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-cyan-500/20 transition">
                         Masuk & Verifikasi
                     </button>
-                    <button type="button" id="connectPiVoterBtn"
+                    <button type="button" id="connectPiVoterBtn" data-i18n="btn_pi_login" data-i18n-title="connect_pi"
                         class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold shrink-0"
                         title="Hubungkan Akun Pi Network">
                         Pi Login
@@ -187,11 +191,11 @@
                     <div class="text-xs text-slate-400" id="authWalletInfo">Sesi pemilih berstatus Aktif terverifikasi.</div>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="linkPiSessionBtn"
+                    <button type="button" id="linkPiSessionBtn" data-i18n="btn_sync_pi"
                         class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold">
                         Sinkron Akun Pi
                     </button>
-                    <button type="button" id="voterLogoutBtn"
+                    <button type="button" id="voterLogoutBtn" data-i18n="btn_logout"
                         class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-xs font-semibold">
                         Keluar
                     </button>
@@ -205,7 +209,7 @@
         <!-- URUTAN 1: JADWAL VOTING & WAKTU MUNDUR -->
         <section id="scheduleSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <label for="scheduleSelect" class="text-sm font-bold text-cyan-300">
+                <label for="scheduleSelect" data-i18n="section_schedule" class="text-sm font-bold text-cyan-300">
                     1. Jadwal Voting
                 </label>
                 <div class="flex items-center gap-2">
@@ -217,7 +221,7 @@
             </div>
             <select id="scheduleSelect"
                 class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
-                <option value="">Memuat daftar jadwal voting...</option>
+                <option value="" data-i18n="loading_schedules">Memuat daftar jadwal voting...</option>
             </select>
             <div id="scheduleTimeMeta" class="text-xs font-mono text-slate-400"></div>
         </section>
@@ -225,13 +229,13 @@
         <!-- URUTAN 2: MATERI YANG DIVOTING -->
         <section id="materialSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <h2 class="text-sm sm:text-base font-bold text-purple-300">2. Materi yang Divoting</h2>
+                <h2 data-i18n="section_material" class="text-sm sm:text-base font-bold text-purple-300">2. Materi yang Divoting</h2>
                 <span id="scheduleRewardBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-purple-500/15 text-purple-200 border border-purple-500/30">
                     Reward: 0 Pi
                 </span>
             </div>
 
-            <div id="materialEmptyState" class="text-xs sm:text-sm text-slate-400 py-2">
+            <div id="materialEmptyState" data-i18n="material_empty" class="text-xs sm:text-sm text-slate-400 py-2">
                 Pilih jadwal voting di atas untuk menampilkan materi yang akan diputuskan.
             </div>
 
@@ -248,8 +252,8 @@
         <section id="boothSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-white">3. Pilihan Utama & 5 Tingkatan Bintang</h2>
-                    <p class="text-xs text-slate-400">
+                    <h2 data-i18n="section_booth" class="text-base sm:text-lg font-bold text-white">3. Pilihan Utama & 5 Tingkatan Bintang</h2>
+                    <p data-i18n="booth_desc" class="text-xs text-slate-400">
                         Setuju: Bintang 5 = Paling Setuju | Tidak Setuju: Bintang 5 Paling Bawah = Paling Tidak Setuju. Bebas diubah sebelum Konfirmasi Akhir.
                     </p>
                 </div>
@@ -290,7 +294,7 @@
 
             <div id="draftSummaryBox" class="hidden bg-slate-950 border border-cyan-500/40 rounded-2xl p-4 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">Ringkasan Draf Suara (Belum Terkunci)</span>
+                    <span data-i18n="draft_summary_title" class="text-xs font-bold uppercase tracking-wider text-cyan-300">Ringkasan Draf Suara (Belum Terkunci)</span>
                     <span id="draftWeightBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-purple-500/20 text-purple-200 border border-purple-500/40"></span>
                 </div>
 
@@ -302,7 +306,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <span id="submitVoteStatus" class="text-xs"></span>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" id="changeSelectionBtn"
+                        <button type="button" id="changeSelectionBtn" data-i18n="btn_change_selection"
                             class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700">
                             Ubah / Ulangi Lagi
                         </button>
@@ -366,20 +370,26 @@
             getScheduleStatus,
             getScheduleIdFromUrl,
             escapeHtml,
-            subscribeTableChanges
-        } from './js/config.js';
-        import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
-        import { SUPPORTED_LANGUAGES, getMultiLang, setMultiLang, applyMultiTranslations } from './js/multi-lang.js';
-        import {
-            sha256Hex,
+            subscribeTableChanges,
             getVoterSession,
             setVoterSession,
             clearVoterSession,
             getAdminSession,
             isAdminAuthenticated,
             verifyAdminCredentials,
-            logoutAdmin
-        } from './js/auth-guard.js';
+            logoutAdmin,
+            loginWithMemberCredentials,
+            ensurePiSdkReady,
+            loginWithPiSdk
+        } from './js/config.js';
+        import {
+            getLang,
+            setLang,
+            getLocaleForLang,
+            applyTranslations,
+            populateLanguageSelect,
+            t
+        } from './js/i18n.js';
 
         let schedules = [];
         let scheduleMaterialsMap = new Map();
@@ -459,7 +469,8 @@
             const ua = String(navigator.userAgent || '');
             const hasPiUserAgent = /PiBrowser/i.test(ua);
             const hasPiSdk = Boolean(window.Pi && typeof window.Pi.init === 'function');
-            return hasPiUserAgent || hasPiSdk;
+            const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+            return hasPiUserAgent || hasPiSdk || isLocalHost;
         }
 
         function enforcePiBrowserAccess() {
@@ -484,20 +495,13 @@
 
         function initPiSdk() {
             const badge = document.getElementById('piNetworkBadge');
-            if (window.Pi && typeof window.Pi.init === 'function') {
-                try {
-                    window.Pi.init({ version: '2.0', sandbox: false });
-                    badge.textContent = 'Pi Browser: Terhubung';
-                    badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
-                    return true;
-                } catch {
-                    badge.textContent = 'Pi SDK: Aktif';
-                    badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-cyan-500/15 border border-cyan-500/40 text-cyan-300';
-                    return true;
-                }
+            if (ensurePiSdkReady()) {
+                badge.textContent = t('pi_sdk_connected');
+                badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
+                return true;
             }
 
-            badge.textContent = 'Pi Browser: Memuat SDK';
+            badge.textContent = t('pi_sdk_loading');
             badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-amber-500/15 border border-amber-500/40 text-amber-300';
             return false;
         }
@@ -601,14 +605,14 @@
 
             if (st === 'ACTIVE') {
                 countdownEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-                countdownEl.textContent = `Sisa: ${formatCountdown(end - now)}`;
+                countdownEl.textContent = `${t('status_active')}: ${formatCountdown(end - now)}`;
                 announceScheduleTransitionIfNeeded(selectedSchedule, 'ACTIVE');
             } else if (st === 'UPCOMING') {
                 countdownEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
-                countdownEl.textContent = `Mulai: ${formatCountdown(start - now)}`;
+                countdownEl.textContent = `${t('status_upcoming')}: ${formatCountdown(start - now)}`;
             } else {
                 countdownEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-700 text-slate-300 border border-slate-600';
-                countdownEl.textContent = 'Selesai: 00:00:00';
+                countdownEl.textContent = `${t('status_ended')}: 00:00:00`;
                 announceScheduleTransitionIfNeeded(selectedSchedule, 'ENDED');
             }
         }
@@ -630,12 +634,12 @@
                 headerRegBtn.href = 'pendaftaran.html';
                 headerRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
                 headerRegBtn.classList.add('border-amber-400/50', 'bg-amber-500/20', 'hover:bg-amber-500/30', 'text-amber-200');
-                headerRegBtn.textContent = 'Pendaftaran';
+                headerRegBtn.textContent = t('nav_register');
 
                 cardRegBtn.href = 'pendaftaran.html';
                 cardRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'bg-slate-800', 'text-slate-400');
                 cardRegBtn.classList.add('bg-gradient-to-r', 'from-amber-500', 'to-cyan-500', 'text-slate-950');
-                cardRegBtn.textContent = '+ Daftar Anggota Baru';
+                cardRegBtn.textContent = t('nav_register_new');
 
                 if (toggleRegBtn) {
                     toggleRegBtn.textContent = 'Tombol Pendaftaran: AKTIF';
@@ -738,42 +742,16 @@
             return true;
         }
 
-        async function recoverIncompletePayment(payment) {
-            const identifier = payment?.identifier;
-            const txid = payment?.transaction?.txid || identifier || `PI_TX_${Date.now()}`;
-
-            try {
-                if (identifier && typeof window.Pi?.completePayment === 'function') {
-                    await window.Pi.completePayment(identifier, txid);
-                }
-            } catch {
-                // Keep syncing database status
-            }
-
-            const voteId = payment?.metadata?.voteId;
-            if (voteId) {
-                await supabase
-                    .from('votes')
-                    .update({ is_rewarded: true, tx_hash: txid })
-                    .eq('id', voteId);
-            }
-        }
-
         async function authenticatePiNetwork() {
             if (!enforcePiBrowserAccess()) {
                 throw new Error('Silakan buka aplikasi ini di dalam Pi Browser.');
             }
             initPiSdk();
-            if (!window.Pi || typeof window.Pi.authenticate !== 'function') {
-                throw new Error('Pi SDK belum siap. Pastikan Anda membuka aplikasi melalui Pi Browser.');
+            const authRes = await loginWithPiSdk(['username', 'payments']);
+            if (!authRes.ok || !authRes.piUser) {
+                throw new Error(authRes.reason || 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.');
             }
-
-            const scopes = ['username', 'payments'];
-            const authResult = await window.Pi.authenticate(scopes, recoverIncompletePayment);
-            piUser = authResult?.user || null;
-            if (!piUser || !piUser.username) {
-                throw new Error('Autentikasi Pi tidak mengembalikan data pengguna yang valid.');
-            }
+            piUser = authRes.piUser;
             return piUser;
         }
 
@@ -790,11 +768,11 @@
 
             if (isAdmin) {
                 adminNavBar.classList.remove('hidden');
-                openBtn.textContent = 'Admin Aktif';
+                openBtn.textContent = t('nav_admin_active');
                 openBtn.className = 'px-3 py-1 rounded border border-emerald-500/40 bg-emerald-500/20 text-emerald-200 font-semibold transition';
             } else {
                 adminNavBar.classList.add('hidden');
-                openBtn.textContent = 'Panel Admin';
+                openBtn.textContent = t('nav_admin_panel');
                 openBtn.className = 'px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition';
             }
             renderRegistrationButtonsState();
@@ -893,7 +871,7 @@
                                     ${theme.label}
                                 </span>
                             </div>
-                            <div class="text-xs sm:text-sm font-semibold text-white">${rawDesc}</div>
+                            <div class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(rawDesc)}</div>
                         </div>
                         <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-slate-950/90 text-white border border-white/15 shrink-0">
                             Skor: ${sign}
@@ -929,10 +907,10 @@
 
             document.getElementById('draftSummaryText').innerHTML = `
                 <div class="flex flex-wrap items-center gap-2">
-                    <span>Pilihan Utama: ${getChoiceLabel(draftChoice)}</span>
+                    <span>${escapeHtml(getChoiceLabel(draftChoice))}</span>
                     <span>•</span>
                     ${renderStarRating(theme.stars, theme.starClass)}
-                    <span>${levelText}</span>
+                    <span>${escapeHtml(levelText)}</span>
                 </div>
             `;
         }
@@ -946,13 +924,13 @@
             if (!schedule) {
                 emptyState.classList.remove('hidden');
                 contentBox.classList.add('hidden');
-                rewardBadge.textContent = 'Reward: 0 Pi';
+                rewardBadge.textContent = `${t('reward_label')}: 0 Pi`;
                 return;
             }
 
             emptyState.classList.add('hidden');
             contentBox.classList.remove('hidden');
-            rewardBadge.textContent = `Reward: ${Number(schedule.reward_amount || 0)} Pi`;
+            rewardBadge.textContent = `${t('reward_label')}: ${Number(schedule.reward_amount || 0)} Pi`;
 
             document.getElementById('voteScheduleTitle').textContent = schedule.title;
             document.getElementById('voteScheduleDesc').textContent = schedule.description;
@@ -1042,10 +1020,10 @@
                 return;
             }
 
-            const locale = getLang() === 'id' ? 'id-ID' : 'en-US';
+            const locale = getLocaleForLang();
             const startStr = new Date(selectedSchedule.start_time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
             const endStr = new Date(selectedSchedule.end_time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
-            timeMeta.textContent = `Periode: ${startStr} — ${endStr}`;
+            timeMeta.textContent = `${startStr} — ${endStr}`;
 
             const st = getScheduleStatus(selectedSchedule.start_time, selectedSchedule.end_time);
             if (st === 'ACTIVE') {
@@ -1062,7 +1040,7 @@
             if (st !== 'ACTIVE') {
                 voterLockBanner.classList.remove('hidden');
                 voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-amber-500/10 border-amber-500/40 text-amber-200';
-                voterLockBanner.textContent = `Jadwal ini berstatus ${badge.textContent}. Pemungutan suara hanya dibuka saat status BERLANGSUNG.`;
+                voterLockBanner.textContent = `${t('msg_schedule_not_active')} (${badge.textContent})`;
                 boothSection.classList.add('opacity-50', 'pointer-events-none');
                 return;
             }
@@ -1070,7 +1048,7 @@
             if (!currentVoter) {
                 voterLockBanner.classList.remove('hidden');
                 voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-purple-500/10 border-purple-500/40 text-purple-200';
-                voterLockBanner.textContent = 'Silakan login menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk mengaktifkan bilik suara.';
+                voterLockBanner.textContent = t('msg_need_login_booth');
                 boothSection.classList.add('opacity-50', 'pointer-events-none');
                 return;
             }
@@ -1088,7 +1066,7 @@
                 voterLockBanner.classList.remove('hidden');
                 voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-cyan-500/10 border-cyan-500/40 text-cyan-200';
                 voterLockBanner.textContent =
-                    `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} - Tingkat ${data.intensity_level}, Skor ${data.weight_score}].`;
+                    `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} - ${data.intensity_level}, ${data.weight_score}].`;
                 boothSection.classList.add('opacity-50', 'pointer-events-none');
             }
         }
@@ -1105,39 +1083,20 @@
 
             isVoterLoginSubmitting = true;
             btn.disabled = true;
-            btn.textContent = 'Memverifikasi...';
+            btn.textContent = t('btn_verifying');
             loginFeedback.classList.add('hidden');
 
             try {
-                const { data: member, error } = await supabase
-                    .from('members')
-                    .select('id, member_code, full_name, wallet_address, status, password_hash, pi_username, username')
-                    .eq('member_code', codeInput)
-                    .maybeSingle();
-
-                if (error) {
-                    throw new Error(error.message);
-                }
-
-                if (!member) {
-                    throw new Error('Kode anggota tidak ditemukan. Silakan daftar terlebih dahulu melalui tombol Pendaftaran.');
-                }
-
-                if (member.status !== 'ACTIVE') {
-                    lockAllPanelsForBlockedUser(member.member_code);
-                    throw new Error(`Akun ${member.member_code} berstatus BLOKIR dan tidak diizinkan mengakses semua panel.`);
-                }
-
-                const inputHash = await sha256Hex(passInput);
-                if (!member.password_hash) {
-                    throw new Error('Password anggota belum diatur oleh admin.');
-                }
-                if (String(member.password_hash).trim().toLowerCase() !== inputHash) {
-                    throw new Error('Password salah. Periksa kembali kredensial Anda.');
+                const authRes = await loginWithMemberCredentials(codeInput, passInput);
+                if (!authRes.ok) {
+                    if (authRes.code === 'BLOCKED') {
+                        lockAllPanelsForBlockedUser(codeInput);
+                    }
+                    throw new Error(authRes.reason || 'Gagal melakukan login.');
                 }
 
                 unlockAllPanelsSurface();
-                currentVoter = setVoterSession(member, piUser);
+                currentVoter = authRes.session || setVoterSession(authRes.member, piUser);
                 document.getElementById('voterLoginForm').reset();
                 syncVoterUi();
                 await evaluateBoothAccess();
@@ -1148,7 +1107,7 @@
             } finally {
                 isVoterLoginSubmitting = false;
                 btn.disabled = false;
-                btn.textContent = 'Masuk & Verifikasi';
+                btn.textContent = t('btn_login_verify');
             }
         });
 
@@ -1157,7 +1116,7 @@
             const btn = document.getElementById('toggleLoginPassBtn');
             const isHidden = input.type === 'password';
             input.type = isHidden ? 'text' : 'password';
-            btn.textContent = isHidden ? 'Tutup' : 'Lihat';
+            btn.textContent = isHidden ? t('btn_hide') : t('btn_show');
         });
 
         async function handlePiConnectAndSync() {
@@ -1286,7 +1245,7 @@
             isVoteSubmitting = true;
             const confirmBtn = document.getElementById('confirmFinalVoteBtn');
             confirmBtn.disabled = true;
-            confirmBtn.textContent = 'Mengunci Suara...';
+            confirmBtn.textContent = t('btn_verifying');
 
             try {
                 const weightScore = VOTE_CONFIG[draftChoice].weights[draftLevel];
@@ -1339,7 +1298,7 @@
             const passInput = document.getElementById('adminPasswordInput');
             const toggleBtn = document.getElementById('toggleAdminPassBtn');
             passInput.type = 'password';
-            toggleBtn.textContent = 'Lihat';
+            toggleBtn.textContent = t('btn_show');
             adminModal.classList.remove('hidden');
             setTimeout(() => document.getElementById('adminUsernameInput').focus(), 50);
         }
@@ -1353,7 +1312,7 @@
             const btn = document.getElementById('toggleAdminPassBtn');
             const isHidden = input.type === 'password';
             input.type = isHidden ? 'text' : 'password';
-            btn.textContent = isHidden ? 'Tutup' : 'Lihat';
+            btn.textContent = isHidden ? t('btn_hide') : t('btn_show');
         });
 
         document.getElementById('openAdminModalBtn').addEventListener('click', openAdminModal);
@@ -1372,7 +1331,7 @@
 
             isAdminLoginSubmitting = true;
             btn.disabled = true;
-            btn.textContent = 'Memeriksa...';
+            btn.textContent = t('btn_verifying');
             adminError.classList.add('hidden');
 
             try {
@@ -1415,12 +1374,35 @@
             }
         });
 
+        function renderScheduleOptions() {
+            const prevValue = scheduleSelect.value;
+            const locale = getLocaleForLang();
+            scheduleSelect.innerHTML = `<option value="">${escapeHtml(t('select_topic'))}</option>` +
+                schedules.map(s => {
+                    const st = getScheduleStatus(s.start_time, s.end_time);
+                    const tag = st === 'ACTIVE'
+                        ? `[${t('status_active')}]`
+                        : (st === 'UPCOMING' ? `[${t('status_upcoming')}]` : `[${t('status_ended')}]`);
+                    const dt = new Date(s.start_time).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+                    return `<option value="${escapeHtml(String(s.id))}">${escapeHtml(tag)} ${escapeHtml(s.title)} (${escapeHtml(dt)})</option>`;
+                }).join('');
+
+            const urlId = getScheduleIdFromUrl();
+            if (prevValue && schedules.some(s => String(s.id) === String(prevValue))) {
+                scheduleSelect.value = prevValue;
+            } else if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
+                scheduleSelect.value = urlId;
+            } else {
+                const activeFirst = schedules.find(s => getScheduleStatus(s.start_time, s.end_time) === 'ACTIVE');
+                scheduleSelect.value = activeFirst ? activeFirst.id : (schedules[0]?.id || '');
+            }
+        }
+
         async function loadSchedulesAndMaterials() {
             if (isReloadingSchedules || !enforcePiBrowserAccess()) return;
             isReloadingSchedules = true;
 
             try {
-                const prevValue = scheduleSelect.value;
                 const [schedRes, matRes] = await Promise.all([
                     supabase.from('voting_schedules').select('*').order('start_time', { ascending: false }),
                     supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true })
@@ -1437,25 +1419,7 @@
                 }
                 scheduleMaterialsMap = grouped;
 
-                const locale = getLang() === 'id' ? 'id-ID' : 'en-US';
-                scheduleSelect.innerHTML = `<option value="">-- Pilih Jadwal Voting --</option>` +
-                    schedules.map(s => {
-                        const st = getScheduleStatus(s.start_time, s.end_time);
-                        const tag = st === 'ACTIVE' ? '[BERLANGSUNG]' : (st === 'UPCOMING' ? '[AKAN DATANG]' : '[SELESAI]');
-                        const dt = new Date(s.start_time).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
-                        return `<option value="${escapeHtml(String(s.id))}">${tag} ${escapeHtml(s.title)} (${dt})</option>`;
-                    }).join('');
-
-                const urlId = getScheduleIdFromUrl();
-                if (prevValue && schedules.some(s => String(s.id) === String(prevValue))) {
-                    scheduleSelect.value = prevValue;
-                } else if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
-                    scheduleSelect.value = urlId;
-                } else {
-                    const activeFirst = schedules.find(s => getScheduleStatus(s.start_time, s.end_time) === 'ACTIVE');
-                    scheduleSelect.value = activeFirst ? activeFirst.id : (schedules[0]?.id || '');
-                }
-
+                renderScheduleOptions();
                 await evaluateBoothAccess();
             } finally {
                 isReloadingSchedules = false;
@@ -1463,17 +1427,15 @@
         }
 
         function setupMultiLanguageSelector() {
-            const currentLang = getMultiLang();
-            multiLangSelect.innerHTML = SUPPORTED_LANGUAGES.map(item =>
-                `<option value="${item.code}" ${item.code === currentLang ? 'selected' : ''}>${item.label} — ${item.name}</option>`
-            ).join('');
+            const currentLang = getLang();
+            populateLanguageSelect(multiLangSelect, currentLang);
 
             multiLangSelect.addEventListener('change', () => {
-                const chosen = multiLangSelect.value;
-                setMultiLang(chosen);
-                setLang(chosen === 'id' ? 'id' : 'en');
-                applyTranslations();
-                applyMultiTranslations(document, chosen);
+                const chosen = setLang(multiLangSelect.value);
+                applyTranslations(document, chosen);
+                initPiSdk();
+                syncAdminUi();
+                renderScheduleOptions();
                 renderLevels();
                 renderDraftSummary();
                 evaluateBoothAccess();
@@ -1520,10 +1482,9 @@
             if (!enforcePiBrowserAccess()) return;
             isAppBooted = true;
 
-            initPiSdk();
             setupMultiLanguageSelector();
-            applyTranslations();
-            applyMultiTranslations(document, getMultiLang());
+            applyTranslations(document, getLang());
+            initPiSdk();
             currentVoter = getVoterSession();
             syncVoterUi();
             syncAdminUi();
