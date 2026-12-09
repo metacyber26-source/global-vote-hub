@@ -11,13 +11,10 @@ const AUTH_SESSION_STORAGE_KEY = 'gvh_auth_session_v1';
 const VOTER_SESSION_STORAGE_KEY = 'gvh_voter_session_v1';
 const ADMIN_SESSION_STORAGE_KEY = 'gvh_admin_session_v1';
 const PENDING_PI_PAYMENTS_KEY = 'gvh_pending_pi_payments_v1';
+const TELEGRAM_CONFIG_CACHE_KEY = 'gvh_tg_cfg_cache_v1';
 
 const TELEGRAM_API_CANDIDATES = Object.freeze([
     '/api/telegram-announce',
-    '/api/announce',
-    '/api/telegram',
-    '/api/send-telegram',
-    '/api/telegram/announce',
     '/api/telegram/send'
 ]);
 
@@ -938,7 +935,7 @@ export async function createGuaranteedPiPayment({ amount, memo, metadata = {} })
 }
 
 // ============================================================================
-// Telegram Schedule Announcement Dispatch
+// Telegram Short Schedule Announcement Dispatch (No Reminder Automation)
 // ============================================================================
 
 function isValidTelegramChatId(value) {
@@ -949,89 +946,182 @@ function isValidTelegramChatId(value) {
     return /^-?\d+$/.test(normalized) || /^@[a-zA-Z0-9_]{3,}$/.test(normalized);
 }
 
-function buildTelegramAnnouncementText(schedule) {
-    const startStr = schedule.start_time ? new Date(schedule.start_time).toLocaleString('id-ID') : '-';
-    const endStr = schedule.end_time ? new Date(schedule.end_time).toLocaleString('id-ID') : '-';
+function buildCompactTelegramScheduleText(schedule) {
+    const startStr = schedule.start_time
+        ? new Date(schedule.start_time).toLocaleString('id-ID', {
+              dateStyle: 'medium',
+              timeStyle: 'short'
+          })
+        : '-';
+    const endStr = schedule.end_time
+        ? new Date(schedule.end_time).toLocaleString('id-ID', {
+              dateStyle: 'medium',
+              timeStyle: 'short'
+          })
+        : '-';
     const reward = Number(schedule.reward_amount || 0);
+
     const lines = [
-        'JADWAL & MATERI VOTING BARU',
-        `Agenda: ${schedule.title}`,
-        `Mulai: ${startStr}`,
-        `Selesai: ${endStr}`,
-        `Reward: ${reward} Pi / voter`,
+        'PENGUMUMAN JADWAL VOTING',
         '',
-        String(schedule.description || '').trim()
+        `Agenda : ${String(schedule.title || '').trim()}`,
+        `Mulai  : ${startStr}`,
+        `Selesai: ${endStr}`,
+        `Reward : ${Number.isFinite(reward) ? reward : 0} Pi / voter`
     ];
-    if (schedule.document_url) {
-        lines.push('', `Referensi: ${schedule.document_url}`);
+
+    if (typeof window !== 'undefined' && window.location?.origin && schedule.id) {
+        const baseOrigin = String(window.location.origin).replace(/\/+$/, '');
+        lines.push('', `Bilik Suara: ${baseOrigin}/voting.html?schedule_id=${encodeURIComponent(String(schedule.id))}`);
     }
-    const extraMaterials = Array.isArray(schedule.materials) ? schedule.materials : [];
-    for (const mat of extraMaterials) {
-        if (mat?.material_type === 'LINK' && mat?.media_url) {
-            lines.push(`- ${mat.title || 'Tautan'}: ${mat.media_url}`);
-        }
-    }
+
     return lines.join('\n').slice(0, 3950);
 }
 
-export async function sendTelegramScheduleAnnouncement(schedule) {
-    if (!schedule || !schedule.title) {
-        return { ok: false, reason: 'Data jadwal tidak valid' };
-    }
-
-    let resolvedTarget = {
+async function resolveTelegramTargetConfig() {
+    let resolved = {
         chat_id: DEFAULT_TELEGRAM_CHAT_ID,
         thread_id: DEFAULT_TELEGRAM_THREAD_ID,
         bot_token: ''
     };
 
     try {
-        const runtimeEnv = typeof window !== 'undefined' ? (window.__GVH_CONFIG__ || {}) : {};
-        if (runtimeEnv.telegramBotToken) {
-            resolvedTarget.bot_token = String(runtimeEnv.telegramBotToken).trim();
+        const cached = JSON.parse(localStorage.getItem(TELEGRAM_CONFIG_CACHE_KEY) || 'null');
+        if (cached && typeof cached === 'object') {
+            if (isValidTelegramChatId(cached.chat_id)) resolved.chat_id = String(cached.chat_id).trim();
+            if (cached.thread_id) resolved.thread_id = Number(cached.thread_id) || null;
+            if (cached.bot_token) resolved.bot_token = String(cached.bot_token).trim();
         }
     } catch {
-        // Ignore runtime token read error
+        // Ignore storage read error
     }
 
     try {
-        if (isSupabaseConfigured && supabase && typeof supabase.from === 'function') {
-            const { data, error } = await withTimeout(
-                supabase
-                    .from('telegram_configs')
-                    .select('chat_id, thread_id, bot_token, is_active')
-                    .eq('config_key', 'voting_announcement')
-                    .eq('is_active', true)
-                    .maybeSingle(),
-                5000,
-                'Timeout membaca konfigurasi Telegram'
-            );
-
-            if (!error && data) {
-                if (isValidTelegramChatId(data.chat_id)) {
-                    const parsedThread = Number(data.thread_id);
-                    resolvedTarget.chat_id = String(data.chat_id).trim();
-                    resolvedTarget.thread_id = Number.isInteger(parsedThread) && parsedThread > 0
-                        ? parsedThread
-                        : null;
-                }
-                if (data.bot_token && String(data.bot_token).trim()) {
-                    resolvedTarget.bot_token = String(data.bot_token).trim();
-                }
-            }
+        const runtimeEnv = typeof window !== 'undefined' ? (window.__GVH_CONFIG__ || {}) : {};
+        if (runtimeEnv.telegramBotToken) {
+            resolved.bot_token = String(runtimeEnv.telegramBotToken).trim();
+        }
+        if (isValidTelegramChatId(runtimeEnv.telegramChatId)) {
+            resolved.chat_id = String(runtimeEnv.telegramChatId).trim();
+        }
+        if (runtimeEnv.telegramThreadId !== undefined && runtimeEnv.telegramThreadId !== null) {
+            const parsed = Number(runtimeEnv.telegramThreadId);
+            resolved.thread_id = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
         }
     } catch {
-        // Keep validated default target when database read times out or is restricted
+        // Ignore runtime config read error
     }
+
+    if (!isSupabaseConfigured || !supabase || typeof supabase.from !== 'function') {
+        return resolved;
+    }
+
+    // Check primary table `telegram_configs` and legacy table `telegram_config` in parallel
+    const [primaryRes, legacyRes] = await Promise.all([
+        withTimeout(
+            supabase
+                .from('telegram_configs')
+                .select('chat_id, thread_id, bot_token, is_active')
+                .eq('is_active', true)
+                .order('updated_at', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+            4000,
+            'Timeout membaca telegram_configs'
+        ).catch(() => ({ data: null, error: true })),
+        withTimeout(
+            supabase
+                .from('telegram_config')
+                .select('chat_id, thread_id, bot_token, enabled')
+                .eq('enabled', true)
+                .limit(1)
+                .maybeSingle(),
+            4000,
+            'Timeout membaca telegram_config'
+        ).catch(() => ({ data: null, error: true }))
+    ]);
+
+    const row = (!primaryRes.error && primaryRes.data) ? primaryRes.data : ((!legacyRes.error && legacyRes.data) ? legacyRes.data : null);
+    if (row) {
+        if (isValidTelegramChatId(row.chat_id)) {
+            resolved.chat_id = String(row.chat_id).trim();
+        }
+        if (row.thread_id !== undefined && row.thread_id !== null) {
+            const parsedThread = Number(row.thread_id);
+            resolved.thread_id = Number.isInteger(parsedThread) && parsedThread > 0 ? parsedThread : null;
+        }
+        if (row.bot_token && String(row.bot_token).trim()) {
+            resolved.bot_token = String(row.bot_token).trim();
+        }
+
+        try {
+            localStorage.setItem(TELEGRAM_CONFIG_CACHE_KEY, JSON.stringify(resolved));
+        } catch {
+            // Ignore cache write failure
+        }
+    }
+
+    return resolved;
+}
+
+async function dispatchDirectTelegramBotApi(resolvedTarget, schedule) {
+    if (!resolvedTarget.bot_token) {
+        return { ok: false, reason: 'Token bot Telegram belum diisi di konfigurasi.' };
+    }
+
+    const tgPayload = {
+        chat_id: resolvedTarget.chat_id,
+        text: buildCompactTelegramScheduleText(schedule),
+        disable_web_page_preview: true
+    };
+    if (resolvedTarget.thread_id) {
+        tgPayload.message_thread_id = resolvedTarget.thread_id;
+    }
+
+    const tgRes = await withTimeout(
+        fetch(`https://api.telegram.org/bot${encodeURIComponent(resolvedTarget.bot_token)}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(tgPayload)
+        }),
+        10000,
+        'Waktu pengiriman ke Telegram Bot API habis'
+    );
+
+    const tgData = await tgRes.json().catch(() => ({}));
+    if (tgRes.ok && tgData?.ok) {
+        return { ok: true, data: tgData.result };
+    }
+
+    return {
+        ok: false,
+        reason: tgData?.description || `Telegram API HTTP ${tgRes.status}`
+    };
+}
+
+export async function sendTelegramScheduleAnnouncement(schedule) {
+    if (!schedule || !String(schedule.title || '').trim()) {
+        return { ok: false, reason: 'Data jadwal tidak valid.' };
+    }
+
+    const resolvedTarget = await resolveTelegramTargetConfig();
+    const compactSchedule = {
+        id: schedule.id ?? null,
+        title: String(schedule.title).trim(),
+        start_time: schedule.start_time,
+        end_time: schedule.end_time,
+        reward_amount: Number(schedule.reward_amount || 0)
+    };
 
     const requestBody = {
         chat_id: resolvedTarget.chat_id,
         thread_id: resolvedTarget.thread_id,
-        schedule
+        ...(resolvedTarget.bot_token ? { bot_token: resolvedTarget.bot_token } : {}),
+        app_url: typeof window !== 'undefined' ? window.location.origin : '',
+        schedule: compactSchedule
     };
 
-    let notFoundCount = 0;
-    let lastReason = 'Gagal terhubung ke layanan pengumuman';
+    let lastReason = 'Gagal terhubung ke layanan Telegram.';
 
     for (const endpoint of TELEGRAM_API_CANDIDATES) {
         try {
@@ -1041,13 +1131,12 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(requestBody)
                 }),
-                10000,
-                'Waktu pengiriman ke Telegram habis'
+                9000,
+                'Waktu pengiriman ke server pengumuman habis'
             );
 
-            if (response.status === 404) {
-                notFoundCount += 1;
-                lastReason = `Route ${endpoint} belum tersedia (404)`;
+            if (response.status === 404 || response.status === 405) {
+                lastReason = `Endpoint ${endpoint} tidak tersedia (${response.status})`;
                 continue;
             }
 
@@ -1057,47 +1146,24 @@ export async function sendTelegramScheduleAnnouncement(schedule) {
             }
 
             lastReason = result?.reason || result?.error || result?.description || `HTTP ${response.status}`;
-            return { ok: false, reason: lastReason };
+            // If server responded with missing token or error, fall through to direct Telegram API if token exists locally
+            break;
         } catch (err) {
-            lastReason = err?.message || 'Gangguan jaringan';
+            lastReason = err?.message || 'Gangguan jaringan ke endpoint internal';
         }
     }
 
-    // Fallback direct Telegram Bot API dispatch when serverless routes are not deployed (all 404)
-    if (notFoundCount === TELEGRAM_API_CANDIDATES.length && resolvedTarget.bot_token) {
+    if (resolvedTarget.bot_token) {
         try {
-            const tgPayload = {
-                chat_id: resolvedTarget.chat_id,
-                text: buildTelegramAnnouncementText(schedule),
-                disable_web_page_preview: false
-            };
-            if (resolvedTarget.thread_id) {
-                tgPayload.message_thread_id = resolvedTarget.thread_id;
-            }
-
-            const tgRes = await withTimeout(
-                fetch(`https://api.telegram.org/bot${resolvedTarget.bot_token}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(tgPayload)
-                }),
-                10000,
-                'Waktu pengiriman langsung ke Telegram habis'
-            );
-
-            const tgData = await tgRes.json().catch(() => ({}));
-            if (tgRes.ok && tgData?.ok) {
-                return { ok: true, data: tgData.result };
-            }
-            return { ok: false, reason: tgData?.description || `Telegram API HTTP ${tgRes.status}` };
-        } catch (tgErr) {
-            return { ok: false, reason: tgErr?.message || 'Gagal mengirim langsung ke Telegram' };
+            return await dispatchDirectTelegramBotApi(resolvedTarget, compactSchedule);
+        } catch (directErr) {
+            return { ok: false, reason: directErr?.message || lastReason };
         }
     }
 
     return {
         ok: false,
-        reason: `Route /api/telegram/send belum tersedia (404). Deploy folder api/ ke Vercel atau atur bot_token di telegram_configs.`
+        reason: `${lastReason}. Pastikan api/telegram-announce.js ter-deploy atau bot_token aktif di tabel telegram_configs.`
     };
 }
 
