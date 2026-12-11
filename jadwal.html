@@ -29,8 +29,12 @@
                 <span id="connectionDot" class="h-2.5 w-2.5 rounded-full bg-neoncyan" title="Status Koneksi"></span>
                 <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_schedule">Jadwal Voting</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">WEB3</span>
+                <span id="pendingProposalBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+                    0 Pengajuan Masuk
+                </span>
             </div>
             <div class="flex items-center gap-2 text-xs">
+                <a href="pengajuan-voting.html" target="_blank" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Form Pengajuan</a>
                 <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold">ID</button>
                 <button type="button" id="btnLangEn" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold">EN</button>
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:border-cyan-500/50 text-slate-200" data-i18n="nav_portal">Portal Utama</a>
@@ -47,13 +51,48 @@
             <a href="kesimpulan.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_conclusion">Kesimpulan</a>
         </nav>
 
-        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 shadow-lg shadow-cyan-950/20">
+        <!-- NOTIFIKASI & ANTREAN PENGAJUAN VOTING MASUK (ADMIN REVIEW & APPROVE) -->
+        <section id="incomingProposalsSection" class="bg-cybercard border border-amber-500/40 rounded-2xl p-4 sm:p-6 space-y-4 shadow-lg shadow-amber-950/20">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-amber-300">Notifikasi Pengajuan Voting Masuk (Menunggu Persetujuan Admin)</h2>
+                    <p class="text-xs text-slate-400">
+                        Pelajari materi pengajuan. Klik <strong>Approve &amp; Isi Jadwal</strong> untuk memindahkan seluruh materi &amp; identitas pengaju ke form jadwal dan Berita Acara (kecuali Waktu Mulai, Waktu Selesai, dan Reward yang wajib diinput Admin).
+                    </p>
+                </div>
+                <span id="incomingProposalCountText" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-amber-500/30 text-amber-200">
+                    0 menunggu
+                </span>
+            </div>
+
+            <div id="incomingProposalsList" class="space-y-3">
+                <div class="text-xs text-slate-400">Memeriksa pengajuan voting masuk...</div>
+            </div>
+        </section>
+
+        <!-- FORM BUAT JADWAL & MATERI VOTING -->
+        <section id="scheduleCreatorCard" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 shadow-lg shadow-cyan-950/20">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal & Materi Voting</h1>
+                    <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal &amp; Materi Voting</h1>
                     <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung. Pengumuman ke Telegram hanya mengirim ringkasan jadwal voting.</p>
                 </div>
                 <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
+            </div>
+
+            <!-- Banner Info Jika Sedang Memproses Pengajuan Approved -->
+            <div id="approvedProposalContextBanner" class="hidden mb-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3.5 space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-emerald-300" id="approvedBannerTitle">
+                        MODE APPROVAL PENGAJUAN AKTIF
+                    </span>
+                    <button type="button" id="clearApprovedProposalBtn" class="text-[11px] text-rose-300 underline">
+                        Batalkan Tautan Pengajuan
+                    </button>
+                </div>
+                <p class="text-xs text-slate-200" id="approvedBannerDesc">
+                    Data materi, biaya voting, lampiran, dan identitas pengaju untuk Berita Acara telah terisi otomatis. Admin wajib mengisi: <strong>Waktu Mulai</strong>, <strong>Waktu Selesai</strong>, dan <strong>Reward per Partisipan (Pi)</strong>.
+                </p>
             </div>
 
             <form id="scheduleForm" novalidate class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -63,28 +102,53 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
+                <div>
+                    <label for="categoryInput" class="block text-xs font-semibold text-cyan-300 mb-1">Kategori Global Voting</label>
+                    <input id="categoryInput" type="text" value="Tata Kelola Global"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label for="votingFeeInput" class="block text-xs font-semibold text-amber-300 mb-1">Biaya Pengajuan Voting (Pi)</label>
+                    <input id="votingFeeInput" type="number" step="0.0001" min="0" value="0"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label for="objectiveInput" class="block text-xs font-semibold text-cyan-300 mb-1">Tujuan Divoting</label>
+                    <textarea id="objectiveInput" rows="2" placeholder="Tujuan keputusan voting..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white"></textarea>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label for="subjectDetailInput" class="block text-xs font-semibold text-purple-300 mb-1">Spesifikasi Objek yang Divoting</label>
+                    <textarea id="subjectDetailInput" rows="2" placeholder="Kondisi dan parameter objek yang divoting..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2 text-sm text-white"></textarea>
+                </div>
+
                 <div class="sm:col-span-2">
                     <label for="descriptionInput" class="block text-xs font-semibold text-cyan-300 mb-1">Ringkasan / Deskripsi Pokok Materi Voting *</label>
                     <textarea id="descriptionInput" rows="4" required placeholder="Tuliskan pokok permasalahan, latar belakang, dan detail materi yang akan divoting..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
                 </div>
 
+                <!-- 3 KOLOM WAJIB INPUT MANUAL OLEH ADMIN -->
                 <div>
-                    <label for="startTimeInput" class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Mulai *</label>
+                    <label for="startTimeInput" class="block text-xs font-semibold text-emerald-300 mb-1">Waktu Mulai (Input Admin) *</label>
                     <input id="startTimeInput" type="datetime-local" required
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                        class="w-full rounded-xl bg-slate-950 border border-emerald-500/50 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label for="endTimeInput" class="block text-xs font-semibold text-cyan-300 mb-1">Waktu Selesai *</label>
+                    <label for="endTimeInput" class="block text-xs font-semibold text-emerald-300 mb-1">Waktu Selesai (Input Admin) *</label>
                     <input id="endTimeInput" type="datetime-local" required
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                        class="w-full rounded-xl bg-slate-950 border border-emerald-500/50 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label for="rewardInput" class="block text-xs font-semibold text-cyan-300 mb-1">Reward per Partisipan (Pi) *</label>
+                    <label for="rewardInput" class="block text-xs font-semibold text-emerald-300 mb-1">Reward per Partisipan (Pi) (Input Admin) *</label>
                     <input id="rewardInput" type="number" step="0.0001" min="0.0001" required placeholder="Contoh: 0.25"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                        class="w-full rounded-xl bg-slate-950 border border-emerald-500/50 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
@@ -93,6 +157,31 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
+                <!-- IDENTITAS PENGAJU UNTUK BERITA ACARA -->
+                <div class="sm:col-span-2 bg-slate-950/70 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
+                    <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                        Identitas Pengaju Voting (Otomatis Terhubung ke Berita Acara)
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="schedProposerNameInput" class="block text-[11px] text-slate-400 mb-1">Nama Pengaju</label>
+                            <input id="schedProposerNameInput" type="text" placeholder="Nama pengaju / pemrakarsa"
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+                        </div>
+                        <div>
+                            <label for="schedProposerOrgInput" class="block text-[11px] text-slate-400 mb-1">Organisasi / Komunitas</label>
+                            <input id="schedProposerOrgInput" type="text" placeholder="Instansi / Proyek"
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+                        </div>
+                        <div>
+                            <label for="schedProposerRoleInput" class="block text-[11px] text-slate-400 mb-1">Jabatan / Wilayah</label>
+                            <input id="schedProposerRoleInput" type="text" placeholder="Peran & Wilayah"
+                                class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lampiran Materi Pendukung -->
                 <div class="sm:col-span-2 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -103,6 +192,8 @@
                             LINK • IMG • VIDEO • AUDIO
                         </span>
                     </div>
+
+                    <div id="preattachedProposalMediaBox" class="hidden space-y-2 bg-slate-900/90 border border-emerald-500/30 rounded-xl p-3"></div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -156,10 +247,11 @@
             </form>
         </section>
 
+        <!-- Daftar Jadwal & Materi Aktif -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Jadwal & Materi Aktif</h2>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Jadwal &amp; Materi Aktif</h2>
                     <p id="scheduleCounter" class="text-xs text-slate-400">Memuat jadwal...</p>
                 </div>
                 <div class="flex flex-wrap gap-1.5 text-xs">
@@ -183,6 +275,7 @@
             subscribeTableChanges
         } from './js/config.js';
         import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
+        import { getAdminSession } from './js/auth-guard.js';
 
         const MATERIAL_BUCKET = 'voting-materials';
         const MAX_RAW_MEDIA_BYTES = 50 * 1024 * 1024;
@@ -192,6 +285,8 @@
         const ENDED_TOPIC_RETENTION_LIMIT = 10;
 
         let allSchedules = [];
+        let pendingProposals = [];
+        let activeApprovedProposal = null;
         let materialsByScheduleId = new Map();
         let currentFilter = 'ALL';
         let isSubmitting = false;
@@ -203,12 +298,7 @@
         const inFlightResendIds = new Set();
         const inFlightDeleteIds = new Set();
 
-        const compressedMediaState = {
-            image: null,
-            video: null,
-            audio: null
-        };
-
+        const compressedMediaState = { image: null, video: null, audio: null };
         const activeObjectUrls = new Set();
 
         const scheduleForm = document.getElementById('scheduleForm');
@@ -223,6 +313,10 @@
         const sendTelegramBtn = document.getElementById('sendTelegramBtn');
 
         const titleInput = document.getElementById('titleInput');
+        const categoryInput = document.getElementById('categoryInput');
+        const votingFeeInput = document.getElementById('votingFeeInput');
+        const objectiveInput = document.getElementById('objectiveInput');
+        const subjectDetailInput = document.getElementById('subjectDetailInput');
         const descriptionInput = document.getElementById('descriptionInput');
         const startTimeInput = document.getElementById('startTimeInput');
         const endTimeInput = document.getElementById('endTimeInput');
@@ -230,6 +324,10 @@
         const docUrlInput = document.getElementById('docUrlInput');
         const materialLinkInput = document.getElementById('materialLinkInput');
         const materialLinkTitleInput = document.getElementById('materialLinkTitleInput');
+
+        const schedProposerNameInput = document.getElementById('schedProposerNameInput');
+        const schedProposerOrgInput = document.getElementById('schedProposerOrgInput');
+        const schedProposerRoleInput = document.getElementById('schedProposerRoleInput');
 
         const imageFileInput = document.getElementById('imageFileInput');
         const videoFileInput = document.getElementById('videoFileInput');
@@ -241,77 +339,37 @@
         function safeTranslate(key, fallback) {
             try {
                 const translated = typeof t === 'function' ? t(key) : '';
-                if (!translated || translated === key) return fallback;
-                return translated;
+                return (!translated || translated === key) ? fallback : translated;
             } catch {
                 return fallback;
             }
         }
 
         function applySafeTranslations() {
-            if (typeof applyTranslations === 'function') {
-                applyTranslations();
-            }
-            const fallbackMap = {
-                nav_schedule: getLang() === 'en' ? 'Voting Schedule' : 'Jadwal Voting',
-                nav_portal: getLang() === 'en' ? 'Main Portal' : 'Portal Utama',
-                nav_voting: getLang() === 'en' ? 'Voting Booth' : 'Bilik Suara',
-                nav_members: getLang() === 'en' ? 'Members' : 'Anggota',
-                nav_participation: getLang() === 'en' ? 'Participation & Reward' : 'Partisipasi & Reward',
-                nav_minutes: getLang() === 'en' ? 'Minutes' : 'Berita Acara',
-                nav_conclusion: getLang() === 'en' ? 'Conclusion' : 'Kesimpulan'
-            };
-            document.querySelectorAll('[data-i18n]').forEach((el) => {
-                const key = el.getAttribute('data-i18n');
-                if (key && el.textContent.trim() === key && fallbackMap[key]) {
-                    el.textContent = fallbackMap[key];
-                }
-            });
+            if (typeof applyTranslations === 'function') applyTranslations();
         }
 
         async function executeWithNetworkRetry(operationFn, maxAttempts = 3) {
             let lastError = null;
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                    throw new Error('Koneksi internet perangkat terputus. Periksa jaringan Wi-Fi/seluler Anda.');
-                }
-
                 try {
                     const response = await operationFn();
                     const errMsg = String(response?.error?.message || '');
-                    const isNetworkFetchFailure =
-                        errMsg.includes('Failed to fetch') ||
-                        errMsg.includes('NetworkError') ||
-                        errMsg.includes('Load failed') ||
-                        errMsg.includes('fetch');
-
-                    if (!response?.error || !isNetworkFetchFailure) {
-                        if (connectionDot) {
-                            connectionDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400';
-                        }
+                    const isNetworkErr = errMsg.includes('Failed to fetch') || errMsg.includes('NetworkError');
+                    if (!response?.error || !isNetworkErr) {
+                        if (connectionDot) connectionDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400';
                         return response;
                     }
                     lastError = response.error;
                 } catch (err) {
                     lastError = err;
                 }
-
                 if (attempt < maxAttempts) {
-                    await new Promise((resolve) => setTimeout(resolve, 600 * Math.pow(2, attempt - 1)));
+                    await new Promise((r) => setTimeout(r, 600 * Math.pow(2, attempt - 1)));
                 }
             }
-
-            if (connectionDot) {
-                connectionDot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
-            }
-
-            const rawMessage = String(lastError?.message || lastError || 'Failed to fetch');
-            if (rawMessage.includes('Failed to fetch') || rawMessage.includes('NetworkError')) {
-                throw new Error(
-                    'Koneksi ke server database gagal (Failed to fetch). Pastikan URL & API Key Supabase valid dan jaringan tidak terblokir.'
-                );
-            }
-            throw lastError instanceof Error ? lastError : new Error(rawMessage);
+            if (connectionDot) connectionDot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
+            throw lastError instanceof Error ? lastError : new Error(String(lastError?.message || 'Failed to fetch'));
         }
 
         function setFeedback(message, tone = 'info') {
@@ -325,22 +383,207 @@
             formFeedback.textContent = message;
         }
 
+        // =========================================================================
+        // 1. LOAD & RENDER PENGAJUAN VOTING MASUK (NOTIFIKASI ADMIN)
+        // =========================================================================
+        async function loadPendingProposals() {
+            const listEl = document.getElementById('incomingProposalsList');
+            const badgeEl = document.getElementById('pendingProposalBadge');
+            const countTextEl = document.getElementById('incomingProposalCountText');
+
+            const { data, error } = await supabase
+                .from('voting_proposals')
+                .select('*')
+                .eq('approval_status', 'PENDING')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                listEl.innerHTML = `<div class="text-xs text-rose-400">Gagal memuat pengajuan masuk: ${escapeHtml(error.message)}</div>`;
+                return;
+            }
+
+            pendingProposals = data || [];
+            countTextEl.textContent = `${pendingProposals.length} menunggu`;
+
+            if (pendingProposals.length > 0) {
+                badgeEl.classList.remove('hidden');
+                badgeEl.textContent = `${pendingProposals.length} Pengajuan Baru`;
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+
+            if (!pendingProposals.length) {
+                listEl.innerHTML = `<div class="text-xs text-slate-400 bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-4 text-center">Belum ada pengajuan voting baru yang menunggu persetujuan.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = pendingProposals.map((p) => {
+                const attachments = Array.isArray(p.attachments_json) ? p.attachments_json : [];
+                const mediaPreviewHtml = attachments.map((att) => {
+                    if (att.material_type === 'IMAGE' && att.media_url) {
+                        return `<a href="${escapeHtml(att.media_url)}" target="_blank" class="text-[11px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">Foto: ${escapeHtml(att.title || 'Gambar')} ↗</a>`;
+                    }
+                    if (att.material_type === 'VIDEO' && att.media_url) {
+                        return `<a href="${escapeHtml(att.media_url)}" target="_blank" class="text-[11px] px-2 py-0.5 rounded bg-purple-500/15 text-purple-200 border border-purple-500/30">Video: ${escapeHtml(att.title || 'Video')} ↗</a>`;
+                    }
+                    if (att.material_type === 'AUDIO' && att.media_url) {
+                        return `<a href="${escapeHtml(att.media_url)}" target="_blank" class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-500/30">Audio: ${escapeHtml(att.title || 'Audio')} ↗</a>`;
+                    }
+                    return '';
+                }).join('');
+
+                return `
+                    <div class="bg-slate-950/90 border border-slate-800 hover:border-amber-500/40 rounded-xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                        ${escapeHtml(p.proposal_code)}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/15 text-purple-200 border border-purple-500/30">
+                                        ${escapeHtml(p.voting_category || 'Global Governance')}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+                                        Biaya: ${Number(p.voting_fee_pi || 0)} Pi
+                                    </span>
+                                </div>
+                                <h3 class="text-sm sm:text-base font-bold text-white mt-1.5">${escapeHtml(p.voting_title)}</h3>
+                            </div>
+                            <span class="text-[11px] font-mono text-slate-400">
+                                ${new Date(p.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-900/70 rounded-lg p-3 border border-slate-800/80">
+                            <div><span class="text-slate-400">Pengaju:</span> <strong class="text-white">${escapeHtml(p.proposer_name)}</strong> (${escapeHtml(p.proposer_role_title)})</div>
+                            <div><span class="text-slate-400">Organisasi / Wilayah:</span> <strong class="text-cyan-200">${escapeHtml(p.proposer_organization)}</strong> • ${escapeHtml(p.proposer_country_region)}</div>
+                            <div><span class="text-slate-400">Kontak / Pi:</span> <span class="font-mono text-amber-200">${escapeHtml(p.proposer_contact)} ${p.proposer_username ? `(@${escapeHtml(p.proposer_username)})` : ''}</span></div>
+                            <div><span class="text-slate-400">Tujuan:</span> <span class="text-slate-200">${escapeHtml(p.voting_objective)}</span></div>
+                        </div>
+
+                        <div class="text-xs text-slate-300 space-y-1">
+                            <div><strong class="text-purple-300">Objek Voting:</strong> ${escapeHtml(p.voting_subject_detail)}</div>
+                            <div><strong class="text-cyan-300">Deskripsi:</strong> ${escapeHtml(p.voting_description)}</div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${p.reference_link ? `<a href="${escapeHtml(p.reference_link)}" target="_blank" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Link Referensi ↗</a>` : ''}
+                            ${mediaPreviewHtml}
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-end gap-2">
+                            <button type="button" data-reject-proposal-id="${escapeHtml(p.id)}"
+                                class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
+                                Tolak Pengajuan
+                            </button>
+                            <button type="button" data-approve-proposal-id="${escapeHtml(p.id)}"
+                                class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
+                                Approve &amp; Isi Jadwal
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Bind Approve -> Autofill seluruh data ke form jadwal kecuali Waktu Mulai, Waktu Selesai, dan Reward
+            document.querySelectorAll('.approve-proposal-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const propId = btn.getAttribute('data-approve-proposal-id');
+                    const proposal = pendingProposals.find((x) => String(x.id) === String(propId));
+                    if (!proposal) return;
+
+                    activeApprovedProposal = proposal;
+
+                    // Otomatis terinput semua data pengajuan:
+                    titleInput.value = proposal.voting_title || '';
+                    categoryInput.value = proposal.voting_category || 'Tata Kelola Global';
+                    votingFeeInput.value = Number(proposal.voting_fee_pi || 0);
+                    objectiveInput.value = proposal.voting_objective || '';
+                    subjectDetailInput.value = proposal.voting_subject_detail || '';
+                    descriptionInput.value = proposal.voting_description || '';
+                    docUrlInput.value = proposal.reference_link || '';
+                    materialLinkInput.value = proposal.reference_link || '';
+                    materialLinkTitleInput.value = proposal.reference_link_title || 'Dokumen Pengajuan Voting';
+
+                    // Otomatis terinput identitas pengaju untuk Berita Acara:
+                    schedProposerNameInput.value = proposal.proposer_name || '';
+                    schedProposerOrgInput.value = proposal.proposer_organization || '';
+                    schedProposerRoleInput.value = `${proposal.proposer_role_title || ''} (${proposal.proposer_country_region || ''})`.trim();
+
+                    // Kosongkan 3 data yang wajib diinput Admin secara manual:
+                    startTimeInput.value = '';
+                    endTimeInput.value = '';
+                    rewardInput.value = '';
+
+                    // Tampilkan lampiran terkompresi dari pengaju
+                    const preBox = document.getElementById('preattachedProposalMediaBox');
+                    const atts = Array.isArray(proposal.attachments_json) ? proposal.attachments_json : [];
+                    if (atts.length > 0) {
+                        preBox.classList.remove('hidden');
+                        preBox.innerHTML = `<div class="text-[11px] font-bold text-emerald-300">Lampiran Terkompresi dari Pengaju (${atts.length} file siap ditautkan):</div>` +
+                            atts.map((a) => `<div class="text-[11px] font-mono text-slate-300">• [${escapeHtml(a.material_type)}] ${escapeHtml(a.title)}</div>`).join('');
+                    } else {
+                        preBox.classList.add('hidden');
+                        preBox.innerHTML = '';
+                    }
+
+                    const banner = document.getElementById('approvedProposalContextBanner');
+                    banner.classList.remove('hidden');
+                    document.getElementById('approvedBannerTitle').textContent =
+                        `APPROVE PENGAJUAN ${proposal.proposal_code} — ${proposal.proposer_name}`;
+
+                    document.getElementById('scheduleCreatorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    setTimeout(() => startTimeInput.focus(), 350);
+                    setFeedback('Data pengajuan berhasil dimuat. Silakan isi Waktu Mulai, Waktu Selesai, dan Reward per Partisipan lalu klik Simpan Jadwal.', 'success');
+                });
+            });
+
+            // Bind Reject
+            document.querySelectorAll('.reject-proposal-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const propId = btn.getAttribute('data-reject-proposal-id');
+                    const note = prompt('Masukkan alasan penolakan (opsional):') || 'Ditolak oleh Admin';
+                    btn.disabled = true;
+                    const { error } = await supabase
+                        .from('voting_proposals')
+                        .update({
+                            approval_status: 'REJECTED',
+                            admin_review_note: note,
+                            approved_by: getAdminSession()?.username || 'admin',
+                            approved_at: new Date().toISOString()
+                        })
+                        .eq('id', propId);
+
+                    if (error) {
+                        btn.disabled = false;
+                        alert('Gagal menolak pengajuan: ' + error.message);
+                    } else {
+                        setFeedback('Pengajuan voting telah ditolak.', 'warning');
+                        await loadPendingProposals();
+                    }
+                });
+            });
+        }
+
+        document.getElementById('clearApprovedProposalBtn').addEventListener('click', () => {
+            activeApprovedProposal = null;
+            document.getElementById('approvedProposalContextBanner').classList.add('hidden');
+            document.getElementById('preattachedProposalMediaBox').classList.add('hidden');
+            scheduleForm.reset();
+        });
+
+        // =========================================================================
+        // 2. KOMPRESI MEDIA & HELPER UPLOAD
+        // =========================================================================
         function formatBytes(bytes) {
             if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
             const units = ['B', 'KB', 'MB', 'GB'];
             const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-            const val = bytes / Math.pow(1024, idx);
-            return `${val.toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`;
+            return `${(bytes / Math.pow(1024, idx)).toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`;
         }
 
         function clearObjectUrls() {
-            activeObjectUrls.forEach((url) => {
-                try {
-                    URL.revokeObjectURL(url);
-                } catch {
-                    // Ignore revoked URL cleanup errors
-                }
-            });
+            activeObjectUrls.forEach((url) => { try { URL.revokeObjectURL(url); } catch (_) {} });
             activeObjectUrls.clear();
         }
 
@@ -355,17 +598,8 @@
             });
         }
 
-        rewardInput.addEventListener('input', () => {
-            const raw = rewardInput.value;
-            if (/^0\d+/.test(raw)) {
-                rewardInput.value = raw.replace(/^0+/, '');
-            }
-        });
-
         async function compressImageFile(file) {
-            if (file.type === 'image/gif') {
-                return file;
-            }
+            if (file.type === 'image/gif') return file;
             return new Promise((resolve) => {
                 const tempUrl = URL.createObjectURL(file);
                 const img = new Image();
@@ -382,218 +616,21 @@
                         canvas.width = width;
                         canvas.height = height;
                         const ctx = canvas.getContext('2d');
-                        if (!ctx) {
-                            URL.revokeObjectURL(tempUrl);
-                            resolve(file);
-                            return;
-                        }
+                        if (!ctx) { URL.revokeObjectURL(tempUrl); resolve(file); return; }
                         ctx.drawImage(img, 0, 0, width, height);
-                        const targetMime = 'image/webp';
                         canvas.toBlob((blob) => {
                             URL.revokeObjectURL(tempUrl);
-                            if (!blob || blob.size >= file.size) {
-                                resolve(file);
-                                return;
-                            }
+                            if (!blob || blob.size >= file.size) { resolve(file); return; }
                             const baseName = file.name.replace(/\.[^.]+$/, '');
-                            const optimizedFile = new File([blob], `${baseName}.webp`, {
-                                type: targetMime,
-                                lastModified: Date.now()
-                            });
-                            resolve(optimizedFile);
-                        }, targetMime, 0.78);
+                            resolve(new File([blob], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() }));
+                        }, 'image/webp', 0.78);
                     } catch {
                         URL.revokeObjectURL(tempUrl);
                         resolve(file);
                     }
                 };
-                img.onerror = () => {
-                    URL.revokeObjectURL(tempUrl);
-                    resolve(file);
-                };
+                img.onerror = () => { URL.revokeObjectURL(tempUrl); resolve(file); };
                 img.src = tempUrl;
-            });
-        }
-
-        async function compressAudioFile(file) {
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return file;
-
-                const arrayBuffer = await file.arrayBuffer();
-                const audioCtx = new AudioCtx();
-                const decoded = await audioCtx.decodeAudioData(arrayBuffer);
-                await audioCtx.close();
-
-                const targetSampleRate = 22050;
-                const lengthInSamples = Math.ceil(decoded.duration * targetSampleRate);
-                const offlineCtx = new OfflineAudioContext(1, lengthInSamples, targetSampleRate);
-                const source = offlineCtx.createBufferSource();
-                source.buffer = decoded;
-                source.connect(offlineCtx.destination);
-                source.start(0);
-
-                const renderedBuffer = await offlineCtx.startRendering();
-                const wavBlob = encodeMonoWav(renderedBuffer);
-                if (!wavBlob || wavBlob.size >= file.size) {
-                    return file;
-                }
-                const baseName = file.name.replace(/\.[^.]+$/, '');
-                return new File([wavBlob], `${baseName}_opt.wav`, {
-                    type: 'audio/wav',
-                    lastModified: Date.now()
-                });
-            } catch {
-                return file;
-            }
-        }
-
-        function encodeMonoWav(audioBuffer) {
-            const samples = audioBuffer.getChannelData(0);
-            const sampleRate = audioBuffer.sampleRate;
-            const buffer = new ArrayBuffer(44 + samples.length * 2);
-            const view = new DataView(buffer);
-
-            const writeString = (offset, str) => {
-                for (let i = 0; i < str.length; i++) {
-                    view.setUint8(offset + i, str.charCodeAt(i));
-                }
-            };
-
-            writeString(0, 'RIFF');
-            view.setUint32(4, 36 + samples.length * 2, true);
-            writeString(8, 'WAVE');
-            writeString(12, 'fmt ');
-            view.setUint32(16, 16, true);
-            view.setUint16(20, 1, true);
-            view.setUint16(22, 1, true);
-            view.setUint32(24, sampleRate, true);
-            view.setUint32(28, sampleRate * 2, true);
-            view.setUint16(32, 2, true);
-            view.setUint16(34, 16, true);
-            writeString(36, 'data');
-            view.setUint32(40, samples.length * 2, true);
-
-            let offset = 44;
-            for (let i = 0; i < samples.length; i++, offset += 2) {
-                const s = Math.max(-1, Math.min(1, samples[i]));
-                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-            }
-            return new Blob([view], { type: 'audio/wav' });
-        }
-
-        async function compressVideoFile(file) {
-            if (typeof MediaRecorder === 'undefined' || file.size <= 3 * 1024 * 1024) {
-                return file;
-            }
-            const preferredMime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-                .find((m) => MediaRecorder.isTypeSupported(m));
-            if (!preferredMime) return file;
-
-            return new Promise((resolve) => {
-                const tempUrl = URL.createObjectURL(file);
-                const video = document.createElement('video');
-                video.src = tempUrl;
-                video.muted = true;
-                video.playsInline = true;
-                video.preload = 'auto';
-
-                const cleanupTemp = () => {
-                    try {
-                        video.pause();
-                        video.removeAttribute('src');
-                        video.load();
-                    } catch {
-                        // Ignore cleanup error
-                    }
-                    URL.revokeObjectURL(tempUrl);
-                };
-
-                const safetyTimer = setTimeout(() => {
-                    cleanupTemp();
-                    resolve(file);
-                }, 20000);
-
-                video.onloadedmetadata = async () => {
-                    try {
-                        if (!Number.isFinite(video.duration) || video.duration > 45) {
-                            clearTimeout(safetyTimer);
-                            cleanupTemp();
-                            resolve(file);
-                            return;
-                        }
-
-                        const maxSide = 854;
-                        let width = video.videoWidth || 640;
-                        let height = video.videoHeight || 360;
-                        if (width > maxSide || height > maxSide) {
-                            const scale = Math.min(maxSide / width, maxSide / height);
-                            width = Math.round(width * scale);
-                            height = Math.round(height * scale);
-                        }
-
-                        const canvas = document.createElement('canvas');
-                        canvas.width = width;
-                        canvas.height = height;
-                        const ctx = canvas.getContext('2d');
-                        if (!ctx) {
-                            clearTimeout(safetyTimer);
-                            cleanupTemp();
-                            resolve(file);
-                            return;
-                        }
-
-                        const canvasStream = canvas.captureStream(24);
-                        const recorder = new MediaRecorder(canvasStream, {
-                            mimeType: preferredMime,
-                            videoBitsPerSecond: 900000
-                        });
-
-                        const chunks = [];
-                        recorder.ondataavailable = (e) => {
-                            if (e.data && e.data.size > 0) chunks.push(e.data);
-                        };
-
-                        recorder.onstop = () => {
-                            clearTimeout(safetyTimer);
-                            cleanupTemp();
-                            const blob = new Blob(chunks, { type: 'video/webm' });
-                            if (!blob.size || blob.size >= file.size) {
-                                resolve(file);
-                                return;
-                            }
-                            const baseName = file.name.replace(/\.[^.]+$/, '');
-                            resolve(new File([blob], `${baseName}_opt.webm`, {
-                                type: 'video/webm',
-                                lastModified: Date.now()
-                            }));
-                        };
-
-                        const drawFrame = () => {
-                            if (video.paused || video.ended) return;
-                            ctx.drawImage(video, 0, 0, width, height);
-                            requestAnimationFrame(drawFrame);
-                        };
-
-                        video.onended = () => {
-                            if (recorder.state !== 'inactive') recorder.stop();
-                        };
-
-                        recorder.start(250);
-                        await video.play();
-                        drawFrame();
-                    } catch {
-                        clearTimeout(safetyTimer);
-                        cleanupTemp();
-                        resolve(file);
-                    }
-                };
-
-                video.onerror = () => {
-                    clearTimeout(safetyTimer);
-                    cleanupTemp();
-                    resolve(file);
-                };
             });
         }
 
@@ -615,29 +652,18 @@
                 previewBox.classList.remove('hidden');
                 previewBox.innerHTML = `<div class="text-[11px] text-cyan-300 animate-pulse">Mengoptimalkan ukuran ${escapeHtml(rawFile.name)}...</div>`;
 
-                let processedFile = rawFile;
-                if (kind === 'image') {
-                    processedFile = await compressImageFile(rawFile);
-                } else if (kind === 'audio') {
-                    processedFile = await compressAudioFile(rawFile);
-                } else if (kind === 'video') {
-                    processedFile = await compressVideoFile(rawFile);
-                }
-
+                const processedFile = kind === 'image' ? await compressImageFile(rawFile) : rawFile;
                 compressedMediaState[kind] = processedFile;
 
                 const objectUrl = URL.createObjectURL(processedFile);
                 activeObjectUrls.add(objectUrl);
 
-                const sizeBadge = processedFile.size < rawFile.size
-                    ? `<div class="text-[10px] text-emerald-400 mb-1">Terkompresi: ${formatBytes(rawFile.size)} → ${formatBytes(processedFile.size)}</div>`
-                    : `<div class="text-[10px] text-slate-400 mb-1">Ukuran siap unggah: ${formatBytes(processedFile.size)}</div>`;
-
+                const sizeBadge = `<div class="text-[10px] text-emerald-400 mb-1">Siap unggah: ${formatBytes(processedFile.size)}</div>`;
                 if (kind === 'image') {
-                    previewBox.innerHTML = `${sizeBadge}<img src="${escapeHtml(objectUrl)}" alt="Preview gambar materi" class="max-h-36 rounded-lg border border-slate-700 object-cover" />`;
+                    previewBox.innerHTML = `${sizeBadge}<img src="${escapeHtml(objectUrl)}" alt="Preview" class="max-h-36 rounded-lg border border-slate-700 object-cover" />`;
                 } else if (kind === 'video') {
                     previewBox.innerHTML = `${sizeBadge}<video src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full max-h-40 rounded-lg border border-slate-700 bg-black"></video>`;
-                } else if (kind === 'audio') {
+                } else {
                     previewBox.innerHTML = `${sizeBadge}<audio src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full"></audio>`;
                 }
             });
@@ -646,32 +672,6 @@
         bindMediaPreview(imageFileInput, imagePreviewBox, 'image');
         bindMediaPreview(videoFileInput, videoPreviewBox, 'video');
         bindMediaPreview(audioFileInput, audioPreviewBox, 'audio');
-
-        function syncLangButtons() {
-            const lang = getLang();
-            const activeClass = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold';
-            const inactiveClass = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold';
-            btnLangId.className = lang === 'id' ? activeClass : inactiveClass;
-            btnLangEn.className = lang === 'en' ? activeClass : inactiveClass;
-        }
-
-        function updateClock() {
-            const now = new Date();
-            liveClock.textContent = now.toLocaleString(getLang() === 'id' ? 'id-ID' : 'en-US', {
-                dateStyle: 'medium',
-                timeStyle: 'medium'
-            });
-        }
-
-        function renderBadge(status) {
-            if (status === 'ACTIVE') {
-                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(safeTranslate('status_active', 'Berlangsung'))}</span>`;
-            }
-            if (status === 'UPCOMING') {
-                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(safeTranslate('status_upcoming', 'Belum Mulai'))}</span>`;
-            }
-            return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600">${escapeHtml(safeTranslate('status_ended', 'Selesai'))}</span>`;
-        }
 
         function isValidHttpUrl(rawUrl) {
             if (!rawUrl) return true;
@@ -683,90 +683,28 @@
             }
         }
 
-        function sanitizeFileName(name) {
-            return String(name || 'file')
-                .replace(/[^a-zA-Z0-9._-]/g, '_')
-                .slice(0, 80);
-        }
-
         async function uploadMediaFile(scheduleId, materialType, file) {
-            const safeName = sanitizeFileName(file.name);
+            const safeName = String(file.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
             const storagePath = `${scheduleId}/${materialType.toLowerCase()}-${Date.now()}-${safeName}`;
-
             const { error: uploadError } = await executeWithNetworkRetry(() =>
-                supabase.storage
-                    .from(MATERIAL_BUCKET)
-                    .upload(storagePath, file, {
-                        contentType: file.type || undefined,
-                        upsert: false
-                    })
+                supabase.storage.from(MATERIAL_BUCKET).upload(storagePath, file, { contentType: file.type || undefined, upsert: false })
             );
-
-            if (uploadError) {
-                throw new Error(`Upload ${materialType.toLowerCase()} gagal: ${uploadError.message}`);
-            }
-
-            const { data: publicData } = supabase.storage
-                .from(MATERIAL_BUCKET)
-                .getPublicUrl(storagePath);
-
-            return {
-                publicUrl: publicData?.publicUrl || null,
-                storagePath,
-                mimeType: file.type || null
-            };
+            if (uploadError) throw new Error(`Upload ${materialType.toLowerCase()} gagal: ${uploadError.message}`);
+            const { data: publicData } = supabase.storage.from(MATERIAL_BUCKET).getPublicUrl(storagePath);
+            return { publicUrl: publicData?.publicUrl || null, storagePath, mimeType: file.type || null };
         }
 
-        async function enforceEndedTopicsRetention(schedulesSnapshot) {
-            if (isPruningEnded || !Array.isArray(schedulesSnapshot) || !schedulesSnapshot.length) return;
-
-            const endedTopics = schedulesSnapshot
-                .filter((item) => getScheduleStatus(item.start_time, item.end_time) === 'ENDED')
-                .sort((a, b) => new Date(b.end_time).getTime() - new Date(a.end_time).getTime());
-
-            if (endedTopics.length <= ENDED_TOPIC_RETENTION_LIMIT) return;
-
-            const overflowTopics = endedTopics.slice(ENDED_TOPIC_RETENTION_LIMIT);
-            const overflowIds = overflowTopics.map((t) => t.id);
-
-            isPruningEnded = true;
-            try {
-                const storagePathsToRemove = [];
-                for (const id of overflowIds) {
-                    const mats = materialsByScheduleId.get(String(id)) || [];
-                    for (const m of mats) {
-                        if (m.storage_path) storagePathsToRemove.push(m.storage_path);
-                    }
-                }
-
-                if (storagePathsToRemove.length > 0) {
-                    await supabase.storage.from(MATERIAL_BUCKET).remove(storagePathsToRemove);
-                }
-
-                await supabase
-                    .from('voting_schedules')
-                    .delete()
-                    .in('id', overflowIds);
-            } catch {
-                // Silent background cleanup recovery on next sync cycle
-            } finally {
-                isPruningEnded = false;
+        // =========================================================================
+        // 3. RENDER DAFTAR JADWAL AKTIF
+        // =========================================================================
+        function renderBadge(status) {
+            if (status === 'ACTIVE') {
+                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(safeTranslate('status_active', 'Berlangsung'))}</span>`;
             }
-        }
-
-        function prepareSchedulePayload({ title, description, startDate, endDate, rewardVal, docUrl }) {
-            const cleanTitle = title.replace(/\s+/g, ' ').trim();
-            const cleanDescription = description.replace(/\r\n/g, '\n').trim();
-            const normalizedReward = Math.round(rewardVal * 10000) / 10000;
-
-            return {
-                title: cleanTitle,
-                description: cleanDescription,
-                start_time: startDate.toISOString(),
-                end_time: endDate.toISOString(),
-                reward_amount: normalizedReward,
-                document_url: docUrl
-            };
+            if (status === 'UPCOMING') {
+                return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(safeTranslate('status_upcoming', 'Belum Mulai'))}</span>`;
+            }
+            return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600">${escapeHtml(safeTranslate('status_ended', 'Selesai'))}</span>`;
         }
 
         function renderMaterialAttachments(schedule) {
@@ -774,9 +712,8 @@
             const blocks = [];
 
             if (schedule.document_url && isValidHttpUrl(schedule.document_url)) {
-                const safeHref = escapeHtml(schedule.document_url);
                 blocks.push(`
-                    <a href="${safeHref}" target="_blank" rel="noopener noreferrer"
+                    <a href="${escapeHtml(schedule.document_url)}" target="_blank" rel="noopener noreferrer"
                         class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-200 border border-purple-500/30 hover:bg-purple-500/25">
                         <span>Link Dokumen Utama</span>
                     </a>
@@ -785,48 +722,37 @@
 
             for (const mat of extraMaterials) {
                 if (mat.material_type === 'LINK' && mat.media_url && isValidHttpUrl(mat.media_url)) {
-                    const safeHref = escapeHtml(mat.media_url);
-                    const safeLabel = escapeHtml(mat.title || mat.media_url);
                     blocks.push(`
-                        <a href="${safeHref}" target="_blank" rel="noopener noreferrer"
+                        <a href="${escapeHtml(mat.media_url)}" target="_blank" rel="noopener noreferrer"
                             class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-200 border border-cyan-500/30 hover:bg-cyan-500/25">
-                            <span>Link: ${safeLabel}</span>
+                            <span>Link: ${escapeHtml(mat.title || mat.media_url)}</span>
                         </a>
                     `);
                 } else if (mat.material_type === 'IMAGE' && mat.media_url) {
-                    const safeSrc = escapeHtml(mat.media_url);
-                    const safeTitle = escapeHtml(mat.title || 'Gambar Materi');
                     blocks.push(`
                         <div class="w-full pt-1">
-                            <div class="text-[11px] text-cyan-300 mb-1">${safeTitle}</div>
-                            <img src="${safeSrc}" alt="${safeTitle}" loading="lazy"
-                                class="w-full max-h-48 object-cover rounded-lg border border-slate-800" />
+                            <div class="text-[11px] text-cyan-300 mb-1">${escapeHtml(mat.title || 'Gambar Materi')}</div>
+                            <img src="${escapeHtml(mat.media_url)}" alt="Materi" loading="lazy" class="w-full max-h-48 object-cover rounded-lg border border-slate-800" />
                         </div>
                     `);
                 } else if (mat.material_type === 'VIDEO' && mat.media_url) {
-                    const safeSrc = escapeHtml(mat.media_url);
-                    const safeTitle = escapeHtml(mat.title || 'Video Materi');
                     blocks.push(`
                         <div class="w-full pt-1">
-                            <div class="text-[11px] text-purple-300 mb-1">${safeTitle}</div>
-                            <video src="${safeSrc}" controls preload="metadata"
-                                class="w-full max-h-48 rounded-lg border border-slate-800 bg-black"></video>
+                            <div class="text-[11px] text-purple-300 mb-1">${escapeHtml(mat.title || 'Video Materi')}</div>
+                            <video src="${escapeHtml(mat.media_url)}" controls preload="metadata" class="w-full max-h-48 rounded-lg border border-slate-800 bg-black"></video>
                         </div>
                     `);
                 } else if (mat.material_type === 'AUDIO' && mat.media_url) {
-                    const safeSrc = escapeHtml(mat.media_url);
-                    const safeTitle = escapeHtml(mat.title || 'Audio Materi');
                     blocks.push(`
                         <div class="w-full pt-1">
-                            <div class="text-[11px] text-emerald-300 mb-1">${safeTitle}</div>
-                            <audio src="${safeSrc}" controls preload="metadata" class="w-full"></audio>
+                            <div class="text-[11px] text-emerald-300 mb-1">${escapeHtml(mat.title || 'Audio Materi')}</div>
+                            <audio src="${escapeHtml(mat.media_url)}" controls preload="metadata" class="w-full"></audio>
                         </div>
                     `);
                 }
             }
 
-            if (!blocks.length) return '';
-            return `<div class="pt-2 flex flex-wrap items-center gap-1.5">${blocks.join('')}</div>`;
+            return blocks.length ? `<div class="pt-2 flex flex-wrap items-center gap-1.5">${blocks.join('')}</div>` : '';
         }
 
         function renderSchedules() {
@@ -841,10 +767,7 @@
 
             scheduleCounter.textContent = `Slot Aktif/Terjadwal: ${openTopicsCount}/${ACTIVE_TOPIC_BASE_LIMIT} (+${ACTIVE_TOPIC_TOLERANCE} toleransi) | Berlangsung: ${activeCount} | Arsip Selesai: ${Math.min(endedCount, ENDED_TOPIC_RETENTION_LIMIT)}/${ENDED_TOPIC_RETENTION_LIMIT}`;
 
-            const filtered = currentFilter === 'ALL'
-                ? enriched
-                : enriched.filter((x) => x.computedStatus === currentFilter);
-
+            const filtered = currentFilter === 'ALL' ? enriched : enriched.filter((x) => x.computedStatus === currentFilter);
             if (!filtered.length) {
                 scheduleList.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-400 border border-dashed border-slate-800 rounded-xl">Tidak ada jadwal pada kategori ini.</div>`;
                 return;
@@ -863,10 +786,9 @@
                         <div class="space-y-2">
                             <div class="flex items-start justify-between gap-2">
                                 <h3 class="font-bold text-sm sm:text-base text-white leading-snug">${escapeHtml(item.title)}</h3>
-                                <div class="flex flex-col items-end gap-1 shrink-0">
-                                    ${renderBadge(item.computedStatus)}
-                                </div>
+                                <div class="flex flex-col items-end gap-1 shrink-0">${renderBadge(item.computedStatus)}</div>
                             </div>
+                            ${item.proposer_name ? `<div class="text-[11px] font-mono text-amber-300">Pengaju: ${escapeHtml(item.proposer_name)} (${escapeHtml(item.proposer_organization || '-')})</div>` : ''}
                             <p class="text-xs text-slate-300 whitespace-pre-line">${escapeHtml(item.description)}</p>
                             ${mediaHtml}
                             <div class="text-[11px] font-mono text-cyan-300/90 space-y-0.5 pt-1">
@@ -878,12 +800,12 @@
 
                         <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex flex-wrap gap-1.5">
-                                <a href="voting.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 font-semibold">Vote</a>
-                                <a href="kesimpulan.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Hasil</a>
+                                <a href="index.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 font-semibold">Vote</a>
+                                <a href="berita-acara.html?id=${encodedId}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Berita Acara</a>
                             </div>
                             <div class="flex items-center gap-1">
-                                <button type="button" data-resend-id="${safeId}" class="resend-btn px-2 py-1 rounded text-cyan-300 hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/30 disabled:opacity-50">Kirim Tele</button>
-                                <button type="button" data-delete-id="${safeId}" class="delete-btn px-2 py-1 rounded text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 disabled:opacity-50">Hapus</button>
+                                <button type="button" data-resend-id="${safeId}" class="resend-btn px-2 py-1 rounded text-cyan-300 hover:bg-cyan-500/10">Kirim Tele</button>
+                                <button type="button" data-delete-id="${safeId}" class="delete-btn px-2 py-1 rounded text-rose-400 hover:bg-rose-500/10">Hapus</button>
                             </div>
                         </div>
                     </article>
@@ -896,22 +818,14 @@
                     if (!id || inFlightResendIds.has(id)) return;
                     const target = allSchedules.find((s) => String(s.id) === id);
                     if (!target) return;
-
                     inFlightResendIds.add(id);
                     btn.disabled = true;
-                    const originalText = btn.textContent;
-                    btn.textContent = 'Mengirim...';
                     try {
-                        const res = await dispatchCompactScheduleAnnouncement(target);
-                        if (res.ok) {
-                            setFeedback(`Pengumuman singkat jadwal "${target.title}" berhasil dikirim ke Telegram.`, 'success');
-                        } else {
-                            setFeedback(`Pengumuman Telegram gagal dikirim (${res.reason || 'gagal'}).`, 'warning');
-                        }
+                        const res = await sendTelegramScheduleAnnouncement(target);
+                        setFeedback(res?.ok ? `Pengumuman "${target.title}" terkirim ke Telegram.` : 'Gagal mengirim ke Telegram.', res?.ok ? 'success' : 'warning');
                     } finally {
                         inFlightResendIds.delete(id);
                         btn.disabled = false;
-                        btn.textContent = originalText;
                     }
                 });
             });
@@ -921,59 +835,22 @@
                     const id = String(btn.getAttribute('data-delete-id') || '');
                     if (!id || inFlightDeleteIds.has(id)) return;
                     if (!confirm('Hapus jadwal beserta materi dan data suara terkait?')) return;
-
                     inFlightDeleteIds.add(id);
                     btn.disabled = true;
-
                     try {
-                        const attachedMaterials = materialsByScheduleId.get(id) || [];
-                        const storagePaths = attachedMaterials
-                            .map((m) => m.storage_path)
-                            .filter(Boolean);
-
-                        if (storagePaths.length > 0) {
-                            await supabase.storage.from(MATERIAL_BUCKET).remove(storagePaths);
-                        }
-
-                        const { error } = await executeWithNetworkRetry(() =>
-                            supabase.from('voting_schedules').delete().eq('id', id)
-                        );
+                        const { error } = await executeWithNetworkRetry(() => supabase.from('voting_schedules').delete().eq('id', id));
                         if (error) {
-                            btn.disabled = false;
                             setFeedback('Gagal menghapus: ' + error.message, 'error');
                         } else {
-                            if (lastSavedSchedule && String(lastSavedSchedule.id) === id) {
-                                lastSavedSchedule = null;
-                                sendTelegramBtn.disabled = true;
-                            }
-                            setFeedback('Jadwal dan materi terkait berhasil dihapus.', 'success');
+                            setFeedback('Jadwal berhasil dihapus.', 'success');
                             await loadSchedules();
                         }
-                    } catch (delErr) {
-                        btn.disabled = false;
-                        setFeedback('Gagal menghapus: ' + (delErr?.message || 'Koneksi terputus'), 'error');
                     } finally {
                         inFlightDeleteIds.delete(id);
+                        btn.disabled = false;
                     }
                 });
             });
-        }
-
-        async function dispatchCompactScheduleAnnouncement(scheduleRecord) {
-            const compactPayload = {
-                id: scheduleRecord.id,
-                title: scheduleRecord.title,
-                start_time: scheduleRecord.start_time,
-                end_time: scheduleRecord.end_time,
-                reward_amount: scheduleRecord.reward_amount
-            };
-
-            let result = await sendTelegramScheduleAnnouncement(compactPayload);
-            if (!result?.ok) {
-                await new Promise((r) => setTimeout(r, 700));
-                result = await sendTelegramScheduleAnnouncement(compactPayload);
-            }
-            return result;
         }
 
         async function loadSchedules() {
@@ -981,17 +858,12 @@
             isLoading = true;
             try {
                 const [schedRes, matRes] = await Promise.all([
-                    executeWithNetworkRetry(() =>
-                        supabase.from('voting_schedules').select('*').order('start_time', { ascending: true })
-                    ),
-                    executeWithNetworkRetry(() =>
-                        supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true })
-                    )
+                    executeWithNetworkRetry(() => supabase.from('voting_schedules').select('*').order('start_time', { ascending: true })),
+                    executeWithNetworkRetry(() => supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true }))
                 ]);
 
                 if (schedRes.error) {
                     scheduleCounter.textContent = 'Error memuat jadwal';
-                    scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(schedRes.error.message)}</div>`;
                     return;
                 }
 
@@ -1003,25 +875,26 @@
                         grouped.get(key).push(mat);
                     }
                 }
-
                 allSchedules = schedRes.data || [];
                 materialsByScheduleId = grouped;
-
-                await enforceEndedTopicsRetention(allSchedules);
                 renderSchedules();
-            } catch (loadErr) {
-                scheduleCounter.textContent = 'Gangguan koneksi database';
-                scheduleList.innerHTML = `<div class="col-span-full text-rose-400 text-xs">${escapeHtml(loadErr?.message || 'Failed to fetch')}</div>`;
             } finally {
                 isLoading = false;
             }
         }
 
+        // =========================================================================
+        // 4. SIMPAN JADWAL & SINKRONISASI OTOMATIS PENGAJUAN -> JADWAL -> BERITA ACARA
+        // =========================================================================
         scheduleForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isSubmitting) return;
 
             const title = titleInput.value.trim();
+            const category = categoryInput.value.trim() || 'Tata Kelola Global';
+            const votingFeePi = parseFloat(votingFeeInput.value) || 0;
+            const votingObjective = objectiveInput.value.trim() || null;
+            const votingSubjectDetail = subjectDetailInput.value.trim() || null;
             const description = descriptionInput.value.trim();
             const startRaw = startTimeInput.value.trim();
             const endRaw = endTimeInput.value.trim();
@@ -1031,242 +904,161 @@
             const extraLink = materialLinkInput.value.trim() || null;
             const extraLinkTitle = materialLinkTitleInput.value.trim() || null;
 
-            if (!title) {
-                titleInput.focus();
-                setFeedback('Kolom Tema / Judul Agenda Voting wajib diisi.', 'error');
-                return;
-            }
-            if (!description) {
-                descriptionInput.focus();
-                setFeedback('Kolom Ringkasan / Deskripsi Pokok Materi wajib diisi.', 'error');
-                return;
-            }
-            if (!startRaw) {
-                startTimeInput.focus();
-                setFeedback('Kolom Waktu Mulai wajib diisi.', 'error');
-                return;
-            }
-            if (!endRaw) {
-                endTimeInput.focus();
-                setFeedback('Kolom Waktu Selesai wajib diisi.', 'error');
-                return;
-            }
-            if (!rewardRaw || !Number.isFinite(rewardVal) || rewardVal <= 0) {
-                rewardInput.focus();
-                setFeedback('Kolom Reward per Partisipan wajib diisi manual dengan nilai lebih dari 0.', 'error');
+            const proposerName = schedProposerNameInput.value.trim() || activeApprovedProposal?.proposer_name || null;
+            const proposerOrg = schedProposerOrgInput.value.trim() || activeApprovedProposal?.proposer_organization || null;
+            const proposerRole = schedProposerRoleInput.value.trim() || activeApprovedProposal?.proposer_role_title || null;
+
+            if (!title || !description || !startRaw || !endRaw || !rewardRaw || !Number.isFinite(rewardVal) || rewardVal <= 0) {
+                setFeedback('Pastikan Judul, Deskripsi, Waktu Mulai, Waktu Selesai, dan Reward (> 0) telah diisi lengkap.', 'error');
                 return;
             }
 
             const startDate = new Date(startRaw);
             const endDate = new Date(endRaw);
-
             if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
-                endTimeInput.focus();
                 setFeedback('Waktu selesai harus lebih akhir dari waktu mulai.', 'error');
-                return;
-            }
-
-            if (!isValidHttpUrl(docUrl) || !isValidHttpUrl(extraLink)) {
-                setFeedback('Semua link pendukung wajib diawali http:// atau https://.', 'error');
-                return;
-            }
-
-            const currentOpenCount = allSchedules.filter((item) => {
-                const st = getScheduleStatus(item.start_time, item.end_time);
-                return st === 'ACTIVE' || st === 'UPCOMING';
-            }).length;
-
-            if (currentOpenCount >= ACTIVE_TOPIC_MAX_CAPACITY) {
-                setFeedback(`Kapasitas topik aktif/belum mulai penuh (${currentOpenCount}/${ACTIVE_TOPIC_MAX_CAPACITY} termasuk toleransi). Tunggu hingga ada topik selesai atau hapus salah satu topik.`, 'error');
-                return;
-            }
-
-            const imageFile = compressedMediaState.image || (imageFileInput.files && imageFileInput.files[0]) || null;
-            const videoFile = compressedMediaState.video || (videoFileInput.files && videoFileInput.files[0]) || null;
-            const audioFile = compressedMediaState.audio || (audioFileInput.files && audioFileInput.files[0]) || null;
-
-            const mediaFiles = [imageFile, videoFile, audioFile].filter(Boolean);
-            if (mediaFiles.some((f) => f.size > MAX_RAW_MEDIA_BYTES)) {
-                setFeedback('Setiap file lampiran maksimal 50 MB.', 'error');
                 return;
             }
 
             isSubmitting = true;
             saveScheduleBtn.disabled = true;
-            sendTelegramBtn.disabled = true;
-            saveScheduleBtn.textContent = 'Menyimpan...';
-            setFeedback('Memproses dan menyimpan jadwal voting...', 'info');
+            saveScheduleBtn.textContent = 'Menyimpan & Menghubungkan...';
 
-            const preparedSchedule = prepareSchedulePayload({
-                title,
-                description,
-                startDate,
-                endDate,
-                rewardVal,
-                docUrl
-            });
-
-            let createdSchedule = null;
             try {
-                const { data, error } = await executeWithNetworkRetry(() =>
-                    supabase
-                        .from('voting_schedules')
-                        .insert([preparedSchedule])
-                        .select()
-                        .single()
+                const schedulePayload = {
+                    title: title.replace(/\s+/g, ' ').trim(),
+                    category,
+                    voting_fee_pi: votingFeePi,
+                    voting_objective: votingObjective,
+                    voting_subject_detail: votingSubjectDetail,
+                    description,
+                    start_time: startDate.toISOString(),
+                    end_time: endDate.toISOString(),
+                    reward_amount: Math.round(rewardVal * 10000) / 10000,
+                    document_url: docUrl,
+                    proposal_id: activeApprovedProposal?.id || null,
+                    proposer_name: proposerName,
+                    proposer_organization: proposerOrg,
+                    proposer_role_title: proposerRole,
+                    proposer_country_region: activeApprovedProposal?.proposer_country_region || null,
+                    proposer_contact: activeApprovedProposal?.proposer_contact || null,
+                    proposer_wallet_address: activeApprovedProposal?.proposer_wallet_address || null
+                };
+
+                const { data: createdSchedule, error } = await executeWithNetworkRetry(() =>
+                    supabase.from('voting_schedules').insert([schedulePayload]).select().single()
                 );
 
-                if (error || !data) {
-                    throw new Error(error?.message || 'Gagal menyimpan data jadwal ke server.');
+                if (error || !createdSchedule) {
+                    throw new Error(error?.message || 'Gagal menyimpan jadwal.');
                 }
-                createdSchedule = data;
-            } catch (insertErr) {
-                isSubmitting = false;
-                saveScheduleBtn.disabled = false;
-                saveScheduleBtn.textContent = 'Simpan Jadwal';
-                setFeedback('Gagal menyimpan jadwal: ' + (insertErr?.message || 'Terjadi kesalahan jaringan.'), 'error');
-                return;
-            }
 
-            const materialRows = [{
-                schedule_id: createdSchedule.id,
-                material_type: 'DESCRIPTION',
-                title: 'Deskripsi Pokok Materi',
-                content_text: preparedSchedule.description,
-                media_url: null,
-                storage_path: null,
-                mime_type: 'text/plain',
-                sort_order: 1
-            }];
-
-            if (extraLink) {
-                materialRows.push({
+                // Kumpulkan materi (termasuk lampiran terkompresi dari pengaju jika ada)
+                const materialRows = [{
                     schedule_id: createdSchedule.id,
-                    material_type: 'LINK',
-                    title: extraLinkTitle || 'Tautan Materi',
-                    content_text: null,
-                    media_url: extraLink,
+                    material_type: 'DESCRIPTION',
+                    title: 'Deskripsi Pokok Materi',
+                    content_text: description,
+                    media_url: null,
                     storage_path: null,
-                    mime_type: 'text/uri-list',
-                    sort_order: 2
-                });
-            }
+                    mime_type: 'text/plain',
+                    sort_order: 1
+                }];
 
-            const uploadedPaths = [];
-            try {
+                if (extraLink) {
+                    materialRows.push({
+                        schedule_id: createdSchedule.id,
+                        material_type: 'LINK',
+                        title: extraLinkTitle || 'Tautan Materi',
+                        content_text: null,
+                        media_url: extraLink,
+                        storage_path: null,
+                        mime_type: 'text/uri-list',
+                        sort_order: 2
+                    });
+                }
+
+                // Transfer lampiran media dari pengajuan yang di-approve
+                if (activeApprovedProposal && Array.isArray(activeApprovedProposal.attachments_json)) {
+                    activeApprovedProposal.attachments_json.forEach((att, idx) => {
+                        if (att.media_url) {
+                            materialRows.push({
+                                schedule_id: createdSchedule.id,
+                                material_type: att.material_type,
+                                title: att.title || `Lampiran ${att.material_type}`,
+                                content_text: null,
+                                media_url: att.media_url,
+                                storage_path: att.storage_path || null,
+                                mime_type: att.mime_type || null,
+                                sort_order: 10 + idx
+                            });
+                        }
+                    });
+                }
+
+                // Upload file baru yang ditambahkan Admin langsung (jika ada)
+                const imageFile = compressedMediaState.image || (imageFileInput.files && imageFileInput.files[0]) || null;
+                const videoFile = compressedMediaState.video || (videoFileInput.files && videoFileInput.files[0]) || null;
+                const audioFile = compressedMediaState.audio || (audioFileInput.files && audioFileInput.files[0]) || null;
+
                 if (imageFile) {
-                    const uploaded = await uploadMediaFile(createdSchedule.id, 'IMAGE', imageFile);
-                    if (uploaded.storagePath) uploadedPaths.push(uploaded.storagePath);
-                    materialRows.push({
-                        schedule_id: createdSchedule.id,
-                        material_type: 'IMAGE',
-                        title: imageFile.name,
-                        content_text: null,
-                        media_url: uploaded.publicUrl,
-                        storage_path: uploaded.storagePath,
-                        mime_type: uploaded.mimeType,
-                        sort_order: 3
-                    });
+                    const up = await uploadMediaFile(createdSchedule.id, 'IMAGE', imageFile);
+                    materialRows.push({ schedule_id: createdSchedule.id, material_type: 'IMAGE', title: imageFile.name, media_url: up.publicUrl, storage_path: up.storagePath, mime_type: up.mimeType, sort_order: 20 });
                 }
-
                 if (videoFile) {
-                    const uploaded = await uploadMediaFile(createdSchedule.id, 'VIDEO', videoFile);
-                    if (uploaded.storagePath) uploadedPaths.push(uploaded.storagePath);
-                    materialRows.push({
-                        schedule_id: createdSchedule.id,
-                        material_type: 'VIDEO',
-                        title: videoFile.name,
-                        content_text: null,
-                        media_url: uploaded.publicUrl,
-                        storage_path: uploaded.storagePath,
-                        mime_type: uploaded.mimeType,
-                        sort_order: 4
-                    });
+                    const up = await uploadMediaFile(createdSchedule.id, 'VIDEO', videoFile);
+                    materialRows.push({ schedule_id: createdSchedule.id, material_type: 'VIDEO', title: videoFile.name, media_url: up.publicUrl, storage_path: up.storagePath, mime_type: up.mimeType, sort_order: 21 });
                 }
-
                 if (audioFile) {
-                    const uploaded = await uploadMediaFile(createdSchedule.id, 'AUDIO', audioFile);
-                    if (uploaded.storagePath) uploadedPaths.push(uploaded.storagePath);
-                    materialRows.push({
-                        schedule_id: createdSchedule.id,
-                        material_type: 'AUDIO',
-                        title: audioFile.name,
-                        content_text: null,
-                        media_url: uploaded.publicUrl,
-                        storage_path: uploaded.storagePath,
-                        mime_type: uploaded.mimeType,
-                        sort_order: 5
-                    });
+                    const up = await uploadMediaFile(createdSchedule.id, 'AUDIO', audioFile);
+                    materialRows.push({ schedule_id: createdSchedule.id, material_type: 'AUDIO', title: audioFile.name, media_url: up.publicUrl, storage_path: up.storagePath, mime_type: up.mimeType, sort_order: 22 });
                 }
 
-                const { error: matError } = await executeWithNetworkRetry(() =>
-                    supabase
-                        .from('schedule_materials')
-                        .insert(materialRows)
-                );
+                await executeWithNetworkRetry(() => supabase.from('schedule_materials').insert(materialRows));
 
-                if (matError) {
-                    throw new Error(`Gagal menyimpan data materi: ${matError.message}`);
+                // Tandai pengajuan sebagai APPROVED & hubungkan ID jadwal
+                if (activeApprovedProposal) {
+                    await supabase
+                        .from('voting_proposals')
+                        .update({
+                            approval_status: 'APPROVED',
+                            approved_by: getAdminSession()?.username || 'admin',
+                            approved_at: new Date().toISOString(),
+                            linked_schedule_id: createdSchedule.id
+                        })
+                        .eq('id', activeApprovedProposal.id);
                 }
-            } catch (mediaErr) {
-                if (uploadedPaths.length > 0) {
-                    await supabase.storage.from(MATERIAL_BUCKET).remove(uploadedPaths).catch(() => {});
-                }
-                await supabase.from('voting_schedules').delete().eq('id', createdSchedule.id).catch(() => {});
+
+                activeApprovedProposal = null;
+                document.getElementById('approvedProposalContextBanner').classList.add('hidden');
+                document.getElementById('preattachedProposalMediaBox').classList.add('hidden');
+
+                lastSavedSchedule = { ...createdSchedule };
+                sendTelegramBtn.disabled = false;
+                scheduleForm.reset();
+                resetMediaPreviews();
+
+                await Promise.all([loadSchedules(), loadPendingProposals()]);
+                setFeedback('Jadwal berhasil disimpan & terhubung otomatis ke Bilik Suara serta Berita Acara!', 'success');
+            } catch (err) {
+                setFeedback(`Gagal menyimpan: ${err.message}`, 'error');
+            } finally {
                 isSubmitting = false;
                 saveScheduleBtn.disabled = false;
                 saveScheduleBtn.textContent = 'Simpan Jadwal';
-                setFeedback(mediaErr.message || 'Gagal memproses lampiran materi.', 'error');
-                return;
-            }
-
-            isSubmitting = false;
-            saveScheduleBtn.disabled = false;
-            saveScheduleBtn.textContent = 'Simpan Jadwal';
-
-            materialsByScheduleId.set(String(createdSchedule.id), materialRows);
-            lastSavedSchedule = { ...createdSchedule };
-            sendTelegramBtn.disabled = false;
-
-            scheduleForm.reset();
-            resetMediaPreviews();
-            await loadSchedules();
-
-            const afterOpenCount = allSchedules.filter((item) => {
-                const st = getScheduleStatus(item.start_time, item.end_time);
-                return st === 'ACTIVE' || st === 'UPCOMING';
-            }).length;
-
-            if (afterOpenCount > ACTIVE_TOPIC_BASE_LIMIT) {
-                setFeedback(`Jadwal berhasil disimpan (masuk kuota toleransi ${afterOpenCount}/${ACTIVE_TOPIC_MAX_CAPACITY}). Klik "Kirim ke Tele" untuk mengumumkan jadwal.`, 'warning');
-            } else {
-                setFeedback('Jadwal & lampiran berhasil disimpan. Klik "Kirim ke Tele" untuk mengirim pengumuman singkat jadwal voting.', 'success');
             }
         });
 
         sendTelegramBtn.addEventListener('click', async () => {
             if (!lastSavedSchedule || isSendingTelegram) return;
-
             isSendingTelegram = true;
             sendTelegramBtn.disabled = true;
-            const originalLabel = sendTelegramBtn.textContent;
-            sendTelegramBtn.textContent = 'Mengirim ke Tele...';
-            setFeedback('Mengirim pengumuman singkat jadwal voting ke Telegram...', 'info');
-
             try {
-                const teleResult = await dispatchCompactScheduleAnnouncement(lastSavedSchedule);
-                if (teleResult?.ok) {
-                    setFeedback(`Pengumuman singkat jadwal "${lastSavedSchedule.title}" berhasil dikirim ke Telegram.`, 'success');
-                } else {
-                    sendTelegramBtn.disabled = false;
-                    setFeedback(`Pengumuman Telegram gagal dikirim (${teleResult?.reason || 'gangguan koneksi'}). Silakan klik "Kirim ke Tele" lagi.`, 'warning');
-                }
-            } catch (err) {
-                sendTelegramBtn.disabled = false;
-                setFeedback(`Terjadi kendala pengiriman Telegram: ${err?.message || 'gagal'}.`, 'error');
+                const res = await sendTelegramScheduleAnnouncement(lastSavedSchedule);
+                setFeedback(res?.ok ? 'Pengumuman jadwal terkirim ke Telegram.' : 'Gagal kirim ke Telegram.', res?.ok ? 'success' : 'warning');
             } finally {
                 isSendingTelegram = false;
-                sendTelegramBtn.textContent = originalLabel;
+                sendTelegramBtn.disabled = false;
             }
         });
 
@@ -1281,56 +1073,29 @@
             });
         });
 
-        btnLangId.addEventListener('click', () => {
-            setLang('id');
-            applySafeTranslations();
-            syncLangButtons();
-            renderSchedules();
-            updateClock();
-        });
+        btnLangId.addEventListener('click', () => { setLang('id'); applySafeTranslations(); renderSchedules(); });
+        btnLangEn.addEventListener('click', () => { setLang('en'); applySafeTranslations(); renderSchedules(); });
 
-        btnLangEn.addEventListener('click', () => {
-            setLang('en');
-            applySafeTranslations();
-            syncLangButtons();
-            renderSchedules();
-            updateClock();
-        });
-
-        const unsubscribeSchedules = subscribeTableChanges('rt-jadwal-page', 'voting_schedules', () => {
-            loadSchedules();
-        });
-        const unsubscribeMaterials = subscribeTableChanges('rt-jadwal-materials', 'schedule_materials', () => {
-            loadSchedules();
-        });
-
-        const clockInterval = setInterval(updateClock, 1000);
-        const statusInterval = setInterval(async () => {
-            await enforceEndedTopicsRetention(allSchedules);
-            renderSchedules();
-        }, 15000);
-
-        function cleanup() {
-            clearInterval(clockInterval);
-            clearInterval(statusInterval);
-            clearObjectUrls();
-            if (typeof unsubscribeSchedules === 'function') {
-                unsubscribeSchedules();
-            }
-            if (typeof unsubscribeMaterials === 'function') {
-                unsubscribeMaterials();
-            }
+        function updateClock() {
+            liveClock.textContent = new Date().toLocaleString(getLang() === 'id' ? 'id-ID' : 'en-US', { dateStyle: 'medium', timeStyle: 'medium' });
         }
 
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') loadSchedules();
+        const unsubProposals = subscribeTableChanges('rt-jadwal-proposals', 'voting_proposals', loadPendingProposals);
+        const unsubSchedules = subscribeTableChanges('rt-jadwal-page', 'voting_schedules', loadSchedules);
+        const unsubMaterials = subscribeTableChanges('rt-jadwal-materials', 'schedule_materials', loadSchedules);
+
+        const clockInterval = setInterval(updateClock, 1000);
+        window.addEventListener('beforeunload', () => {
+            clearInterval(clockInterval);
+            clearObjectUrls();
+            unsubProposals();
+            unsubSchedules();
+            unsubMaterials();
         });
-        window.addEventListener('focus', loadSchedules);
-        window.addEventListener('beforeunload', cleanup);
 
         applySafeTranslations();
-        syncLangButtons();
         updateClock();
+        loadPendingProposals();
         loadSchedules();
     </script>
 </body>
