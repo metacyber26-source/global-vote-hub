@@ -23,46 +23,18 @@
         };
     </script>
     <style>
-        /* Mode Cetak Native Browser & Ekspor PDF Resmi */
         @media print {
             .no-print { display: none !important; }
-            body {
-                background: #ffffff !important;
-                color: #0f172a !important;
-                margin: 0 !important;
-                padding: 0 !important;
-            }
-            main {
-                max-width: 100% !important;
-                padding: 0 !important;
-            }
-            .print-sheet {
-                background: #ffffff !important;
-                color: #0f172a !important;
-                border: none !important;
-                box-shadow: none !important;
-                padding: 12mm 14mm !important;
-            }
-            .print-sheet * {
-                border-color: #cbd5e1 !important;
-            }
+            body { background: #ffffff !important; color: #0f172a !important; margin: 0 !important; padding: 0 !important; }
+            main { max-width: 100% !important; padding: 0 !important; }
+            .print-sheet { background: #ffffff !important; color: #0f172a !important; border: none !important; box-shadow: none !important; padding: 12mm 14mm !important; }
+            .print-sheet * { border-color: #cbd5e1 !important; }
             .print-dark-text { color: #0f172a !important; }
             .print-muted-text { color: #475569 !important; }
             .print-accent-red { color: #991b1b !important; }
-            .print-table-head {
-                background-color: #1e293b !important;
-                color: #ffffff !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-            .print-card-bg {
-                background-color: #f8fafc !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
+            .print-table-head { background-color: #1e293b !important; color: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .print-card-bg { background-color: #f8fafc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
-
-        /* Kelas sementara saat html2pdf merender PDF langsung di Chrome */
         .pdf-export-mode {
             background: #ffffff !important;
             color: #0f172a !important;
@@ -74,43 +46,25 @@
         .pdf-export-mode .print-dark-text { color: #0f172a !important; }
         .pdf-export-mode .print-muted-text { color: #475569 !important; }
         .pdf-export-mode .print-accent-red { color: #991b1b !important; }
-        .pdf-export-mode .print-table-head {
-            background-color: #1e293b !important;
-            color: #ffffff !important;
-        }
-        .pdf-export-mode .print-card-bg {
-            background-color: #f8fafc !important;
-            border-color: #cbd5e1 !important;
-        }
-        .pdf-export-mode table,
-        .pdf-export-mode td,
-        .pdf-export-mode th {
-            border-color: #cbd5e1 !important;
-        }
-        .pdf-export-mode tbody tr {
-            background-color: #ffffff !important;
-        }
-        .pdf-export-mode tbody tr:nth-child(even) {
-            background-color: #f8fafc !important;
-        }
+        .pdf-export-mode .print-table-head { background-color: #1e293b !important; color: #ffffff !important; }
+        .pdf-export-mode .print-card-bg { background-color: #f8fafc !important; border-color: #cbd5e1 !important; }
+        .pdf-export-mode table, .pdf-export-mode td, .pdf-export-mode th { border-color: #cbd5e1 !important; }
+        .pdf-export-mode tbody tr { background-color: #ffffff !important; }
+        .pdf-export-mode tbody tr:nth-child(even) { background-color: #f8fafc !important; }
     </style>
 </head>
 <body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
-    <!-- Toast Notification -->
     <div id="toastBanner" role="status" aria-live="polite"
         class="no-print fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900/95 border border-cyan-500/50 text-cyan-200 text-xs font-semibold shadow-2xl backdrop-blur transition-all">
         <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
         <span id="toastMessage">Link disalin</span>
     </div>
 
-    <!-- Top Navigation Bar -->
     <header class="no-print sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
         <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
                 <span class="h-2.5 w-2.5 rounded-full bg-neoncyan"></span>
-                <div>
-                    <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_minutes">Global Vote Hub — Berita Acara</span>
-                </div>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_minutes">Global Vote Hub — Berita Acara</span>
             </div>
             <div class="flex items-center gap-2 text-xs">
                 <button type="button" id="btnLangId" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold transition">ID</button>
@@ -121,7 +75,6 @@
     </header>
 
     <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
-        <!-- Control Bar: Schedule Selector & Chrome Share / PDF Actions -->
         <section class="no-print bg-cybercard border border-cyberborder rounded-2xl p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
             <div class="flex-1">
                 <label for="scheduleSelect" class="block text-xs font-semibold text-cyan-300 mb-1.5" data-i18n="select_schedule">
@@ -134,11 +87,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" id="shareLinkBtn"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition"
-                    title="Bagikan tautan langsung di Chrome">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                    </svg>
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition">
                     <span id="labelShareBtn">Bagikan Link</span>
                 </button>
                 <button type="button" id="copyMinutesBtn"
@@ -147,22 +96,16 @@
                 </button>
                 <button type="button" id="downloadPdfBtn"
                     class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:opacity-95 text-white text-xs font-bold shadow-lg shadow-cyan-950/50 transition">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
                     <span id="labelDownloadPdf">Download PDF</span>
                 </button>
                 <button type="button" id="printMinutesBtn"
-                    class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-semibold transition"
-                    title="Dialog Cetak Chrome">
+                    class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-semibold transition">
                     <span id="labelPrintBtn">Cetak</span>
                 </button>
             </div>
         </section>
 
-        <!-- Official Minutes Document Sheet -->
         <article id="minutesSheet" class="print-sheet bg-cybercard border border-cyberborder rounded-2xl p-6 sm:p-10 space-y-6">
-            <!-- Header Classification & Official Document Title -->
             <div class="text-center border-b border-slate-700 pb-5 space-y-1.5">
                 <div id="docClassification" class="print-accent-red text-[11px] font-bold uppercase tracking-[0.18em] text-rose-400">
                     OFFICIAL RECORD — GLOBAL VOTE HUB VERIFIED LEDGER
@@ -170,9 +113,7 @@
                 <h1 id="docMainHeading" class="print-dark-text text-xl sm:text-2xl font-extrabold tracking-wide text-white uppercase">
                     BERITA ACARA HASIL PEMUNGUTAN SUARA
                 </h1>
-                <div id="baTitle" class="print-dark-text text-base sm:text-lg font-bold text-cyan-300">
-                    -
-                </div>
+                <div id="baTitle" class="print-dark-text text-base sm:text-lg font-bold text-cyan-300">-</div>
                 <div class="flex flex-wrap items-center justify-center gap-2 text-xs font-mono pt-1">
                     <span id="baDocNumber" class="print-muted-text text-slate-400">Nomor: -</span>
                     <span class="print-muted-text text-slate-600">|</span>
@@ -182,12 +123,18 @@
                 </div>
             </div>
 
-            <!-- Formal Opening Preamble Paragraph -->
             <p id="baPreamble" class="print-dark-text text-sm text-slate-200 leading-relaxed text-justify">
                 Memuat narasi pembukaan berita acara...
             </p>
 
-            <!-- Topic / Description Box -->
+            <!-- Identitas Pengaju Voting (Terhubung otomatis dari Form Pengajuan & Jadwal) -->
+            <div id="baProposerCard" class="hidden print-card-bg bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2">
+                <h2 id="secProposerTitle" class="print-dark-text text-xs font-bold uppercase tracking-wider text-amber-300">
+                    Identitas Pemrakarsa / Pengaju Voting
+                </h2>
+                <div id="baProposerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs print-dark-text text-slate-200"></div>
+            </div>
+
             <div class="space-y-1.5">
                 <h2 id="secTopicTitle" class="print-dark-text text-xs font-bold uppercase tracking-wider text-purple-300">
                     Deskripsi &amp; Ruang Lingkup Pemungutan Suara
@@ -197,7 +144,6 @@
                 </p>
             </div>
 
-            <!-- Section I: Structured Recapitulation Table (Matches Official Minutes Format) -->
             <div class="space-y-2.5">
                 <h2 id="secRecapTitle" class="print-dark-text text-xs sm:text-sm font-extrabold uppercase tracking-wider text-cyan-300">
                     I. RINGKASAN REKAPITULASI SUARA
@@ -210,14 +156,11 @@
                                 <th id="thResult" class="py-2.5 px-4 font-bold w-3/5">Keterangan / Hasil</th>
                             </tr>
                         </thead>
-                        <tbody id="recapSummaryBody" class="divide-y divide-slate-800 bg-slate-900/50">
-                            <!-- Populated dynamically -->
-                        </tbody>
+                        <tbody id="recapSummaryBody" class="divide-y divide-slate-800 bg-slate-900/50"></tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- Section II: Detailed Audit Log Table -->
             <div class="space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 id="secLogTitle" class="print-dark-text text-xs sm:text-sm font-extrabold uppercase tracking-wider text-cyan-300">
@@ -244,7 +187,6 @@
                 </div>
             </div>
 
-            <!-- Section III: Closing & Official Sign-Off -->
             <div class="space-y-4 pt-2">
                 <h2 id="secClosingTitle" class="print-dark-text text-xs sm:text-sm font-extrabold uppercase tracking-wider text-cyan-300">
                     III. PENUTUP DAN PENGESAHAN
@@ -256,8 +198,8 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-6 text-center text-xs sm:text-sm">
                     <div class="space-y-16">
                         <div>
-                            <div id="signLeftHeader" class="print-muted-text text-slate-400">Mengetahui,</div>
-                            <div id="signLeftRole" class="print-dark-text font-bold text-white mt-0.5">Pimpinan / Komite Tata Kelola Global</div>
+                            <div id="signLeftHeader" class="print-muted-text text-slate-400">Mengetahui / Pemrakarsa,</div>
+                            <div id="signLeftRole" class="print-dark-text font-bold text-white mt-0.5">Pimpinan / Pengaju Voting</div>
                         </div>
                         <div>
                             <div id="signLeftName" class="print-dark-text font-bold text-slate-200 border-t border-slate-600 inline-block px-8 pt-1.5">
@@ -272,14 +214,13 @@
                         </div>
                         <div>
                             <div id="signRightName" class="print-dark-text font-bold text-slate-200 border-t border-slate-600 inline-block px-8 pt-1.5">
-                                [Nama Lengkap / Registrar]
+                                Global Vote Hub Registrar
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Document Footer -->
             <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 print-muted-text">
                 <span id="baFooterLeft">Global Vote Hub — Official Minutes</span>
                 <span id="baGeneratedAt">Dicetak: -</span>
@@ -325,10 +266,6 @@
                 generatingPdf: 'Menyiapkan PDF...',
                 printBtn: 'Cetak',
                 closingText: 'Demikian Berita Acara Pemungutan Suara ini dibuat dengan sebenar-benarnya berdasarkan data hasil pencatatan sistem Global Vote Hub yang sah untuk dapat dipergunakan sebagaimana mestinya.',
-                signLeftHeader: 'Mengetahui,',
-                signLeftRole: 'Pimpinan / Komite Tata Kelola Global',
-                signRightHeader: 'Dibuat oleh,',
-                signRightRole: 'Panitia / Pencatat Hasil Voting',
                 emptyVotes: 'Belum ada suara masuk pada jadwal voting ini.',
                 linkCopied: 'Tautan berita acara berhasil disalin ke clipboard Chrome.',
                 pdfDownloaded: 'Berkas PDF Berita Acara berhasil diunduh.'
@@ -355,10 +292,6 @@
                 generatingPdf: 'Generating PDF...',
                 printBtn: 'Print',
                 closingText: 'Thus, these Official Minutes of Voting Results are truthfully executed based on validated records in the Global Vote Hub system for all lawful and governance purposes.',
-                signLeftHeader: 'Acknowledged by,',
-                signLeftRole: 'Chairperson / Global Governance Committee',
-                signRightHeader: 'Prepared by,',
-                signRightRole: 'Committee / Official Vote Registrar',
                 emptyVotes: 'No votes have been recorded for this schedule yet.',
                 linkCopied: 'Minutes share link copied to clipboard.',
                 pdfDownloaded: 'Official Minutes PDF downloaded.'
@@ -373,23 +306,10 @@
             banner.classList.remove('hidden');
             banner.classList.add('flex');
             if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                banner.classList.add('hidden');
-                banner.classList.remove('flex');
-            }, 3200);
+            toastTimer = setTimeout(() => { banner.classList.add('hidden'); banner.classList.remove('flex'); }, 3200);
         }
 
         function syncLanguageButtons() {
-            const btnId = document.getElementById('btnLangId');
-            const btnEn = document.getElementById('btnLangEn');
-            if (currentLang === 'id') {
-                btnId.className = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold transition';
-                btnEn.className = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold transition';
-            } else {
-                btnEn.className = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold transition';
-                btnId.className = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold transition';
-            }
-
             const d = DICT[currentLang];
             document.getElementById('docClassification').textContent = d.docClassification;
             document.getElementById('docMainHeading').textContent = d.docMainHeading;
@@ -411,27 +331,10 @@
             document.getElementById('labelDownloadPdf').textContent = d.downloadPdf;
             document.getElementById('labelPrintBtn').textContent = d.printBtn;
             document.getElementById('baClosingText').textContent = d.closingText;
-            document.getElementById('signLeftHeader').textContent = d.signLeftHeader;
-            document.getElementById('signLeftRole').textContent = d.signLeftRole;
-            document.getElementById('signRightHeader').textContent = d.signRightHeader;
-            document.getElementById('signRightRole').textContent = d.signRightRole;
         }
 
-        function computeVerdict(agreeCount, disagreeCount, netScore, customBreakdown) {
-            const customKeys = Object.keys(customBreakdown);
-            if (customKeys.length > 0 && agreeCount === 0 && disagreeCount === 0) {
-                const sorted = customKeys.sort((a, b) => customBreakdown[b] - customBreakdown[a]);
-                if (sorted.length > 1 && customBreakdown[sorted[0]] === customBreakdown[sorted[1]]) {
-                    return currentLang === 'en' ? 'TIED / RUNOFF REQUIRED' : 'IMBANG / PUTARAN ULANG';
-                }
-                return currentLang === 'en'
-                    ? `SELECTED OPTION: ${sorted[0].toUpperCase()}`
-                    : `OPSI TERPILIH: ${sorted[0].toUpperCase()}`;
-            }
-
-            if (agreeCount === 0 && disagreeCount === 0) {
-                return currentLang === 'en' ? 'ABSTAIN / NO RESOLUTION' : 'ABSTAIN / TANPA KEPUTUSAN';
-            }
+        function computeVerdict(agreeCount, disagreeCount, netScore) {
+            if (agreeCount === 0 && disagreeCount === 0) return currentLang === 'en' ? 'ABSTAIN / NO RESOLUTION' : 'ABSTAIN / TANPA KEPUTUSAN';
             if (netScore > 0) return currentLang === 'en' ? 'APPROVED / RATIFIED' : 'DISETUJUI / DISAHKAN';
             if (netScore < 0) return currentLang === 'en' ? 'REJECTED' : 'DITOLAK';
             return currentLang === 'en' ? 'TIED / DEADLOCK' : 'IMBANG / BUNTU';
@@ -439,57 +342,23 @@
 
         function formatDateParts(dateInput, lang) {
             const dt = new Date(dateInput);
-            if (Number.isNaN(dt.getTime())) {
-                return { dayName: '-', dateStr: '-', monthName: '-', yearStr: '-', fullDateTime: '-' };
-            }
+            if (Number.isNaN(dt.getTime())) return { dayName: '-', dateStr: '-', monthName: '-', yearStr: '-', fullDateTime: '-' };
             const locale = lang === 'en' ? 'en-US' : 'id-ID';
             return {
                 dayName: dt.toLocaleDateString(locale, { weekday: 'long' }),
                 dateStr: String(dt.getDate()).padStart(2, '0'),
                 monthName: dt.toLocaleDateString(locale, { month: 'long' }),
                 yearStr: String(dt.getFullYear()),
-                fullDateTime: dt.toLocaleString(locale, {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit',
-                    hour12: false
-                })
+                fullDateTime: dt.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
             };
         }
 
-        function aggregateDistribution(items, keyName, fallbackLabel) {
-            if (!items.length) return fallbackLabel;
-            const counts = new Map();
-            for (const item of items) {
-                const rawVal = (item[keyName] || '').trim();
-                const label = rawVal || fallbackLabel;
-                counts.set(label, (counts.get(label) || 0) + 1);
-            }
-            const suffix = currentLang === 'en' ? 'participants' : 'peserta';
-            return Array.from(counts.entries())
-                .sort((a, b) => b[1] - a[1])
-                .map(([label, count]) => `${label} (${count} ${suffix})`)
-                .join(', ');
-        }
-
         function buildOfficialDocNumber(schedule) {
-            if (schedule.document_number) return schedule.document_number;
             const dt = new Date(schedule.end_time || schedule.start_time || Date.now());
             const yyyy = dt.getFullYear();
             const mm = String(dt.getMonth() + 1).padStart(2, '0');
             const shortId = String(schedule.id || '0000').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
             return `GVH/BAP/${yyyy}/${mm}/${shortId}`;
-        }
-
-        function updateBrowserUrlState(scheduleId) {
-            if (!scheduleId || !window.history || !window.history.replaceState) return;
-            const url = new URL(window.location.href);
-            url.searchParams.set('id', scheduleId);
-            url.searchParams.set('lang', currentLang);
-            window.history.replaceState({}, '', url.toString());
         }
 
         async function renderMinutes() {
@@ -498,17 +367,9 @@
             activeSchedule = schedules.find(s => String(s.id) === String(id)) || null;
             if (!activeSchedule) return;
 
-            updateBrowserUrlState(activeSchedule.id);
-
             const [votesRes, membersRes] = await Promise.all([
-                supabase
-                    .from('votes')
-                    .select('*')
-                    .eq('schedule_id', activeSchedule.id)
-                    .order('voted_at', { ascending: true }),
-                supabase
-                    .from('members')
-                    .select('*')
+                supabase.from('votes').select('*').eq('schedule_id', activeSchedule.id).order('voted_at', { ascending: true }),
+                supabase.from('members').select('*')
             ]);
 
             if (seq !== renderSequenceId) return;
@@ -518,10 +379,10 @@
                 const mem = memberMap.get(v.member_id) || {};
                 return {
                     ...v,
-                    member_code: mem.member_code || v.voter_code || '-',
-                    full_name: mem.full_name || v.voter_name || 'Global Participant',
-                    region: v.region_snapshot || mem.region || mem.country_code || 'Global / International',
-                    role: v.role_snapshot || mem.role || 'Participant'
+                    member_code: mem.member_code || '-',
+                    full_name: mem.full_name || 'Global Participant',
+                    region: mem.chapter || 'Global / International',
+                    role: mem.governance_role || 'Participant'
                 };
             });
 
@@ -532,91 +393,65 @@
             const netScore = voteLogs.reduce((acc, v) => acc + Number(v.weight_score || 0), 0);
             const avgScore = totalVotes > 0 ? (netScore / totalVotes).toFixed(2) : '0';
 
-            const customBreakdown = {};
-            voteLogs.forEach(v => {
-                const opt = (v.custom_option || '').trim();
-                if (opt) {
-                    customBreakdown[opt] = (customBreakdown[opt] || 0) + 1;
-                }
-            });
-
             const pct = (n) => totalVotes > 0 ? `${Math.round((n / totalVotes) * 100)}%` : '0%';
-            const verdictText = computeVerdict(agreeCount, disagreeCount, netScore, customBreakdown);
+            const verdictText = computeVerdict(agreeCount, disagreeCount, netScore);
 
             const startFmt = formatDateParts(activeSchedule.start_time, currentLang);
             const endFmt = formatDateParts(activeSchedule.end_time, currentLang);
             const nowFmt = formatDateParts(new Date(), currentLang);
             const docNumber = buildOfficialDocNumber(activeSchedule);
-            const sourceLabel = activeSchedule.data_source_label || 'Global Vote Hub Ledger';
 
             document.getElementById('baTitle').textContent = activeSchedule.title;
-            document.getElementById('baDocNumber').textContent =
-                currentLang === 'en' ? `Doc No: ${docNumber}` : `Nomor: ${docNumber}`;
-            document.getElementById('baDataSource').textContent =
-                currentLang === 'en' ? `Data Source: ${sourceLabel}` : `Sumber Data: ${sourceLabel}`;
+            document.getElementById('baDocNumber').textContent = currentLang === 'en' ? `Doc No: ${docNumber}` : `Nomor: ${docNumber}`;
 
             const st = getScheduleStatus(activeSchedule.start_time, activeSchedule.end_time);
-            document.getElementById('baStatus').textContent =
-                st === 'ACTIVE' ? t('status_active') : (st === 'UPCOMING' ? t('status_upcoming') : t('status_ended'));
+            document.getElementById('baStatus').textContent = st === 'ACTIVE' ? t('status_active') : (st === 'UPCOMING' ? t('status_upcoming') : t('status_ended'));
 
-            if (currentLang === 'en') {
-                document.getElementById('baPreamble').textContent =
-                    `On this day, ${nowFmt.dayName}, ${nowFmt.monthName} ${nowFmt.dateStr}, ${nowFmt.yearStr}, an official recapitulation and recording of voting results has been executed regarding the agenda "${activeSchedule.title}", conducted through the Global Vote Hub digital platform during the voting window from ${startFmt.fullDateTime} until ${endFmt.fullDateTime}.`;
+            // Render Identitas Pengaju Voting yang terhubung otomatis
+            const proposerCard = document.getElementById('baProposerCard');
+            const proposerGrid = document.getElementById('baProposerGrid');
+            if (activeSchedule.proposer_name) {
+                proposerCard.classList.remove('hidden');
+                proposerGrid.innerHTML = `
+                    <div><strong>Nama Pengaju:</strong> ${escapeHtml(activeSchedule.proposer_name)}</div>
+                    <div><strong>Organisasi / Proyek:</strong> ${escapeHtml(activeSchedule.proposer_organization || '-')}</div>
+                    <div><strong>Jabatan / Wilayah:</strong> ${escapeHtml(activeSchedule.proposer_role_title || '-')} ${activeSchedule.proposer_country_region ? `(${escapeHtml(activeSchedule.proposer_country_region)})` : ''}</div>
+                    <div><strong>Kontak / Wallet:</strong> <span class="font-mono">${escapeHtml(activeSchedule.proposer_contact || activeSchedule.proposer_wallet_address || '-')}</span></div>
+                `;
+                document.getElementById('signLeftRole').textContent = `${activeSchedule.proposer_role_title || 'Pengaju Voting'} — ${activeSchedule.proposer_organization || ''}`;
+                document.getElementById('signLeftName').textContent = activeSchedule.proposer_name;
             } else {
-                document.getElementById('baPreamble').textContent =
-                    `Pada hari ini, ${nowFmt.dayName} tanggal ${nowFmt.dateStr} bulan ${nowFmt.monthName} tahun ${nowFmt.yearStr}, telah dilakukan rekapitulasi dan pencatatan hasil pemungutan suara (voting) terkait agenda "${activeSchedule.title}" yang dilaksanakan melalui sistem Global Vote Hub pada rentang waktu ${startFmt.fullDateTime} hingga ${endFmt.fullDateTime}.`;
+                proposerCard.classList.add('hidden');
+                document.getElementById('signLeftRole').textContent = activeSchedule.authorized_by_title || 'Pimpinan / Komite Tata Kelola Global';
+                document.getElementById('signLeftName').textContent = activeSchedule.authorized_by_name || '[Nama Lengkap / Perwakilan]';
             }
 
-            document.getElementById('baDescription').textContent = activeSchedule.description || '-';
+            const proposerClause = activeSchedule.proposer_name
+                ? ` atas pengajuan dari ${activeSchedule.proposer_name} (${activeSchedule.proposer_organization || 'Komunitas'})`
+                : '';
 
-            const regionSummary = aggregateDistribution(
-                voteLogs,
-                'region',
-                currentLang === 'en' ? 'Global / International' : 'Global / Internasional'
-            );
-            const roleSummary = aggregateDistribution(
-                voteLogs,
-                'role',
-                currentLang === 'en' ? 'Participant' : 'Peserta Umum'
-            );
+            document.getElementById('baPreamble').textContent = currentLang === 'en'
+                ? `On this day, ${nowFmt.dayName}, ${nowFmt.monthName} ${nowFmt.dateStr}, ${nowFmt.yearStr}, an official recapitulation of voting results has been executed regarding the agenda "${activeSchedule.title}", conducted through Global Vote Hub from ${startFmt.fullDateTime} until ${endFmt.fullDateTime}.`
+                : `Pada hari ini, ${nowFmt.dayName} tanggal ${nowFmt.dateStr} bulan ${nowFmt.monthName} tahun ${nowFmt.yearStr}, telah dilakukan rekapitulasi dan pencatatan hasil pemungutan suara (voting) terkait agenda "${activeSchedule.title}"${proposerClause} yang dilaksanakan melalui sistem Global Vote Hub pada rentang waktu ${startFmt.fullDateTime} hingga ${endFmt.fullDateTime}.`;
 
-            const customSummaryRows = Object.keys(customBreakdown).length > 0
-                ? [[
-                    currentLang === 'en' ? 'Custom Topic Option Breakdown' : 'Distribusi Pilihan Topik Umum',
-                    Object.entries(customBreakdown)
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([k, c]) => `${k}: ${c} (${pct(c)})`)
-                        .join(' | ')
-                ]]
-                : [];
+            const combinedDesc = [
+                activeSchedule.voting_objective ? `Tujuan Voting: ${activeSchedule.voting_objective}` : '',
+                activeSchedule.voting_subject_detail ? `Objek yang Divoting: ${activeSchedule.voting_subject_detail}` : '',
+                activeSchedule.description || '-'
+            ].filter(Boolean).join('\n\n');
+            document.getElementById('baDescription').textContent = combinedDesc;
 
-            const summaryRows = currentLang === 'en'
-                ? [
-                    ['Voting Agenda & Category', `${activeSchedule.title} (${activeSchedule.category || 'Global Governance'})`],
-                    ['Vote Recording Window', `${startFmt.fullDateTime} to ${endFmt.fullDateTime}`],
-                    ['Total Participating Voters', `${totalVotes} Participants (100% of verified ballots)`],
-                    ['"Agree" Votes', `${agreeCount} Votes (${pct(agreeCount)})`],
-                    ['"Neutral / Abstain" Votes', `${neutralCount} Votes (${pct(neutralCount)})`],
-                    ['"Disagree" Votes', `${disagreeCount} Votes (${pct(disagreeCount)})`],
-                    ...customSummaryRows,
-                    ['Accumulated & Average Score', `Net Score: ${netScore > 0 ? `+${netScore}` : netScore} (Avg: ${avgScore})`],
-                    ['Global Voter Distribution', regionSummary],
-                    ['Participant Role Composition', roleSummary],
-                    ['Final Resolution / Verdict', verdictText]
-                ]
-                : [
-                    ['Agenda & Kategori Voting', `${activeSchedule.title} (${activeSchedule.category || 'Tata Kelola Global'})`],
-                    ['Periode Masuknya Suara', `${startFmt.fullDateTime} s.d. ${endFmt.fullDateTime}`],
-                    ['Total Pemilih Berpartisipasi', `${totalVotes} Peserta (100% dari total data sah tercatat)`],
-                    ['Perolehan Suara "Agree" (Setuju)', `${agreeCount} Suara (${pct(agreeCount)})`],
-                    ['Perolehan Suara "Neutral" (Netral)', `${neutralCount} Suara (${pct(neutralCount)})`],
-                    ['Perolehan Suara "Disagree" (Tidak Setuju)', `${disagreeCount} Suara (${pct(disagreeCount)})`],
-                    ...customSummaryRows,
-                    ['Skor Pemungutan Suara', `Total Skor: ${netScore > 0 ? `+${netScore}` : netScore} (Rata-rata: ${avgScore})`],
-                    ['Sebaran Wilayah Pemilih Global', regionSummary],
-                    ['Komposisi Peran (Role)', roleSummary],
-                    ['Keputusan Akhir', verdictText]
-                ];
+            const summaryRows = [
+                ['Agenda & Kategori Voting', `${activeSchedule.title} (${activeSchedule.category || 'Tata Kelola Global'})`],
+                ['Pemrakarsa / Pengaju Voting', activeSchedule.proposer_name ? `${activeSchedule.proposer_name} (${activeSchedule.proposer_organization || '-'})` : 'Komite Global Vote Hub'],
+                ['Periode Masuknya Suara', `${startFmt.fullDateTime} s.d. ${endFmt.fullDateTime}`],
+                ['Total Pemilih Berpartisipasi', `${totalVotes} Peserta`],
+                ['Perolehan Suara "Agree" (Setuju)', `${agreeCount} Suara (${pct(agreeCount)})`],
+                ['Perolehan Suara "Neutral" (Netral)', `${neutralCount} Suara (${pct(neutralCount)})`],
+                ['Perolehan Suara "Disagree" (Tidak Setuju)', `${disagreeCount} Suara (${pct(disagreeCount)})`],
+                ['Skor Pemungutan Suara', `Total Skor: ${netScore > 0 ? `+${netScore}` : netScore} (Rata-rata: ${avgScore})`],
+                ['Keputusan Akhir', verdictText]
+            ];
 
             recapSummaryBody.innerHTML = summaryRows.map(([param, val], index) => {
                 const isVerdict = index === summaryRows.length - 1;
@@ -628,25 +463,9 @@
                 `;
             }).join('');
 
-            if (activeSchedule.authorized_by_title) {
-                document.getElementById('signLeftRole').textContent = activeSchedule.authorized_by_title;
-            }
-            if (activeSchedule.authorized_by_name) {
-                document.getElementById('signLeftName').textContent = activeSchedule.authorized_by_name;
-            }
-            if (activeSchedule.prepared_by_title) {
-                document.getElementById('signRightRole').textContent = activeSchedule.prepared_by_title;
-            }
-            if (activeSchedule.prepared_by_name) {
-                document.getElementById('signRightName').textContent = activeSchedule.prepared_by_name;
-            }
-
-            document.getElementById('baLogCountBadge').textContent =
-                currentLang === 'en' ? `${totalVotes} entries` : `${totalVotes} entri`;
-            document.getElementById('baFooterLeft').textContent =
-                `Global Vote Hub — ${activeSchedule.title}`;
-            document.getElementById('baGeneratedAt').textContent =
-                currentLang === 'en' ? `Generated: ${nowFmt.fullDateTime}` : `Dicetak: ${nowFmt.fullDateTime}`;
+            document.getElementById('baLogCountBadge').textContent = `${totalVotes} entri`;
+            document.getElementById('baFooterLeft').textContent = `Global Vote Hub — ${activeSchedule.title}`;
+            document.getElementById('baGeneratedAt').textContent = `Dicetak: ${nowFmt.fullDateTime}`;
 
             if (!voteLogs.length) {
                 baTableBody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">${escapeHtml(DICT[currentLang].emptyVotes)}</td></tr>`;
@@ -655,8 +474,6 @@
 
             const locale = currentLang === 'en' ? 'en-US' : 'id-ID';
             baTableBody.innerHTML = voteLogs.map((v, idx) => {
-                const choiceDisplay = v.custom_option ? `${v.main_choice} (${v.custom_option})` : v.main_choice;
-                const intensityLabel = currentLang === 'en' ? `Level ${v.intensity_level || 1}` : `Tingkat ${v.intensity_level || 1}`;
                 const scoreNum = Number(v.weight_score || 0);
                 return `
                     <tr>
@@ -664,8 +481,8 @@
                         <td class="py-2 px-3 font-mono text-cyan-300 print-dark-text">${escapeHtml(v.member_code)}</td>
                         <td class="py-2 px-3 text-white print-dark-text">${escapeHtml(v.full_name)}</td>
                         <td class="py-2 px-3 text-slate-300 print-dark-text">${escapeHtml(v.region)} · <span class="text-slate-400 print-muted-text">${escapeHtml(v.role)}</span></td>
-                        <td class="py-2 px-3 font-semibold print-dark-text">${escapeHtml(choiceDisplay)}</td>
-                        <td class="py-2 px-3 print-dark-text">${escapeHtml(intensityLabel)}</td>
+                        <td class="py-2 px-3 font-semibold print-dark-text">${escapeHtml(v.main_choice)}</td>
+                        <td class="py-2 px-3 print-dark-text">Tingkat ${v.intensity_level || 1}</td>
                         <td class="py-2 px-3 font-mono print-dark-text">${scoreNum > 0 ? `+${scoreNum}` : scoreNum}</td>
                         <td class="py-2 px-3 font-mono text-slate-400 print-muted-text">${new Date(v.voted_at).toLocaleString(locale)}</td>
                     </tr>
@@ -675,11 +492,7 @@
 
         async function init() {
             syncLanguageButtons();
-            const { data } = await supabase
-                .from('voting_schedules')
-                .select('*')
-                .order('start_time', { ascending: false });
-
+            const { data } = await supabase.from('voting_schedules').select('*').order('start_time', { ascending: false });
             schedules = data || [];
             const urlId = getScheduleIdFromUrl();
             scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
@@ -690,156 +503,54 @@
             } else if (schedules.length > 0) {
                 scheduleSelect.value = schedules[0].id;
             }
-
             await renderMinutes();
         }
 
-        // 1. Tombol Berbagi Link untuk Chrome (Web Share API + Clipboard Fallback)
         document.getElementById('shareLinkBtn').addEventListener('click', async () => {
             if (!activeSchedule) return;
             const shareUrl = new URL(window.location.href);
             shareUrl.searchParams.set('id', activeSchedule.id);
-            shareUrl.searchParams.set('lang', currentLang);
             const finalUrl = shareUrl.toString();
-
-            const shareData = {
-                title: `Berita Acara — ${activeSchedule.title}`,
-                text: currentLang === 'en'
-                    ? `Official Voting Minutes for "${activeSchedule.title}" on Global Vote Hub`
-                    : `Berita Acara Hasil Pemungutan Suara "${activeSchedule.title}" di Global Vote Hub`,
-                url: finalUrl
-            };
-
-            if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
-                try {
-                    await navigator.share(shareData);
-                    return;
-                } catch (err) {
-                    if (err && err.name === 'AbortError') return;
-                }
+            if (navigator.share) {
+                try { await navigator.share({ title: `Berita Acara — ${activeSchedule.title}`, url: finalUrl }); return; } catch (_) {}
             }
-
-            try {
-                await navigator.clipboard.writeText(finalUrl);
-                showToast(DICT[currentLang].linkCopied);
-            } catch (_) {
-                const tempInput = document.createElement('input');
-                tempInput.value = finalUrl;
-                document.body.appendChild(tempInput);
-                tempInput.select();
-                document.execCommand('copy');
-                document.body.removeChild(tempInput);
-                showToast(DICT[currentLang].linkCopied);
-            }
+            await navigator.clipboard.writeText(finalUrl);
+            showToast(DICT[currentLang].linkCopied);
         });
 
-        // 2. Tombol Download PDF Langsung di Chrome
         document.getElementById('downloadPdfBtn').addEventListener('click', async () => {
             if (!activeSchedule) return;
-            const btn = document.getElementById('downloadPdfBtn');
-            const label = document.getElementById('labelDownloadPdf');
             const sheet = document.getElementById('minutesSheet');
-
-            if (typeof window.html2pdf === 'undefined') {
-                window.print();
-                return;
-            }
-
-            btn.disabled = true;
-            label.textContent = DICT[currentLang].generatingPdf;
+            if (typeof window.html2pdf === 'undefined') { window.print(); return; }
             sheet.classList.add('pdf-export-mode');
-
-            const safeSlug = String(activeSchedule.title || 'Global-Vote-Hub')
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-+|-+$/g, '')
-                .slice(0, 50);
-            const fileName = `Berita-Acara_${safeSlug || 'Voting'}.pdf`;
-
-            const opt = {
-                margin: [10, 10, 10, 10],
-                filename: fileName,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: {
-                    scale: 2,
-                    useCORS: true,
-                    backgroundColor: '#ffffff',
-                    letterRendering: true
-                },
-                jsPDF: {
-                    unit: 'mm',
-                    format: 'a4',
-                    orientation: 'portrait'
-                },
-                pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-            };
-
             try {
-                await window.html2pdf().set(opt).from(sheet).save();
+                await window.html2pdf().set({
+                    margin: [10, 10, 10, 10],
+                    filename: `Berita-Acara_${String(activeSchedule.title || 'Voting').slice(0, 40).replace(/[^a-zA-Z0-9]+/g, '-')}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                }).from(sheet).save();
                 showToast(DICT[currentLang].pdfDownloaded);
-            } catch (_) {
-                window.print();
             } finally {
                 sheet.classList.remove('pdf-export-mode');
-                btn.disabled = false;
-                label.textContent = DICT[currentLang].downloadPdf;
             }
         });
 
-        // 3. Tombol Cetak Native Chrome
         document.getElementById('printMinutesBtn').addEventListener('click', () => window.print());
-
-        // 4. Tombol Salin Ringkasan Teks
         document.getElementById('copyMinutesBtn').addEventListener('click', async () => {
             if (!activeSchedule) return;
-            const shareUrl = new URL(window.location.href);
-            shareUrl.searchParams.set('id', activeSchedule.id);
-            shareUrl.searchParams.set('lang', currentLang);
-
-            const summaryText = [
-                `GLOBAL VOTE HUB — ${DICT[currentLang].docMainHeading}`,
-                `Agenda: ${activeSchedule.title}`,
-                `${document.getElementById('baDocNumber').textContent}`,
-                `Total Suara: ${voteLogs.length}`,
-                `Link Verifikasi: ${shareUrl.toString()}`
-            ].join('\n');
-
-            try {
-                await navigator.clipboard.writeText(summaryText);
-                showToast(currentLang === 'en' ? 'Summary text copied.' : 'Ringkasan berita acara disalin.');
-            } catch (_) {
-                showToast(summaryText);
-            }
+            await navigator.clipboard.writeText(`GLOBAL VOTE HUB — ${activeSchedule.title}\nTotal Suara: ${voteLogs.length}`);
+            showToast('Ringkasan berita acara disalin.');
         });
 
         scheduleSelect.addEventListener('change', renderMinutes);
-        document.getElementById('btnLangId').addEventListener('click', () => {
-            currentLang = 'id';
-            setLang('id');
-            syncLanguageButtons();
-            renderMinutes();
-        });
-        document.getElementById('btnLangEn').addEventListener('click', () => {
-            currentLang = 'en';
-            setLang('en');
-            syncLanguageButtons();
-            renderMinutes();
-        });
+        document.getElementById('btnLangId').addEventListener('click', () => { currentLang = 'id'; setLang('id'); syncLanguageButtons(); renderMinutes(); });
+        document.getElementById('btnLangEn').addEventListener('click', () => { currentLang = 'en'; setLang('en'); syncLanguageButtons(); renderMinutes(); });
 
         const unsubVotes = subscribeTableChanges('rt-ba-votes', 'votes', renderMinutes);
         const unsubSchedules = subscribeTableChanges('rt-ba-schedules', 'voting_schedules', init);
-
-        const handleVisibility = () => {
-            if (document.visibilityState === 'visible') renderMinutes();
-        };
-        document.addEventListener('visibilitychange', handleVisibility);
-        window.addEventListener('focus', renderMinutes);
-        window.addEventListener('beforeunload', () => {
-            if (typeof unsubVotes === 'function') unsubVotes();
-            if (typeof unsubSchedules === 'function') unsubSchedules();
-            document.removeEventListener('visibilitychange', handleVisibility);
-            window.removeEventListener('focus', renderMinutes);
-        });
+        window.addEventListener('beforeunload', () => { unsubVotes(); unsubSchedules(); });
 
         setLang(currentLang);
         applyTranslations();
