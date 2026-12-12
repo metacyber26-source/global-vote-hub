@@ -105,27 +105,23 @@
                 </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
-                <a href="jadwal.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-cyan-300 transition flex items-center justify-center gap-1.5">
-                    <span>Jadwal &amp; Pengajuan</span>
-                    <span id="adminPendingProposalDot" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500 text-slate-950">0</span>
+                <a href="jadwal.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-cyan-300 transition">
+                    Jadwal & Materi
                 </a>
                 <a href="anggota.html" data-i18n="nav_members" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Kelola Anggota
                 </a>
                 <a href="performa.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-emerald-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
-                    Performa &amp; Bonus
+                    Performa & Bonus
                 </a>
                 <a href="partisipasi.html" data-i18n="nav_participation" class="px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-purple-300 transition">
-                    Partisipasi &amp; Pi Pay
+                    Partisipasi & Pi Pay
                 </a>
                 <a href="berita-acara.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Berita Acara
                 </a>
-                <a href="kesimpulan.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-cyan-200 transition">
+                <a href="kesimpulan.html" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-cyan-200 transition">
                     Kesimpulan
-                </a>
-                <a href="pengajuan-voting.html" target="_blank" rel="noopener noreferrer" class="col-span-2 sm:col-span-6 px-3 py-2 rounded-xl bg-cybercard hover:border-emerald-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
-                    Link Form Pengajuan Voting
                 </a>
             </div>
         </section>
@@ -135,7 +131,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 data-i18n="voter_auth_title" class="text-sm sm:text-base font-bold text-cyan-300">Autentikasi Pemilih</h2>
-                    <p data-i18n="voter_auth_desc" class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) &amp; Password atau Pi Browser untuk membuka hak suara.</p>
+                    <p data-i18n="voter_auth_desc" class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk membuka hak suara.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <a id="cardRegisterBtn" href="pendaftaran.html" data-i18n="nav_register_new"
@@ -153,10 +149,10 @@
                 </div>
             </div>
 
-            <form id="voterLoginForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end" novalidate>
+            <form id="voterLoginForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div class="sm:col-span-4">
                     <label for="loginMemberCode" data-i18n="label_member_code" class="block text-xs text-slate-300 mb-1">Kode Anggota *</label>
-                    <input id="loginMemberCode" type="text" required autocomplete="username" autocapitalize="characters" spellcheck="false"
+                    <input id="loginMemberCode" type="text" required autocomplete="username"
                         data-i18n-placeholder="placeholder_member_code" placeholder="Contoh: #999 atau D#999"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2.5 text-sm text-white uppercase font-mono" />
                 </div>
@@ -174,11 +170,11 @@
                 </div>
                 <div class="sm:col-span-4 flex gap-2">
                     <button type="submit" id="voterLoginBtn" data-i18n="btn_login_verify"
-                        class="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-cyan-500/20 transition disabled:opacity-60">
-                        Masuk &amp; Verifikasi
+                        class="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-cyan-500/20 transition">
+                        Masuk & Verifikasi
                     </button>
                     <button type="button" id="connectPiVoterBtn" data-i18n="btn_pi_login" data-i18n-title="connect_pi"
-                        class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold shrink-0 disabled:opacity-60"
+                        class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold shrink-0"
                         title="Hubungkan Akun Pi Network">
                         Pi Login
                     </button>
@@ -206,7 +202,7 @@
                 </div>
             </div>
 
-            <div id="loginFeedback" class="hidden text-xs" role="status" aria-live="polite"></div>
+            <div id="loginFeedback" class="hidden text-xs"></div>
             <div id="voterLockBanner" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm"></div>
         </section>
 
@@ -252,13 +248,13 @@
             </div>
         </section>
 
-        <!-- URUTAN 3: PILIHAN UTAMA & 5 TINGKATAN BINTANG -->
+        <!-- URUTAN 3: PILIHAN UTAMA & 5 TINGKATAN KEYAKINAN BINTANG -->
         <section id="boothSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 data-i18n="section_booth" class="text-base sm:text-lg font-bold text-white">3. Pilihan Utama &amp; 5 Tingkatan Bintang</h2>
+                    <h2 data-i18n="section_booth" class="text-base sm:text-lg font-bold text-white">3. Pilihan Utama & 5 Tingkatan Bintang</h2>
                     <p data-i18n="booth_desc" class="text-xs text-slate-400">
-                        Setuju: Bintang 5 = Paling Setuju | Tidak Setuju: Bintang 5 Paling Bawah = Paling Tidak Setuju. Bebas diubah sebelum Konfirmasi Akhir.
+                        Bintang 5 (Paling Atas) = Sangat (Keyakinan Tertinggi) | Bintang 1 (Paling Bawah) = Sangat Sedikit (Keyakinan Terendah). Bebas diubah sebelum Konfirmasi Akhir.
                     </p>
                 </div>
 
@@ -272,26 +268,26 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button type="button" data-choice="AGREE"
                     class="choice-btn p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-900/30 text-left transition">
-                    <div class="text-xs font-mono text-emerald-400">OPSI A (+1 s/d +5)</div>
+                    <div class="text-xs font-mono text-emerald-400">OPSI A (+5 s/d +1)</div>
                     <div class="text-base font-extrabold text-emerald-200 mt-0.5" data-i18n="choice_agree">SETUJU</div>
                 </button>
 
                 <button type="button" data-choice="NEUTRAL"
                     class="choice-btn p-4 rounded-xl border border-amber-500/30 bg-amber-950/20 hover:bg-amber-900/30 text-left transition">
-                    <div class="text-xs font-mono text-amber-400">OPSI B (BOBOT 0)</div>
+                    <div class="text-xs font-mono text-amber-400">OPSI B (SKOR 0)</div>
                     <div class="text-base font-extrabold text-amber-200 mt-0.5" data-i18n="choice_neutral">NETRAL</div>
                 </button>
 
                 <button type="button" data-choice="DISAGREE"
                     class="choice-btn p-4 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-900/30 text-left transition">
-                    <div class="text-xs font-mono text-rose-400">OPSI C (-1 s/d -5)</div>
+                    <div class="text-xs font-mono text-rose-400">OPSI C (-5 s/d -1)</div>
                     <div class="text-base font-extrabold text-rose-200 mt-0.5" data-i18n="choice_disagree">TIDAK SETUJU</div>
                 </button>
             </div>
 
             <div id="levelsContainer" class="hidden space-y-3 pt-2 border-t border-slate-800">
                 <div id="levelsHeaderLabel" class="text-xs font-semibold text-purple-300 uppercase tracking-wider">
-                    Pilih Tingkatan Bintang (1 - 5)
+                    Pilih Tingkatan Keyakinan (Bintang 5 = Sangat s/d Bintang 1 = Sangat Sedikit)
                 </div>
                 <div id="levelsGrid" class="grid grid-cols-1 gap-2.5"></div>
             </div>
@@ -317,7 +313,7 @@
                         <button type="button" id="confirmFinalVoteBtn"
                             class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-cyan-500/20"
                             data-i18n="btn_confirm_final">
-                            Konfirmasi &amp; Kunci Suara
+                            Konfirmasi & Kunci Suara
                         </button>
                     </div>
                 </div>
@@ -368,341 +364,34 @@
     </div>
 
     <script type="module">
-        import * as configModule from './js/config.js';
-        import * as i18nModule from './js/i18n.js';
-
-        const DEFAULT_VOTE_CONFIG = {
-            AGREE: { weights: { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1 } },
-            NEUTRAL: { weights: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
-            DISAGREE: { weights: { 1: -1, 2: -2, 3: -3, 4: -4, 5: -5 } }
-        };
-
-        const DEFAULT_FALLBACK_LABELS = {
-            pi_sdk_ready: 'Pi SDK: Siap',
-            pi_sdk_connected: 'Pi SDK: Terhubung',
-            pi_sdk_loading: 'Pi SDK: Memuat...',
-            nav_register: 'Pendaftaran',
-            nav_register_new: '+ Daftar Anggota Baru',
-            nav_admin_panel: 'Panel Admin',
-            nav_admin_active: 'Admin Aktif',
-            btn_login_verify: 'Masuk & Verifikasi',
-            btn_verifying: 'Memverifikasi...',
-            btn_show: 'Lihat',
-            btn_hide: 'Sembunyikan',
-            btn_confirm_final: 'Konfirmasi & Kunci Suara',
-            select_topic: '-- Pilih Jadwal Voting --',
-            reward_label: 'Reward',
-            status_active: 'AKTIF',
-            status_upcoming: 'MENDATANG',
-            status_ended: 'SELESAI',
-            choice_agree: 'SETUJU',
-            choice_neutral: 'NETRAL',
-            choice_disagree: 'TIDAK SETUJU',
-            msg_schedule_not_active: 'Jadwal voting tidak sedang aktif.',
-            msg_need_login_booth: 'Silakan login terlebih dahulu untuk memberikan suara.',
-            msg_already_voted: 'Suara Anda sudah terkunci pada jadwal ini:',
-            agree_lvl_1: 'Sangat mendukung penuh proposal ini',
-            agree_lvl_2: 'Sangat setuju dengan arah kebijakan',
-            agree_lvl_3: 'Setuju dengan catatan standar',
-            agree_lvl_4: 'Cukup setuju untuk dilanjutkan',
-            agree_lvl_5: 'Sedikit setuju secara umum',
-            neutral_lvl_1: 'Sikap netral paling tegas',
-            neutral_lvl_2: 'Cenderung netral tinggi',
-            neutral_lvl_3: 'Netral seimbang',
-            neutral_lvl_4: 'Cenderung netral ringan',
-            neutral_lvl_5: 'Netral minimal',
-            disagree_lvl_1: 'Kurang sejalan dengan bagian tertentu',
-            disagree_lvl_2: 'Tidak setuju pada beberapa poin utama',
-            disagree_lvl_3: 'Tidak setuju terhadap proposal ini',
-            disagree_lvl_4: 'Sangat tidak setuju dengan kebijakan ini',
-            disagree_lvl_5: 'Menolak tegas seluruh isi proposal'
-        };
-
-        const supabase = configModule.supabase || null;
-        const isSupabaseConfigured = Boolean(configModule.isSupabaseConfigured && supabase);
-        const VOTE_CONFIG = configModule.VOTE_CONFIG || DEFAULT_VOTE_CONFIG;
-
-        const getScheduleStatus = typeof configModule.getScheduleStatus === 'function'
-            ? configModule.getScheduleStatus
-            : (startTime, endTime) => {
-                const now = Date.now();
-                const start = new Date(startTime).getTime();
-                const end = new Date(endTime).getTime();
-                if (Number.isNaN(start) || Number.isNaN(end)) return 'ENDED';
-                if (now < start) return 'UPCOMING';
-                if (now > end) return 'ENDED';
-                return 'ACTIVE';
-            };
-
-        const getScheduleIdFromUrl = typeof configModule.getScheduleIdFromUrl === 'function'
-            ? configModule.getScheduleIdFromUrl
-            : () => new URLSearchParams(window.location.search).get('schedule_id') || '';
-
-        const escapeHtml = typeof configModule.escapeHtml === 'function'
-            ? configModule.escapeHtml
-            : (str) => String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-
-        const subscribeTableChanges = typeof configModule.subscribeTableChanges === 'function'
-            ? configModule.subscribeTableChanges
-            : () => () => {};
-
-        const VOTER_SESSION_KEY = 'gvh_voter_session_v1';
-        const ADMIN_SESSION_KEY = 'gvh_admin_session_v1';
-
-        const getVoterSession = typeof configModule.getVoterSession === 'function'
-            ? configModule.getVoterSession
-            : () => {
-                try {
-                    const raw = sessionStorage.getItem(VOTER_SESSION_KEY) || localStorage.getItem(VOTER_SESSION_KEY);
-                    return raw ? JSON.parse(raw) : null;
-                } catch {
-                    return null;
-                }
-            };
-
-        const setVoterSession = typeof configModule.setVoterSession === 'function'
-            ? configModule.setVoterSession
-            : (member, piProfile = null) => {
-                const session = {
-                    memberId: member?.id || member?.member_id || '',
-                    memberCode: String(member?.member_code || member?.memberCode || '').trim().toUpperCase(),
-                    fullName: member?.full_name || member?.fullName || member?.member_code || 'Anggota',
-                    walletAddress: member?.wallet_address || member?.walletAddress || '',
-                    piUsername: piProfile?.username || member?.pi_username || member?.piUsername || '',
-                    piUid: piProfile?.uid || member?.pi_uid || '',
-                    status: String(member?.status || 'ACTIVE').toUpperCase(),
-                    loggedInAt: new Date().toISOString()
-                };
-                try {
-                    sessionStorage.setItem(VOTER_SESSION_KEY, JSON.stringify(session));
-                    localStorage.setItem(VOTER_SESSION_KEY, JSON.stringify(session));
-                } catch {}
-                return session;
-            };
-
-        const clearVoterSession = typeof configModule.clearVoterSession === 'function'
-            ? configModule.clearVoterSession
-            : () => {
-                try {
-                    sessionStorage.removeItem(VOTER_SESSION_KEY);
-                    localStorage.removeItem(VOTER_SESSION_KEY);
-                } catch {}
-            };
-
-        const getAdminSession = typeof configModule.getAdminSession === 'function'
-            ? configModule.getAdminSession
-            : () => {
-                try {
-                    const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
-                    return raw ? JSON.parse(raw) : null;
-                } catch {
-                    return null;
-                }
-            };
-
-        const isAdminAuthenticated = typeof configModule.isAdminAuthenticated === 'function'
-            ? configModule.isAdminAuthenticated
-            : () => Boolean(getAdminSession()?.username);
-
-        const verifyAdminCredentials = typeof configModule.verifyAdminCredentials === 'function'
-            ? configModule.verifyAdminCredentials
-            : async (username, password) => {
-                if (!username || !password) return false;
-                if (isSupabaseConfigured) {
-                    const { data, error } = await supabase.rpc('verify_admin_login', {
-                        p_username: username,
-                        p_password: password
-                    }).maybeSingle();
-                    if (!error && data) {
-                        sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
-                            username: data.username || username,
-                            loggedInAt: new Date().toISOString()
-                        }));
-                        return true;
-                    }
-                }
-                return false;
-            };
-
-        const logoutAdmin = typeof configModule.logoutAdmin === 'function'
-            ? configModule.logoutAdmin
-            : () => {
-                try {
-                    sessionStorage.removeItem(ADMIN_SESSION_KEY);
-                } catch {}
-            };
-
-        function normalizeMemberCode(rawCode) {
-            return String(rawCode || '')
-                .trim()
-                .replace(/\s+/g, '')
-                .toUpperCase();
-        }
-
-        const loginWithMemberCredentials = typeof configModule.loginWithMemberCredentials === 'function'
-            ? configModule.loginWithMemberCredentials
-            : async (memberCode, password) => {
-                const normalizedCode = normalizeMemberCode(memberCode);
-                if (!normalizedCode || !password) {
-                    return { ok: false, reason: 'Kode anggota dan password wajib diisi.' };
-                }
-                if (!isSupabaseConfigured) {
-                    return { ok: false, reason: 'Konfigurasi database belum tersedia.' };
-                }
-
-                const { data, error } = await supabase
-                    .from('members')
-                    .select('id, member_code, full_name, wallet_address, status, pi_username, password_hash')
-                    .ilike('member_code', normalizedCode)
-                    .limit(1)
-                    .maybeSingle();
-
-                if (error) {
-                    return { ok: false, reason: 'Gagal memeriksa data anggota: ' + error.message };
-                }
-                if (!data) {
-                    return { ok: false, reason: `Kode anggota ${normalizedCode} tidak ditemukan.` };
-                }
-                if (String(data.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
-                    return { ok: false, code: 'BLOCKED', reason: `Akun ${normalizedCode} tidak aktif atau diblokir.` };
-                }
-                if (data.password_hash !== password) {
-                    return { ok: false, reason: 'Password tidak sesuai.' };
-                }
-
-                const session = setVoterSession(data, piUser);
-                return { ok: true, member: data, session };
-            };
-
-        let isPiSdkInitialized = false;
-
-        async function handleIncompletePiPayment(payment) {
-            if (!payment?.identifier) return;
-            try {
-                if (isSupabaseConfigured) {
-                    await supabase.from('pi_payments').upsert({
-                        payment_id: String(payment.identifier),
-                        status: 'INCOMPLETE_RECOVERED',
-                        txid: payment.transaction?.txid || null,
-                        updated_at: new Date().toISOString()
-                    }, { onConflict: 'payment_id' });
-                }
-            } catch {
-                // Ignore background payment sync errors during auth
-            }
-        }
-
-        function ensurePiSdkInitialized() {
-            if (!window.Pi || typeof window.Pi.init !== 'function') {
-                return Boolean(configModule.ensurePiSdkReady?.());
-            }
-            if (!isPiSdkInitialized) {
-                try {
-                    const isSandbox = ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
-                        window.location.search.includes('pi_sandbox=1');
-                    window.Pi.init({
-                        version: '2.0',
-                        sandbox: isSandbox
-                    });
-                    isPiSdkInitialized = true;
-                } catch {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        async function waitForPiSdk(timeoutMs = 3000) {
-            if (typeof configModule.waitForPiSdk === 'function') {
-                const ready = await configModule.waitForPiSdk(timeoutMs);
-                if (ready) {
-                    ensurePiSdkInitialized();
-                    return true;
-                }
-            }
-            if (ensurePiSdkInitialized()) return true;
-
-            const start = Date.now();
-            while (Date.now() - start < timeoutMs) {
-                if (ensurePiSdkInitialized()) return true;
-                await new Promise(resolve => setTimeout(resolve, 100));
-            }
-            return false;
-        }
-
-        async function loginWithPiSdk(scopes = ['username', 'payments']) {
-            if (typeof configModule.loginWithPiSdk === 'function') {
-                ensurePiSdkInitialized();
-                const res = await configModule.loginWithPiSdk(scopes);
-                if (res?.ok && res?.piUser) return res;
-            }
-
-            if (!ensurePiSdkInitialized() || typeof window.Pi?.authenticate !== 'function') {
-                return { ok: false, reason: 'Pi SDK belum siap di perangkat ini.' };
-            }
-
-            try {
-                const authData = await window.Pi.authenticate(scopes, handleIncompletePiPayment);
-                if (!authData?.user?.username) {
-                    return { ok: false, reason: 'Autentikasi Pi tidak mengembalikan data pengguna.' };
-                }
-                return {
-                    ok: true,
-                    piUser: authData.user,
-                    accessToken: authData.accessToken || ''
-                };
-            } catch (err) {
-                return { ok: false, reason: err?.message || 'Autentikasi Pi dibatalkan atau gagal.' };
-            }
-        }
-
-        const getLang = typeof i18nModule.getLang === 'function'
-            ? i18nModule.getLang
-            : () => localStorage.getItem('gvh_lang') || 'id';
-
-        const setLang = typeof i18nModule.setLang === 'function'
-            ? i18nModule.setLang
-            : (lang) => {
-                localStorage.setItem('gvh_lang', lang || 'id');
-                return lang || 'id';
-            };
-
-        const getLocaleForLang = typeof i18nModule.getLocaleForLang === 'function'
-            ? i18nModule.getLocaleForLang
-            : () => 'id-ID';
-
-        const applyTranslations = typeof i18nModule.applyTranslations === 'function'
-            ? i18nModule.applyTranslations
-            : () => {};
-
-        const populateLanguageSelect = typeof i18nModule.populateLanguageSelect === 'function'
-            ? i18nModule.populateLanguageSelect
-            : (selectEl, activeLang) => {
-                if (!selectEl) return;
-                const langs = [
-                    { code: 'id', label: '🇮🇩 Indonesia' },
-                    { code: 'en', label: '🇺🇸 English' },
-                    { code: 'zh', label: '🇨🇳 中文' },
-                    { code: 'ja', label: '🇯🇵 日本語' },
-                    { code: 'ko', label: '🇰🇷 한국어' },
-                    { code: 'ar', label: '🇸🇦 العربية' },
-                    { code: 'es', label: '🇪🇸 Español' },
-                    { code: 'fr', label: '🇫🇷 Français' },
-                    { code: 'de', label: '🇩🇪 Deutsch' },
-                    { code: 'vi', label: '🇻🇳 Tiếng Việt' }
-                ];
-                selectEl.innerHTML = langs.map(l => `<option value="${l.code}">${l.label}</option>`).join('');
-                selectEl.value = activeLang || 'id';
-            };
-
-        const t = typeof i18nModule.t === 'function'
-            ? (key) => i18nModule.t(key) || DEFAULT_FALLBACK_LABELS[key] || key
-            : (key) => DEFAULT_FALLBACK_LABELS[key] || key;
+        import {
+            supabase,
+            isSupabaseConfigured,
+            VOTE_CONFIG,
+            getScheduleStatus,
+            getScheduleIdFromUrl,
+            escapeHtml,
+            subscribeTableChanges,
+            getVoterSession,
+            setVoterSession,
+            clearVoterSession,
+            getAdminSession,
+            isAdminAuthenticated,
+            verifyAdminCredentials,
+            logoutAdmin,
+            loginWithMemberCredentials,
+            ensurePiSdkReady,
+            waitForPiSdk,
+            loginWithPiSdk
+        } from './js/config.js';
+        import {
+            getLang,
+            setLang,
+            getLocaleForLang,
+            applyTranslations,
+            populateLanguageSelect,
+            t
+        } from './js/i18n.js';
 
         let schedules = [];
         let scheduleMaterialsMap = new Map();
@@ -721,7 +410,7 @@
         let indexCountdownInterval = null;
 
         let draftChoice = null;
-        let draftLevel = null;
+        let draftStars = null; // 5 (Tertinggi / Sangat) -> 1 (Terendah / Sangat Sedikit)
 
         const scheduleSelect = document.getElementById('scheduleSelect');
         const levelsContainer = document.getElementById('levelsContainer');
@@ -738,47 +427,188 @@
         const headerControls = document.getElementById('headerControls');
         const multiLangSelect = document.getElementById('multiLangSelect');
 
-        const LEVEL_KEYS = {
-            AGREE: { 1: 'agree_lvl_1', 2: 'agree_lvl_2', 3: 'agree_lvl_3', 4: 'agree_lvl_4', 5: 'agree_lvl_5' },
-            NEUTRAL: { 1: 'neutral_lvl_1', 2: 'neutral_lvl_2', 3: 'neutral_lvl_3', 4: 'neutral_lvl_4', 5: 'neutral_lvl_5' },
-            DISAGREE: { 1: 'disagree_lvl_1', 2: 'disagree_lvl_2', 3: 'disagree_lvl_3', 4: 'disagree_lvl_4', 5: 'disagree_lvl_5' }
-        };
+        // Urutan tampilan dari atas ke bawah: Bintang 5 (Tertinggi / Sangat) s/d Bintang 1 (Terendah / Sangat Sedikit)
+        const STAR_DISPLAY_ORDER = [5, 4, 3, 2, 1];
 
-        const STAR_GRADIENT_THEMES = {
+        const CONFIDENCE_SCALE_CONFIG = {
             AGREE: {
-                1: { stars: 5, label: 'Bintang 5 (Paling Setuju)', badgeClass: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60', starClass: 'text-emerald-300', idleClass: 'border-emerald-500/50 bg-gradient-to-r from-emerald-950/75 via-emerald-900/45 to-slate-950 hover:border-emerald-400', activeClass: 'border-emerald-300 bg-gradient-to-r from-emerald-800/70 via-emerald-700/45 to-teal-950/80 ring-2 ring-emerald-300/80' },
-                2: { stars: 4, label: 'Bintang 4 (Sangat Setuju)', badgeClass: 'bg-teal-500/20 text-teal-200 border-teal-400/50', starClass: 'text-teal-300', idleClass: 'border-teal-500/40 bg-gradient-to-r from-teal-950/60 via-cyan-950/35 to-slate-950 hover:border-teal-400', activeClass: 'border-teal-300 bg-gradient-to-r from-teal-800/60 via-cyan-800/40 to-slate-900 ring-2 ring-teal-300/75' },
-                3: { stars: 3, label: 'Bintang 3 (Cukup Setuju)', badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50', starClass: 'text-cyan-300', idleClass: 'border-cyan-500/35 bg-gradient-to-r from-cyan-950/50 via-sky-950/30 to-slate-950 hover:border-cyan-400', activeClass: 'border-cyan-300 bg-gradient-to-r from-cyan-800/55 via-sky-800/35 to-slate-900 ring-2 ring-cyan-300/75' },
-                4: { stars: 2, label: 'Bintang 2 (Agak Setuju)', badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/45', starClass: 'text-sky-300', idleClass: 'border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/60 to-slate-950 hover:border-sky-400', activeClass: 'border-sky-300 bg-gradient-to-r from-sky-800/50 via-slate-800/55 to-slate-900 ring-2 ring-sky-300/70' },
-                5: { stars: 1, label: 'Bintang 1 (Sedikit Setuju)', badgeClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40', starClass: 'text-indigo-300', idleClass: 'border-indigo-500/25 bg-gradient-to-r from-indigo-950/30 via-slate-900/50 to-slate-950 hover:border-indigo-400', activeClass: 'border-indigo-300 bg-gradient-to-r from-indigo-800/45 via-slate-800/50 to-slate-900 ring-2 ring-indigo-300/70' }
+                5: {
+                    stars: 5,
+                    score: 5,
+                    badgeLabel: 'Bintang 5 • Sangat',
+                    statement: 'Sangat Setuju (Keyakinan Tertinggi)',
+                    badgeClass: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60',
+                    starClass: 'text-emerald-300',
+                    idleClass: 'border-emerald-500/50 bg-gradient-to-r from-emerald-950/75 via-emerald-900/45 to-slate-950 hover:border-emerald-400',
+                    activeClass: 'border-emerald-300 bg-gradient-to-r from-emerald-800/70 via-emerald-700/45 to-teal-950/80 ring-2 ring-emerald-300/80'
+                },
+                4: {
+                    stars: 4,
+                    score: 4,
+                    badgeLabel: 'Bintang 4 • Tinggi',
+                    statement: 'Setuju Kuat',
+                    badgeClass: 'bg-teal-500/20 text-teal-200 border-teal-400/50',
+                    starClass: 'text-teal-300',
+                    idleClass: 'border-teal-500/40 bg-gradient-to-r from-teal-950/60 via-cyan-950/35 to-slate-950 hover:border-teal-400',
+                    activeClass: 'border-teal-300 bg-gradient-to-r from-teal-800/60 via-cyan-800/40 to-slate-900 ring-2 ring-teal-300/75'
+                },
+                3: {
+                    stars: 3,
+                    score: 3,
+                    badgeLabel: 'Bintang 3 • Sedang',
+                    statement: 'Cukup Setuju',
+                    badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
+                    starClass: 'text-cyan-300',
+                    idleClass: 'border-cyan-500/35 bg-gradient-to-r from-cyan-950/50 via-sky-950/30 to-slate-950 hover:border-cyan-400',
+                    activeClass: 'border-cyan-300 bg-gradient-to-r from-cyan-800/55 via-sky-800/35 to-slate-900 ring-2 ring-cyan-300/75'
+                },
+                2: {
+                    stars: 2,
+                    score: 2,
+                    badgeLabel: 'Bintang 2 • Rendah',
+                    statement: 'Sedikit Setuju',
+                    badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/45',
+                    starClass: 'text-sky-300',
+                    idleClass: 'border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/60 to-slate-950 hover:border-sky-400',
+                    activeClass: 'border-sky-300 bg-gradient-to-r from-sky-800/50 via-slate-800/55 to-slate-900 ring-2 ring-sky-300/70'
+                },
+                1: {
+                    stars: 1,
+                    score: 1,
+                    badgeLabel: 'Bintang 1 • Sangat Sedikit',
+                    statement: 'Sangat Sedikit Setuju (Keyakinan Terendah)',
+                    badgeClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40',
+                    starClass: 'text-indigo-300',
+                    idleClass: 'border-indigo-500/25 bg-gradient-to-r from-indigo-950/30 via-slate-900/50 to-slate-950 hover:border-indigo-400',
+                    activeClass: 'border-indigo-300 bg-gradient-to-r from-indigo-800/45 via-slate-800/50 to-slate-900 ring-2 ring-indigo-300/70'
+                }
             },
             NEUTRAL: {
-                1: { stars: 5, label: 'Bintang 5 (Netral Kuat)', badgeClass: 'bg-amber-400/25 text-amber-200 border-amber-300/60', starClass: 'text-amber-300', idleClass: 'border-amber-400/50 bg-gradient-to-r from-amber-950/70 via-yellow-950/40 to-slate-950 hover:border-amber-300', activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/65 via-yellow-800/40 to-slate-900 ring-2 ring-amber-300/80' },
-                2: { stars: 4, label: 'Bintang 4 (Netral Tinggi)', badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/50', starClass: 'text-amber-300', idleClass: 'border-amber-500/40 bg-gradient-to-r from-amber-950/55 via-slate-900/55 to-slate-950 hover:border-amber-400', activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/55 via-slate-800/55 to-slate-900 ring-2 ring-amber-300/75' },
-                3: { stars: 3, label: 'Bintang 3 (Netral Menengah)', badgeClass: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45', starClass: 'text-yellow-300', idleClass: 'border-yellow-500/35 bg-gradient-to-r from-yellow-950/45 via-slate-900/50 to-slate-950 hover:border-yellow-400', activeClass: 'border-yellow-300 bg-gradient-to-r from-yellow-800/50 via-slate-800/50 to-slate-900 ring-2 ring-yellow-300/75' },
-                4: { stars: 2, label: 'Bintang 2 (Netral Rendah)', badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/45', starClass: 'text-orange-300', idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/45 to-slate-950 hover:border-orange-400', activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/45 to-slate-900 ring-2 ring-orange-300/70' },
-                5: { stars: 1, label: 'Bintang 1 (Netral Minimal)', badgeClass: 'bg-slate-600/30 text-slate-200 border-slate-500/40', starClass: 'text-slate-300', idleClass: 'border-slate-700 bg-gradient-to-r from-slate-900/80 via-slate-900/55 to-slate-950 hover:border-slate-500', activeClass: 'border-slate-300 bg-gradient-to-r from-slate-800/75 via-slate-800/55 to-slate-900 ring-2 ring-slate-300/70' }
+                5: {
+                    stars: 5,
+                    score: 0,
+                    badgeLabel: 'Bintang 5 • Sangat',
+                    statement: 'Sangat Netral (Keyakinan Tertinggi)',
+                    badgeClass: 'bg-amber-400/25 text-amber-200 border-amber-300/60',
+                    starClass: 'text-amber-300',
+                    idleClass: 'border-amber-400/50 bg-gradient-to-r from-amber-950/70 via-yellow-950/40 to-slate-950 hover:border-amber-300',
+                    activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/65 via-yellow-800/40 to-slate-900 ring-2 ring-amber-300/80'
+                },
+                4: {
+                    stars: 4,
+                    score: 0,
+                    badgeLabel: 'Bintang 4 • Tinggi',
+                    statement: 'Netral Kuat',
+                    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/50',
+                    starClass: 'text-amber-300',
+                    idleClass: 'border-amber-500/40 bg-gradient-to-r from-amber-950/55 via-slate-900/55 to-slate-950 hover:border-amber-400',
+                    activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/55 via-slate-800/55 to-slate-900 ring-2 ring-amber-300/75'
+                },
+                3: {
+                    stars: 3,
+                    score: 0,
+                    badgeLabel: 'Bintang 3 • Sedang',
+                    statement: 'Cukup Netral',
+                    badgeClass: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45',
+                    starClass: 'text-yellow-300',
+                    idleClass: 'border-yellow-500/35 bg-gradient-to-r from-yellow-950/45 via-slate-900/50 to-slate-950 hover:border-yellow-400',
+                    activeClass: 'border-yellow-300 bg-gradient-to-r from-yellow-800/50 via-slate-800/50 to-slate-900 ring-2 ring-yellow-300/75'
+                },
+                2: {
+                    stars: 2,
+                    score: 0,
+                    badgeLabel: 'Bintang 2 • Rendah',
+                    statement: 'Sedikit Netral',
+                    badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/45',
+                    starClass: 'text-orange-300',
+                    idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/45 to-slate-950 hover:border-orange-400',
+                    activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/45 to-slate-900 ring-2 ring-orange-300/70'
+                },
+                1: {
+                    stars: 1,
+                    score: 0,
+                    badgeLabel: 'Bintang 1 • Sangat Sedikit',
+                    statement: 'Sangat Sedikit Netral (Keyakinan Terendah)',
+                    badgeClass: 'bg-slate-600/30 text-slate-200 border-slate-500/40',
+                    starClass: 'text-slate-300',
+                    idleClass: 'border-slate-700 bg-gradient-to-r from-slate-900/80 via-slate-900/55 to-slate-950 hover:border-slate-500',
+                    activeClass: 'border-slate-300 bg-gradient-to-r from-slate-800/75 via-slate-800/55 to-slate-900 ring-2 ring-slate-300/70'
+                }
             },
             DISAGREE: {
-                1: { stars: 1, label: 'Bintang 1 (Kurang Setuju)', badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/40', starClass: 'text-orange-300', idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/55 to-slate-950 hover:border-orange-400', activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/50 to-slate-900 ring-2 ring-orange-300/70' },
-                2: { stars: 2, label: 'Bintang 2 (Tidak Setuju Ringan)', badgeClass: 'bg-amber-600/20 text-amber-200 border-amber-500/45', starClass: 'text-amber-300', idleClass: 'border-amber-600/35 bg-gradient-to-r from-amber-950/45 via-rose-950/20 to-slate-950 hover:border-amber-400', activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/50 via-rose-900/35 to-slate-900 ring-2 ring-amber-300/75' },
-                3: { stars: 3, label: 'Bintang 3 (Tidak Setuju)', badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/50', starClass: 'text-rose-300', idleClass: 'border-rose-500/40 bg-gradient-to-r from-rose-950/55 via-red-950/30 to-slate-950 hover:border-rose-400', activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/55 via-red-900/40 to-slate-900 ring-2 ring-rose-300/75' },
-                4: { stars: 4, label: 'Bintang 4 (Sangat Tidak Setuju)', badgeClass: 'bg-rose-600/25 text-rose-100 border-rose-400/60', starClass: 'text-rose-300', idleClass: 'border-rose-500/50 bg-gradient-to-r from-rose-950/70 via-red-950/45 to-slate-950 hover:border-rose-400', activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/65 via-red-800/45 to-slate-900 ring-2 ring-rose-300/80' },
-                5: { stars: 5, label: 'Bintang 5 - Tingkat Terendah (Paling Tidak Setuju)', badgeClass: 'bg-red-600/30 text-red-100 border-red-400/70', starClass: 'text-red-300', idleClass: 'border-red-500/60 bg-gradient-to-r from-red-950/85 via-rose-950/55 to-slate-950 hover:border-red-400', activeClass: 'border-red-300 bg-gradient-to-r from-red-800/75 via-rose-800/55 to-slate-900 ring-2 ring-red-300/85' }
+                5: {
+                    stars: 5,
+                    score: -5,
+                    badgeLabel: 'Bintang 5 • Sangat',
+                    statement: 'Sangat Tidak Setuju (Keyakinan Tertinggi)',
+                    badgeClass: 'bg-red-600/30 text-red-100 border-red-400/70',
+                    starClass: 'text-red-300',
+                    idleClass: 'border-red-500/60 bg-gradient-to-r from-red-950/85 via-rose-950/55 to-slate-950 hover:border-red-400',
+                    activeClass: 'border-red-300 bg-gradient-to-r from-red-800/75 via-rose-800/55 to-slate-900 ring-2 ring-red-300/85'
+                },
+                4: {
+                    stars: 4,
+                    score: -4,
+                    badgeLabel: 'Bintang 4 • Tinggi',
+                    statement: 'Tidak Setuju Kuat',
+                    badgeClass: 'bg-rose-600/25 text-rose-100 border-rose-400/60',
+                    starClass: 'text-rose-300',
+                    idleClass: 'border-rose-500/50 bg-gradient-to-r from-rose-950/70 via-red-950/45 to-slate-950 hover:border-rose-400',
+                    activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/65 via-red-800/45 to-slate-900 ring-2 ring-rose-300/80'
+                },
+                3: {
+                    stars: 3,
+                    score: -3,
+                    badgeLabel: 'Bintang 3 • Sedang',
+                    statement: 'Cukup Tidak Setuju',
+                    badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/50',
+                    starClass: 'text-rose-300',
+                    idleClass: 'border-rose-500/40 bg-gradient-to-r from-rose-950/55 via-red-950/30 to-slate-950 hover:border-rose-400',
+                    activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/55 via-red-900/40 to-slate-900 ring-2 ring-rose-300/75'
+                },
+                2: {
+                    stars: 2,
+                    score: -2,
+                    badgeLabel: 'Bintang 2 • Rendah',
+                    statement: 'Sedikit Tidak Setuju',
+                    badgeClass: 'bg-amber-600/20 text-amber-200 border-amber-500/45',
+                    starClass: 'text-amber-300',
+                    idleClass: 'border-amber-600/35 bg-gradient-to-r from-amber-950/45 via-rose-950/20 to-slate-950 hover:border-amber-400',
+                    activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/50 via-rose-900/35 to-slate-900 ring-2 ring-amber-300/75'
+                },
+                1: {
+                    stars: 1,
+                    score: -1,
+                    badgeLabel: 'Bintang 1 • Sangat Sedikit',
+                    statement: 'Sangat Sedikit Tidak Setuju (Keyakinan Terendah)',
+                    badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/40',
+                    starClass: 'text-orange-300',
+                    idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/55 to-slate-950 hover:border-orange-400',
+                    activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/50 to-slate-900 ring-2 ring-orange-300/70'
+                }
             }
         };
 
-        function showLoginMessage(type, message) {
-            if (!loginFeedback) return;
-            loginFeedback.classList.remove('hidden');
-            if (type === 'success') {
-                loginFeedback.className = 'text-xs text-emerald-400 font-semibold';
-            } else if (type === 'warn') {
-                loginFeedback.className = 'text-xs text-amber-300 font-semibold';
-            } else {
-                loginFeedback.className = 'text-xs text-rose-400 font-semibold';
+        function resolveConfidenceSpec(choice, starCount) {
+            const safeStars = Math.max(1, Math.min(5, Number(starCount) || 1));
+            const choiceGroup = CONFIDENCE_SCALE_CONFIG[choice] || CONFIDENCE_SCALE_CONFIG.AGREE;
+            const spec = choiceGroup[safeStars] || choiceGroup[1];
+
+            // Sinkronisasi skor baru: Bintang 5 = +/-5 s/d Bintang 1 = +/-1 (Netral = 0)
+            let computedScore = spec.score;
+            if (VOTE_CONFIG?.[choice]?.weights && typeof VOTE_CONFIG[choice].weights[safeStars] === 'number') {
+                const cfgWeight = VOTE_CONFIG[choice].weights[safeStars];
+                if (choice === 'AGREE' && cfgWeight === safeStars) computedScore = cfgWeight;
+                if (choice === 'DISAGREE' && cfgWeight === -safeStars) computedScore = cfgWeight;
+                if (choice === 'NEUTRAL' && cfgWeight === 0) computedScore = 0;
             }
-            loginFeedback.textContent = message;
+
+            return {
+                ...spec,
+                stars: safeStars,
+                score: computedScore,
+                formattedScore: computedScore > 0 ? `+${computedScore}` : `${computedScore}`
+            };
         }
 
         function isValidHttpUrl(rawUrl) {
@@ -820,11 +650,22 @@
             return true;
         }
 
+        async function recoverIncompletePiPayments() {
+            if (!window.Pi || typeof window.Pi.init !== 'function') return;
+            try {
+                window.Pi.init({
+                    version: '2.0',
+                    sandbox: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+                });
+            } catch {
+                // SDK already initialized by config.js
+            }
+        }
+
         async function initPiSdk() {
             const badge = document.getElementById('piNetworkBadge');
-            if (!badge) return false;
-
-            if (ensurePiSdkInitialized() || await waitForPiSdk(2500)) {
+            await recoverIncompletePiPayments();
+            if (ensurePiSdkReady() || await waitForPiSdk(2500)) {
                 badge.textContent = t('pi_sdk_connected');
                 badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
                 return true;
@@ -847,81 +688,6 @@
             return days > 0 ? `${days}h ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
         }
 
-        async function announceScheduleTransitionIfNeeded(schedule, status) {
-            if (!schedule?.id || !isSupabaseConfigured || (status !== 'ACTIVE' && status !== 'ENDED')) return;
-            const dedupeKey = `gvh_tg_announced_${schedule.id}_${status}`;
-            try {
-                if (localStorage.getItem(dedupeKey)) return;
-            } catch {}
-
-            try {
-                const { data: existing } = await supabase
-                    .from('telegram_announcements')
-                    .select('id')
-                    .eq('schedule_id', schedule.id)
-                    .eq('event_type', `STATUS_${status}`)
-                    .limit(1);
-
-                if (existing && existing.length > 0) {
-                    try { localStorage.setItem(dedupeKey, '1'); } catch {}
-                    return;
-                }
-
-                const titleText = status === 'ACTIVE'
-                    ? `🟢 *VOTING DIBUKA*: ${schedule.title}`
-                    : `🔴 *VOTING DITUTUP*: ${schedule.title}`;
-
-                const { data: cfg } = await supabase
-                    .from('telegram_config')
-                    .select('bot_token, chat_id, enabled')
-                    .eq('config_key', 'default')
-                    .maybeSingle();
-
-                let deliveryStatus = 'QUEUED';
-                let tgMsgId = null;
-                let errDetail = null;
-
-                if (cfg?.enabled && cfg?.bot_token && cfg?.chat_id) {
-                    try {
-                        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.bot_token)}/sendMessage`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                chat_id: cfg.chat_id,
-                                text: `${titleText}\nReward: *${Number(schedule.reward_amount || 0)} Pi*`,
-                                parse_mode: 'Markdown'
-                            })
-                        });
-                        const json = await res.json();
-                        if (res.ok && json?.ok) {
-                            deliveryStatus = 'SENT';
-                            tgMsgId = String(json?.result?.message_id || '');
-                        } else {
-                            deliveryStatus = 'FAILED';
-                            errDetail = json?.description || 'Telegram API error';
-                        }
-                    } catch (e) {
-                        deliveryStatus = 'FAILED';
-                        errDetail = e.message;
-                    }
-                }
-
-                await supabase.from('telegram_announcements').insert([{
-                    schedule_id: schedule.id,
-                    event_type: `STATUS_${status}`,
-                    message_text: `${titleText} | Reward: ${Number(schedule.reward_amount || 0)} Pi`,
-                    delivery_status: deliveryStatus,
-                    telegram_message_id: tgMsgId,
-                    error_detail: errDetail,
-                    sent_at: deliveryStatus === 'SENT' ? new Date().toISOString() : null
-                }]);
-
-                try { localStorage.setItem(dedupeKey, '1'); } catch {}
-            } catch {
-                // Ignore background announcement failures
-            }
-        }
-
         function tickIndexCountdown() {
             const countdownEl = document.getElementById('indexCountdownBadge');
             if (!countdownEl) return;
@@ -939,14 +705,12 @@
             if (st === 'ACTIVE') {
                 countdownEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
                 countdownEl.textContent = `${t('status_active')}: ${formatCountdown(end - now)}`;
-                announceScheduleTransitionIfNeeded(selectedSchedule, 'ACTIVE');
             } else if (st === 'UPCOMING') {
                 countdownEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
                 countdownEl.textContent = `${t('status_upcoming')}: ${formatCountdown(start - now)}`;
             } else {
                 countdownEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-700 text-slate-300 border border-slate-600';
                 countdownEl.textContent = `${t('status_ended')}: 00:00:00`;
-                announceScheduleTransitionIfNeeded(selectedSchedule, 'ENDED');
             }
         }
 
@@ -1012,34 +776,9 @@
                     isRegistrationEnabled = Boolean(data.setting_value);
                 }
             } catch {
-                // Keep default state if unavailable
+                // Keep default true if unavailable
             }
             renderRegistrationButtonsState();
-        }
-
-        async function refreshAdminProposalNotification() {
-            const dot = document.getElementById('adminPendingProposalDot');
-            if (!dot) return;
-            if (!isAdminAuthenticated() || !isSupabaseConfigured) {
-                dot.classList.add('hidden');
-                return;
-            }
-
-            try {
-                const { count, error } = await supabase
-                    .from('voting_proposals')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('approval_status', 'PENDING');
-
-                if (!error && typeof count === 'number' && count > 0) {
-                    dot.textContent = String(count);
-                    dot.classList.remove('hidden');
-                } else {
-                    dot.classList.add('hidden');
-                }
-            } catch {
-                dot.classList.add('hidden');
-            }
         }
 
         document.getElementById('toggleRegistrationBtn').addEventListener('click', async () => {
@@ -1048,23 +787,26 @@
             const nextState = !isRegistrationEnabled;
             toggleBtn.disabled = true;
 
-            const adminSession = getAdminSession();
-            const { error } = await supabase
-                .from('app_settings')
-                .upsert({
-                    setting_key: 'registration_enabled',
-                    setting_value: nextState,
-                    updated_by: adminSession?.username || 'admin',
-                    updated_at: new Date().toISOString()
-                }, { onConflict: 'setting_key' });
+            try {
+                const adminSession = getAdminSession();
+                const { error } = await supabase
+                    .from('app_settings')
+                    .upsert({
+                        setting_key: 'registration_enabled',
+                        setting_value: nextState,
+                        updated_by: adminSession?.username || 'admin',
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'setting_key' });
 
-            toggleBtn.disabled = false;
-            if (error) {
-                alert('Gagal mengubah status tombol pendaftaran: ' + error.message);
-                return;
+                if (error) {
+                    alert('Gagal mengubah status tombol pendaftaran: ' + error.message);
+                    return;
+                }
+                isRegistrationEnabled = nextState;
+                renderRegistrationButtonsState();
+            } finally {
+                toggleBtn.disabled = false;
             }
-            isRegistrationEnabled = nextState;
-            renderRegistrationButtonsState();
         });
 
         function lockAllPanelsForBlockedUser(memberCode = '') {
@@ -1075,7 +817,7 @@
 
             voterLockBanner.classList.remove('hidden');
             voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-rose-500/15 border-rose-500/50 text-rose-200 font-semibold';
-            voterLockBanner.textContent = `AKSES DIBLOKIR: Akun ${memberCode || '-'} berstatus BLOKIR oleh Admin dan tidak dapat mengakses panel mana pun.`;
+            voterLockBanner.textContent = `AKSES DIBLOKIR: Akun ${memberCode} berstatus BLOKIR oleh Admin dan tidak dapat mengakses panel mana pun.`;
 
             scheduleSection.classList.add('opacity-40', 'pointer-events-none');
             materialSection.classList.add('opacity-40', 'pointer-events-none');
@@ -1140,12 +882,10 @@
                 adminNavBar.classList.remove('hidden');
                 openBtn.textContent = t('nav_admin_active');
                 openBtn.className = 'px-3 py-1 rounded border border-emerald-500/40 bg-emerald-500/20 text-emerald-200 font-semibold transition';
-                refreshAdminProposalNotification();
             } else {
                 adminNavBar.classList.add('hidden');
                 openBtn.textContent = t('nav_admin_panel');
                 openBtn.className = 'px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition';
-                refreshAdminProposalNotification();
             }
             renderRegistrationButtonsState();
         }
@@ -1177,16 +917,11 @@
             }
         }
 
-        function getChoiceLabel(choice) {
-            if (choice === 'AGREE') return t('choice_agree');
-            if (choice === 'NEUTRAL') return t('choice_neutral');
-            if (choice === 'DISAGREE') return t('choice_disagree');
+        function getChoiceDisplayTitle(choice) {
+            if (choice === 'AGREE') return 'SETUJU (AGREE)';
+            if (choice === 'NEUTRAL') return 'NETRAL (NEUTRAL)';
+            if (choice === 'DISAGREE') return 'TIDAK SETUJU (DISAGREE)';
             return '';
-        }
-
-        function getLevelTheme(choice, level) {
-            const choiceMap = STAR_GRADIENT_THEMES[choice] || STAR_GRADIENT_THEMES.AGREE;
-            return choiceMap[level] || choiceMap[1];
         }
 
         function renderStarRating(starCount, starClass) {
@@ -1198,7 +933,7 @@
 
         function resetDraft() {
             draftChoice = null;
-            draftLevel = null;
+            draftStars = null;
             submitVoteStatus.textContent = '';
 
             document.querySelectorAll('.choice-btn').forEach(btn => {
@@ -1219,34 +954,29 @@
             levelsContainer.classList.remove('hidden');
             const headerLabel = document.getElementById('levelsHeaderLabel');
             if (headerLabel) {
-                headerLabel.textContent = draftChoice === 'DISAGREE'
-                    ? 'Pilih Tingkatan Tidak Setuju (Bintang 5 = Tingkat Terendah / Paling Tidak Setuju)'
-                    : 'Pilih Tingkatan Bintang (Bintang 5 = Paling Setuju)';
+                const choiceHeading = getChoiceDisplayTitle(draftChoice);
+                headerLabel.textContent = `Tingkatan Keyakinan ${choiceHeading}: Bintang 5 = Sangat (Atas) s/d Bintang 1 = Sangat Sedikit (Bawah)`;
             }
 
-            const weights = VOTE_CONFIG[draftChoice].weights;
-            levelsGrid.innerHTML = [1, 2, 3, 4, 5].map(lvl => {
-                const isSelected = draftLevel === lvl;
-                const weight = weights[lvl];
-                const sign = weight > 0 ? `+${weight}` : `${weight}`;
-                const theme = getLevelTheme(draftChoice, lvl);
-                const surfaceClass = isSelected ? theme.activeClass : theme.idleClass;
-                const rawDesc = t(LEVEL_KEYS[draftChoice][lvl]);
+            levelsGrid.innerHTML = STAR_DISPLAY_ORDER.map(starNum => {
+                const isSelected = draftStars === starNum;
+                const spec = resolveConfidenceSpec(draftChoice, starNum);
+                const surfaceClass = isSelected ? spec.activeClass : spec.idleClass;
 
                 return `
-                    <button type="button" data-level="${lvl}"
+                    <button type="button" data-stars="${starNum}"
                         class="level-btn w-full p-3.5 rounded-xl border ${surfaceClass} flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-left transition">
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                ${renderStarRating(theme.stars, theme.starClass)}
-                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${theme.badgeClass}">
-                                    ${theme.label}
+                                ${renderStarRating(spec.stars, spec.starClass)}
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${spec.badgeClass}">
+                                    ${escapeHtml(spec.badgeLabel)}
                                 </span>
                             </div>
-                            <div class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(rawDesc)}</div>
+                            <div class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(spec.statement)}</div>
                         </div>
                         <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-slate-950/90 text-white border border-white/15 shrink-0">
-                            Skor: ${sign}
+                            Skor: ${escapeHtml(spec.formattedScore)}
                         </span>
                     </button>
                 `;
@@ -1254,7 +984,7 @@
 
             document.querySelectorAll('.level-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    draftLevel = parseInt(btn.getAttribute('data-level'), 10);
+                    draftStars = parseInt(btn.getAttribute('data-stars'), 10);
                     renderLevels();
                     renderDraftSummary();
                 });
@@ -1262,27 +992,24 @@
         }
 
         function renderDraftSummary() {
-            if (!draftChoice || !draftLevel) {
+            if (!draftChoice || !draftStars) {
                 draftSummaryBox.classList.add('hidden');
                 return;
             }
 
-            const weight = VOTE_CONFIG[draftChoice].weights[draftLevel];
-            const sign = weight > 0 ? `+${weight}` : `${weight}`;
-            const theme = getLevelTheme(draftChoice, draftLevel);
-            const levelText = t(LEVEL_KEYS[draftChoice][draftLevel]);
+            const spec = resolveConfidenceSpec(draftChoice, draftStars);
 
             draftSummaryBox.classList.remove('hidden');
             const badgeEl = document.getElementById('draftWeightBadge');
-            badgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-mono font-bold border ${theme.badgeClass}`;
-            badgeEl.textContent = `${theme.label} • Skor: ${sign}`;
+            badgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-mono font-bold border ${spec.badgeClass}`;
+            badgeEl.textContent = `${spec.badgeLabel} • Skor: ${spec.formattedScore}`;
 
             document.getElementById('draftSummaryText').innerHTML = `
                 <div class="flex flex-wrap items-center gap-2">
-                    <span>${escapeHtml(getChoiceLabel(draftChoice))}</span>
+                    <span>${escapeHtml(getChoiceDisplayTitle(draftChoice))}</span>
                     <span>•</span>
-                    ${renderStarRating(theme.stars, theme.starClass)}
-                    <span>${escapeHtml(levelText)}</span>
+                    ${renderStarRating(spec.stars, spec.starClass)}
+                    <span>${escapeHtml(spec.statement)}</span>
                 </div>
             `;
         }
@@ -1437,10 +1164,11 @@
             if (!error && data) {
                 alreadyVoted = true;
                 resetDraft();
+                const formattedWeight = Number(data.weight_score) > 0 ? `+${data.weight_score}` : `${data.weight_score}`;
                 voterLockBanner.classList.remove('hidden');
                 voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-cyan-500/10 border-cyan-500/40 text-cyan-200';
                 voterLockBanner.textContent =
-                    `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} - ${data.intensity_level}, ${data.weight_score}].`;
+                    `${t('msg_already_voted')} [${getChoiceDisplayTitle(data.main_choice)} • Bintang ${data.intensity_level} • Skor: ${formattedWeight}].`;
                 boothSection.classList.add('opacity-50', 'pointer-events-none');
             }
         }
@@ -1449,22 +1177,11 @@
             e.preventDefault();
             if (isVoterLoginSubmitting || !enforcePiBrowserAccess()) return;
 
-            const codeInputEl = document.getElementById('loginMemberCode');
-            const passInputEl = document.getElementById('loginMemberPassword');
-            const codeInput = normalizeMemberCode(codeInputEl.value);
-            const passInput = passInputEl.value;
+            const codeInput = document.getElementById('loginMemberCode').value.trim().toUpperCase();
+            const passInput = document.getElementById('loginMemberPassword').value;
             const btn = document.getElementById('voterLoginBtn');
 
-            if (!codeInput) {
-                showLoginMessage('error', 'Masukkan Kode Anggota terlebih dahulu (contoh: #999 atau D#999).');
-                codeInputEl.focus();
-                return;
-            }
-            if (!passInput) {
-                showLoginMessage('error', 'Masukkan password akun Anda.');
-                passInputEl.focus();
-                return;
-            }
+            if (!codeInput || !passInput) return;
 
             isVoterLoginSubmitting = true;
             btn.disabled = true;
@@ -1473,22 +1190,22 @@
 
             try {
                 const authRes = await loginWithMemberCredentials(codeInput, passInput);
-                if (!authRes?.ok) {
-                    if (authRes?.code === 'BLOCKED') {
+                if (!authRes.ok) {
+                    if (authRes.code === 'BLOCKED') {
                         lockAllPanelsForBlockedUser(codeInput);
                     }
-                    throw new Error(authRes?.reason || 'Gagal melakukan login. Periksa Kode Anggota dan Password.');
+                    throw new Error(authRes.reason || 'Gagal melakukan login.');
                 }
 
                 unlockAllPanelsSurface();
-                voterLockBanner.classList.add('hidden');
                 currentVoter = authRes.session || setVoterSession(authRes.member, piUser);
                 document.getElementById('voterLoginForm').reset();
                 syncVoterUi();
-                showLoginMessage('success', `Login berhasil sebagai ${currentVoter.fullName} (${currentVoter.memberCode}).`);
                 await evaluateBoothAccess();
             } catch (err) {
-                showLoginMessage('error', err?.message || 'Gagal melakukan login.');
+                loginFeedback.classList.remove('hidden');
+                loginFeedback.className = 'text-xs text-rose-400 font-semibold';
+                loginFeedback.textContent = err.message || 'Gagal melakukan login.';
             } finally {
                 isVoterLoginSubmitting = false;
                 btn.disabled = false;
@@ -1527,8 +1244,6 @@
                         pi_username: user.username
                     }, user);
                     syncVoterUi();
-                    await evaluateBoothAccess();
-                    showLoginMessage('success', `Terhubung dengan Pi Network (@${user.username}).`);
                     return;
                 }
 
@@ -1549,7 +1264,9 @@
                     currentVoter = setVoterSession(linkedMember, user);
                     syncVoterUi();
                     await evaluateBoothAccess();
-                    showLoginMessage('success', `Terhubung otomatis dengan Pi Network (@${user.username} • ${linkedMember.member_code}).`);
+                    loginFeedback.classList.remove('hidden');
+                    loginFeedback.className = 'text-xs text-emerald-400';
+                    loginFeedback.textContent = `Terhubung otomatis dengan Pi Network (@${user.username} • ${linkedMember.member_code}).`;
                 } else if (currentVoter) {
                     await supabase
                         .from('members')
@@ -1564,14 +1281,19 @@
                         status: 'ACTIVE'
                     }, user);
                     syncVoterUi();
-                    await evaluateBoothAccess();
-                    showLoginMessage('success', `Akun Pi @${user.username} berhasil disinkronkan.`);
+                    loginFeedback.classList.remove('hidden');
+                    loginFeedback.className = 'text-xs text-emerald-400';
+                    loginFeedback.textContent = `Akun Pi @${user.username} berhasil disinkronkan.`;
                 } else {
                     document.getElementById('loginMemberCode').focus();
-                    showLoginMessage('warn', `Akun Pi @${user.username} belum terdaftar. Klik tombol Pendaftaran atau masukkan Kode Anggota & Password.`);
+                    loginFeedback.classList.remove('hidden');
+                    loginFeedback.className = 'text-xs text-amber-300';
+                    loginFeedback.textContent = `Akun Pi @${user.username} belum terdaftar. Klik tombol Pendaftaran atau masukkan Kode Anggota & Password.`;
                 }
             } catch (err) {
-                showLoginMessage('error', err?.message || 'Gagal menghubungkan akun Pi Network.');
+                loginFeedback.classList.remove('hidden');
+                loginFeedback.className = 'text-xs text-rose-400 font-semibold';
+                loginFeedback.textContent = err.message;
             } finally {
                 isPiAuthRunning = false;
                 btn.disabled = false;
@@ -1585,7 +1307,6 @@
         document.getElementById('voterLogoutBtn').addEventListener('click', async () => {
             clearVoterSession();
             currentVoter = null;
-            loginFeedback.classList.add('hidden');
             resetDraft();
             syncVoterUi();
             await evaluateBoothAccess();
@@ -1595,7 +1316,7 @@
             btn.addEventListener('click', () => {
                 if (alreadyVoted || !currentVoter || isVoteSubmitting) return;
                 draftChoice = btn.getAttribute('data-choice');
-                draftLevel = null;
+                draftStars = null;
                 draftSummaryBox.classList.add('hidden');
                 submitVoteStatus.textContent = '';
 
@@ -1613,7 +1334,7 @@
 
         document.getElementById('changeSelectionBtn').addEventListener('click', () => {
             if (isVoteSubmitting) return;
-            draftLevel = null;
+            draftStars = null;
             draftSummaryBox.classList.add('hidden');
             submitVoteStatus.textContent = '';
             renderLevels();
@@ -1625,9 +1346,9 @@
             const isStillActive = await verifyCurrentVoterLiveStatus();
             if (!isStillActive) return;
 
-            if (alreadyVoted || !currentVoter || !selectedSchedule || !draftChoice || !draftLevel) {
+            if (alreadyVoted || !currentVoter || !selectedSchedule || !draftChoice || !draftStars) {
                 submitVoteStatus.className = 'text-xs text-rose-400';
-                submitVoteStatus.textContent = 'Pastikan Anda sudah login, memilih jadwal aktif, dan menentukan tingkatan.';
+                submitVoteStatus.textContent = 'Pastikan Anda sudah login, memilih jadwal aktif, dan menentukan tingkatan bintang.';
                 return;
             }
 
@@ -1644,7 +1365,7 @@
             confirmBtn.textContent = t('btn_verifying');
 
             try {
-                const weightScore = VOTE_CONFIG[draftChoice].weights[draftLevel];
+                const spec = resolveConfidenceSpec(draftChoice, draftStars);
                 const txProof = currentVoter.piUsername
                     ? `PI_USER:@${currentVoter.piUsername}`
                     : (currentVoter.walletAddress || null);
@@ -1653,8 +1374,8 @@
                     schedule_id: selectedSchedule.id,
                     member_id: currentVoter.memberId,
                     main_choice: draftChoice,
-                    intensity_level: draftLevel,
-                    weight_score: weightScore,
+                    intensity_level: spec.stars,
+                    weight_score: spec.score,
                     tx_hash: txProof
                 }]);
 
@@ -1843,7 +1564,6 @@
         const unsubVotes = subscribeTableChanges('rt-main-votes', 'votes', evaluateBoothAccess);
         const unsubMembers = subscribeTableChanges('rt-main-members', 'members', evaluateBoothAccess);
         const unsubSettings = subscribeTableChanges('rt-main-settings', 'app_settings', loadRegistrationSetting);
-        const unsubProposals = subscribeTableChanges('rt-main-proposals', 'voting_proposals', refreshAdminProposalNotification);
 
         const handleVisibilityRefresh = () => {
             if (!enforcePiBrowserAccess()) return;
@@ -1851,7 +1571,6 @@
             if (document.visibilityState === 'visible') {
                 loadRegistrationSetting();
                 loadSchedulesAndMaterials();
-                refreshAdminProposalNotification();
             }
         };
         const handleWindowFocus = () => {
@@ -1859,7 +1578,6 @@
             initPiSdk();
             loadRegistrationSetting();
             loadSchedulesAndMaterials();
-            refreshAdminProposalNotification();
         };
         const handleCleanup = () => {
             if (indexCountdownInterval) clearInterval(indexCountdownInterval);
@@ -1870,7 +1588,6 @@
             unsubVotes();
             unsubMembers();
             unsubSettings();
-            unsubProposals();
         };
 
         document.addEventListener('visibilitychange', handleVisibilityRefresh);
