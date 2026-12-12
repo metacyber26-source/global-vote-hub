@@ -949,8 +949,9 @@
             if (!isBatchPaying) loadParticipationData();
         });
         const unsubSchedules = subscribeTableChanges('rt-partisipasi-schedules', 'voting_schedules', () => {
-            if (!isBatchPaying) init();
+            if (!isBatchPaying) syncParticipationSchedules(true);
         });
+
 
         const handleVisibility = () => {
             if (enforcePiBrowserAccess() && document.visibilityState === 'visible' && !isBatchPaying) {
