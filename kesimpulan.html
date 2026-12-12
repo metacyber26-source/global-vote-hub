@@ -154,10 +154,11 @@
             badge.textContent = decision;
             document.getElementById('conclusionSummary').textContent = summary;
             document.getElementById('netScoreDetail').textContent =
-                `Total Partisipan: ${list.length} | Skor Setuju: +${agreeScore} | Skor Tidak Setuju: ${disagreeScore} | Skor Bersih: ${totalNetScore > 0 ? `+${totalNetScore}` : totalNetScore}`;
+                `Total Partisipan: ${list.length} | Skor Agree: +${agreeScore} | Skor Disagree: ${disagreeScore} | Skor Bersih: ${totalNetScore > 0 ? `+${totalNetScore}` : totalNetScore}`;
         }
 
-        async function init() {
+        async function syncConclusionSchedules() {
+            const prevVal = scheduleSelect.value;
             const { data } = await supabase
                 .from('voting_schedules')
                 .select('*')
@@ -166,9 +167,11 @@
             schedules = data || [];
             const urlId = getScheduleIdFromUrl();
             scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
-                schedules.map(s => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
+                schedules.map(s => `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.title)}</option>`).join('');
 
-            if (urlId && schedules.some(s => s.id === urlId)) {
+            if (prevVal && schedules.some(s => String(s.id) === String(prevVal))) {
+                scheduleSelect.value = prevVal;
+            } else if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
                 scheduleSelect.value = urlId;
             } else if (schedules.length > 0) {
                 scheduleSelect.value = schedules[0].id;
@@ -177,16 +180,27 @@
             await calculateConclusion();
         }
 
+        async function init() {
+            await syncConclusionSchedules();
+        }
+
         scheduleSelect.addEventListener('change', calculateConclusion);
         document.getElementById('btnLangId').addEventListener('click', () => { setLang('id'); calculateConclusion(); });
         document.getElementById('btnLangEn').addEventListener('click', () => { setLang('en'); calculateConclusion(); });
 
         const unsubVotes = subscribeTableChanges('rt-kesimpulan-votes', 'votes', calculateConclusion);
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') calculateConclusion();
+        const unsubSchedules = subscribeTableChanges('rt-kesimpulan-schedules', 'voting_schedules', syncConclusionSchedules);
+        const handleConclusionRefresh = () => {
+            if (document.visibilityState === 'visible') syncConclusionSchedules();
+        };
+        document.addEventListener('visibilitychange', handleConclusionRefresh);
+        window.addEventListener('focus', syncConclusionSchedules);
+        window.addEventListener('beforeunload', () => {
+            document.removeEventListener('visibilitychange', handleConclusionRefresh);
+            window.removeEventListener('focus', syncConclusionSchedules);
+            unsubVotes();
+            unsubSchedules();
         });
-        window.addEventListener('focus', calculateConclusion);
-        window.addEventListener('beforeunload', unsubVotes);
 
         applyTranslations();
         init();
