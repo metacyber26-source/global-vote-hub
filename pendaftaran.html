@@ -785,7 +785,17 @@
         document.getElementById('btnLangEn').addEventListener('click', () => { setLang('en'); applyTranslations(); });
 
         const unsubSettings = subscribeTableChanges('rt-reg-settings', 'app_settings', checkRegistrationAvailability);
-        window.addEventListener('beforeunload', unsubSettings, { once: true });
+        const handleRegVisibility = () => {
+            if (document.visibilityState === 'visible') checkRegistrationAvailability();
+        };
+        const handleRegFocus = () => checkRegistrationAvailability();
+        document.addEventListener('visibilitychange', handleRegVisibility);
+        window.addEventListener('focus', handleRegFocus);
+        window.addEventListener('beforeunload', () => {
+            document.removeEventListener('visibilitychange', handleRegVisibility);
+            window.removeEventListener('focus', handleRegFocus);
+            unsubSettings();
+        }, { once: true });
 
         async function bootRegistrationPage() {
             applyTranslations();
