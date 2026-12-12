@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Global Vote Hub - Pengajuan Voting</title>
+    <title>Pengajuan Jadwal Global Voting - Global Vote Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -24,149 +25,279 @@
     </script>
 </head>
 <body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased selection:bg-neoncyan/30">
-    <header class="sticky top-0 z-30 bg-cybercard/90 backdrop-blur border-b border-cyberborder px-4 py-3">
-        <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
+    <!-- Toast Notification -->
+    <div id="toastBanner" role="status" aria-live="polite"
+        class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900/95 border border-cyan-500/50 text-cyan-200 text-xs font-semibold shadow-2xl backdrop-blur">
+        <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="toastMessage">Tautan disalin</span>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-cybercard/95 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
                 <span class="h-2.5 w-2.5 rounded-full bg-neoncyan animate-pulse"></span>
                 <span class="font-extrabold tracking-wider text-sm sm:text-base text-cyan-300">GLOBAL VOTE HUB</span>
-                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PENGAJUAN VOTING</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">
+                    PENGAJUAN VOTING
+                </span>
             </div>
+
+            <!-- Tombol Berbagi Link Chrome & Download di Chrome -->
             <div class="flex flex-wrap items-center gap-2 text-xs">
-                <button type="button" id="shareProposalLinkBtn"
-                    class="px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-semibold transition">
-                    Bagikan Link
+                <button type="button" id="shareChromeLinkBtn"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/40 font-bold transition"
+                    title="Bagikan link pendaftaran di Chrome">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                    </svg>
+                    <span>Bagikan Link</span>
                 </button>
-                <a id="openInChromeBtn" href="#" target="_blank" rel="noopener noreferrer"
-                    class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold transition">
-                    Download di Chrome
-                </a>
-                <a href="index.html"
-                    class="px-3 py-1.5 rounded-lg border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition">
+
+                <button type="button" id="downloadFormChromeBtn"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 font-bold transition"
+                    title="Download formulir/salinan di Chrome">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span id="downloadBtnLabel">Download di Chrome</span>
+                </button>
+
+                <a href="index.html" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition">
                     Portal Utama
                 </a>
             </div>
         </div>
     </header>
 
-    <main class="max-w-3xl mx-auto px-4 py-6 space-y-5">
-        <div id="copyShareFeedback" class="hidden rounded-xl px-4 py-2.5 text-xs font-semibold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300"></div>
-
-        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-2">
+    <main id="proposalWorkspace" class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+        <!-- Banner Informasi -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h1 class="text-base sm:text-lg font-extrabold text-white">Formulir Pengajuan Topik / Materi Voting</h1>
-                <span id="activeProposerBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-slate-900 text-cyan-300 border border-slate-700">
-                    Sesi: Memeriksa...
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-white">Formulir Pengajuan Global Voting</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Lengkapi detail pengajuan di bawah ini. Setiap pengajuan bersifat privat, independen, dan akan diverifikasi Admin sebelum diterbitkan ke Jadwal Voting &amp; Berita Acara.
+                    </p>
+                </div>
+                <span id="sessionIsolationBadge" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                    SESI TERISOLASI
                 </span>
             </div>
-            <p class="text-xs sm:text-sm text-slate-400">
-                Ajukan materi atau mosi voting lengkap dengan deskripsi, dokumen, video presentasi, atau penjelasan suara untuk ditinjau Admin.
-            </p>
+
+            <!-- Quick Share URL Bar untuk Chrome -->
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs text-slate-400 truncate max-w-full sm:max-w-xl">
+                    <span class="text-cyan-300 font-semibold">Link Formulir:</span>
+                    <code id="shareUrlPreview" class="font-mono text-slate-300 ml-1"></code>
+                </div>
+                <button type="button" id="copyDirectUrlBtn"
+                    class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold shrink-0">
+                    Salin URL
+                </button>
+            </div>
         </section>
 
-        <form id="proposalForm" class="space-y-5" novalidate>
-            <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
-                <h2 class="text-sm font-bold text-cyan-300 uppercase tracking-wider">1. Identitas Pengusul &amp; Detail Materi</h2>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Form Pengajuan -->
+        <form id="votingProposalForm" novalidate class="space-y-6">
+            <!-- BAGIAN 1: SIAPA YANG MENGAJUKAN VOTING (TERHUBUNG KE BERITA ACARA) -->
+            <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+                <div class="border-b border-slate-800 pb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <label for="proposerMemberCode" class="block text-xs font-semibold text-slate-300 mb-1">Kode Anggota *</label>
-                        <input id="proposerMemberCode" type="text" required autocomplete="username"
-                            placeholder="Contoh: #999 atau D#999"
-                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white uppercase font-mono" />
+                        <h2 class="text-sm sm:text-base font-bold text-cyan-300">1. Identitas Pengaju Voting (Terhubung ke Berita Acara)</h2>
+                        <p class="text-[11px] text-slate-400">Data ini dicatat sebagai pihak pemrakarsa / pengusul resmi pada Berita Acara Hasil Pemungutan Suara.</p>
                     </div>
-                    <div>
-                        <label for="proposerName" class="block text-xs font-semibold text-slate-300 mb-1">Nama Pengusul *</label>
-                        <input id="proposerName" type="text" required
-                            placeholder="Nama lengkap pengusul..."
-                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
-                    </div>
-                </div>
-
-                <div>
-                    <label for="proposalTitle" class="block text-xs font-semibold text-slate-300 mb-1">Judul Materi Voting *</label>
-                    <input id="proposalTitle" type="text" required maxlength="200"
-                        placeholder="Masukkan judul topik atau keputusan yang diajukan..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
-                </div>
-
-                <div>
-                    <label for="proposalDescription" class="block text-xs font-semibold text-slate-300 mb-1">Deskripsi &amp; Penjelasan Materi *</label>
-                    <textarea id="proposalDescription" rows="5" required
-                        placeholder="Jelaskan latar belakang, tujuan, dan poin utama yang akan divoting..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white leading-relaxed"></textarea>
+                    <button type="button" id="connectPiProposerBtn"
+                        class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold">
+                        Hubungkan Akun Pi (Opsional)
+                    </button>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label for="proposalDocumentUrl" class="block text-xs font-semibold text-slate-300 mb-1">Link Dokumen / Referensi (Opsional)</label>
-                        <input id="proposalDocumentUrl" type="url"
-                            placeholder="https://..."
+                        <label for="proposerNameInput" class="block text-xs font-semibold text-cyan-300 mb-1">Nama Lengkap Pengaju / Penanggung Jawab *</label>
+                        <input id="proposerNameInput" type="text" required placeholder="Contoh: Budi Santoso / Dr. Elena Vance"
                             class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                     </div>
+
                     <div>
-                        <label for="proposalReward" class="block text-xs font-semibold text-slate-300 mb-1">Usulan Reward (Pi - Opsional)</label>
-                        <input id="proposalReward" type="number" min="0" step="0.01" value="0"
-                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                        <label for="proposerUsernameInput" class="block text-xs font-semibold text-amber-300 mb-1">Username Pi / Identitas Digital</label>
+                        <input id="proposerUsernameInput" type="text" placeholder="Contoh: @username_anda"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                    </div>
+
+                    <div>
+                        <label for="proposerOrgInput" class="block text-xs font-semibold text-cyan-300 mb-1">Instansi / Komunitas / Organisasi / Proyek *</label>
+                        <input id="proposerOrgInput" type="text" required placeholder="Contoh: Komunitas Pioneer Nusantara / Global DAO"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    </div>
+
+                    <div>
+                        <label for="proposerRoleInput" class="block text-xs font-semibold text-cyan-300 mb-1">Jabatan / Peran Pengaju *</label>
+                        <input id="proposerRoleInput" type="text" required placeholder="Contoh: Koordinator Proyek / Ketua Komite"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    </div>
+
+                    <div>
+                        <label for="proposerRegionInput" class="block text-xs font-semibold text-slate-300 mb-1">Negara / Wilayah / Chapter *</label>
+                        <input id="proposerRegionInput" type="text" required placeholder="Contoh: Indonesia (Asia-Pacific) / Global"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    </div>
+
+                    <div>
+                        <label for="proposerContactInput" class="block text-xs font-semibold text-slate-300 mb-1">Kontak Aktif (Telegram / Email / WhatsApp) *</label>
+                        <input id="proposerContactInput" type="text" required placeholder="Contoh: @telegram_handle atau email@domain.com"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="proposerWalletInput" class="block text-xs font-semibold text-purple-300 mb-1">Pi Wallet Address Pengaju (Opsional - 56 Karakter)</label>
+                        <input id="proposerWalletInput" type="text" maxlength="56" placeholder="G... (Untuk verifikasi identitas Web3 pengaju)"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono uppercase" />
                     </div>
                 </div>
             </section>
 
-            <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
-                <h2 class="text-sm font-bold text-purple-300 uppercase tracking-wider">2. Lampiran Video &amp; Audio (Opsional)</h2>
-
-                <div class="space-y-2">
-                    <label for="proposalVideoInput" class="block text-xs font-semibold text-slate-300">
-                        Video Presentasi (MP4, WEBM, OGG - Maks. 100 MB)
-                    </label>
-                    <div class="flex flex-wrap items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
-                        <label for="proposalVideoInput"
-                            class="cursor-pointer px-3.5 py-1.5 rounded-lg bg-purple-600/30 hover:bg-purple-600/40 text-purple-200 border border-purple-500/40 text-xs font-bold transition">
-                            Pilih File
-                        </label>
-                        <input id="proposalVideoInput" type="file" accept="video/mp4,video/webm,video/ogg" class="sr-only" />
-                        <span id="videoFileNameLabel" class="text-xs font-mono text-slate-300 truncate">Tidak ada file yang dipilih</span>
-                    </div>
-                    <div id="videoUploadMeta" class="hidden text-xs font-mono text-cyan-300"></div>
-                    <video id="videoPreviewPlayer" controls preload="metadata"
-                        class="hidden w-full max-h-80 rounded-xl bg-black border border-slate-800"></video>
+            <!-- BAGIAN 2: SUBSTANSI GLOBAL VOTING (APA, TUJUAN, BAGAIMANA OBJEK, BIAYA PI) -->
+            <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+                <div class="border-b border-slate-800 pb-3">
+                    <h2 class="text-sm sm:text-base font-bold text-purple-300">2. Detail Substansi &amp; Objek Global Voting</h2>
+                    <p class="text-[11px] text-slate-400">Data pada bagian ini akan otomatis ditransfer ke Jadwal Voting setelah disetujui Admin.</p>
                 </div>
 
-                <div class="space-y-2 pt-2 border-t border-slate-800/80">
-                    <label for="proposalAudioInput" class="block text-xs font-semibold text-slate-300">
-                        Audio / Penjelasan Suara (MP3, WAV, OGG, M4A - Maks. 25 MB)
-                    </label>
-                    <div class="flex flex-wrap items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
-                        <label for="proposalAudioInput"
-                            class="cursor-pointer px-3.5 py-1.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/35 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition">
-                            Pilih File
-                        </label>
-                        <input id="proposalAudioInput" type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/mp4,audio/x-m4a" class="sr-only" />
-                        <span id="audioFileNameLabel" class="text-xs font-mono text-slate-300 truncate">Tidak ada file yang dipilih</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="votingCategorySelect" class="block text-xs font-semibold text-cyan-300 mb-1">Kategori Global Voting *</label>
+                        <select id="votingCategorySelect" required
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                            <option value="Tata Kelola & Kebijakan (Governance)">Tata Kelola &amp; Kebijakan (Governance)</option>
+                            <option value="Alokasi Dana & Hibah (Treasury / Grant)">Alokasi Dana &amp; Hibah (Treasury / Grant)</option>
+                            <option value="Evaluasi & Kurasi Proyek Ekosistem">Evaluasi &amp; Kurasi Proyek Ekosistem</option>
+                            <option value="Pemilihan Perwakilan / Komite">Pemilihan Perwakilan / Komite</option>
+                            <option value="Jajak Pendapat Komunitas Global">Jajak Pendapat Komunitas Global</option>
+                            <option value="Sertifikasi / Standar Operasional">Sertifikasi / Standar Operasional</option>
+                        </select>
                     </div>
-                    <audio id="audioPreviewPlayer" controls preload="metadata" class="hidden w-full"></audio>
+
+                    <div>
+                        <label for="votingFeePiInput" class="block text-xs font-semibold text-amber-300 mb-1">Biaya Voting (Pi) *</label>
+                        <div class="relative">
+                            <input id="votingFeePiInput" type="number" step="0.0001" min="0" required placeholder="Contoh: 10.00"
+                                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 pr-12 text-sm text-white font-mono" />
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-amber-300">Pi</span>
+                        </div>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="votingTitleInput" class="block text-xs font-semibold text-cyan-300 mb-1">Apa yang Divoting (Judul / Tema Agenda Voting) *</label>
+                        <input id="votingTitleInput" type="text" required placeholder="Contoh: Persetujuan Pendanaan Pengembangan Marketplace Pi Regional Asia"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="votingObjectiveInput" class="block text-xs font-semibold text-cyan-300 mb-1">Apa Tujuan Divoting *</label>
+                        <textarea id="votingObjectiveInput" rows="3" required placeholder="Jelaskan sasaran keputusan yang ingin dicapai, dampak bagi pemilih/ekosistem, dan tindak lanjut setelah hasil voting ditetapkan..."
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="votingSubjectDetailInput" class="block text-xs font-semibold text-purple-300 mb-1">Bagaimana Objek yang Divoting (Spesifikasi, Kondisi Saat Ini, &amp; Parameter Penilaian) *</label>
+                        <textarea id="votingSubjectDetailInput" rows="3" required placeholder="Jelaskan kondisi objek/proposal saat ini, indikator kelayakan, ruang lingkup wilayah/peserta, serta aspek yang perlu dinilai pemilih..."
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="votingDescriptionInput" class="block text-xs font-semibold text-cyan-300 mb-1">Kolom Deskripsi Lengkap Materi Voting *</label>
+                        <textarea id="votingDescriptionInput" rows="4" required placeholder="Tuliskan narasi lengkap materi voting yang akan tampil di Bilik Suara dan Berita Acara..."
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
+                    </div>
                 </div>
             </section>
 
-            <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
-                <div id="proposalFeedbackBox" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm whitespace-pre-line" role="alert" aria-live="assertive"></div>
-                <div id="proposalProgressBarWrap" class="hidden space-y-1.5">
-                    <div class="flex justify-between text-xs font-mono text-cyan-300">
-                        <span id="proposalProgressLabel">Memproses pengajuan...</span>
-                        <span id="proposalProgressPct">0%</span>
+            <!-- BAGIAN 3: BERBAGI LINK & LAMPIRAN MEDIA TERKOMPRESI -->
+            <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+                <div class="border-b border-slate-800 pb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-emerald-300">3. Lampiran Pendukung (Link, Foto/Gambar, Video, Audio)</h2>
+                        <p class="text-[11px] text-slate-400">Seluruh file foto, video, dan audio dikompresi otomatis sebelum dikirim agar ringan dan cepat dimuat.</p>
                     </div>
-                    <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
-                        <div id="proposalProgressFill" class="h-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all duration-200" style="width: 0%"></div>
+                    <span class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-500/30">
+                        AUTO-SYNC ACTIVE
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="referenceLinkInput" class="block text-xs font-semibold text-slate-300 mb-1">Berbagi Link Dokumen / Proposal / Website (URL)</label>
+                        <input id="referenceLinkInput" type="url" placeholder="https://..."
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    </div>
+
+                    <div>
+                        <label for="referenceLinkTitleInput" class="block text-xs font-semibold text-slate-300 mb-1">Judul / Label Link</label>
+                        <input id="referenceLinkTitleInput" type="text" placeholder="Contoh: Whitepaper / Dokumen Pendukung"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                    </div>
+
+                    <div>
+                        <label for="imageFileInput" class="block text-xs font-semibold text-cyan-300 mb-1">Foto / Gambar (JPG, PNG, WEBP, GIF)</label>
+                        <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 hover:file:bg-cyan-500/30 text-xs text-slate-300 px-2.5 py-2" />
+                        <div id="imagePreviewBox" class="mt-2 hidden"></div>
+                    </div>
+
+                    <div>
+                        <label for="videoFileInput" class="block text-xs font-semibold text-purple-300 mb-1">Video Presentasi (MP4, WEBM, OGG)</label>
+                        <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/ogg"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-500/20 file:text-purple-200 hover:file:bg-purple-500/30 text-xs text-slate-300 px-2.5 py-2" />
+                        <div id="videoPreviewBox" class="mt-2 hidden"></div>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="audioFileInput" class="block text-xs font-semibold text-emerald-300 mb-1">Audio / Penjelasan Suara (MP3, WAV, OGG, M4A)</label>
+                        <input id="audioFileInput" type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/20 file:text-emerald-200 hover:file:bg-emerald-500/30 text-xs text-slate-300 px-2.5 py-2" />
+                        <div id="audioPreviewBox" class="mt-2 hidden"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Submit & Feedback -->
+            <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+                <div id="formFeedback" class="hidden rounded-xl p-3.5 text-xs sm:text-sm font-medium"></div>
+
+                <!-- Tanda Terima Pengajuan (Hanya tampil untuk pengaju saat ini setelah submit) -->
+                <div id="submissionReceiptCard" class="hidden bg-slate-950 border border-emerald-500/40 rounded-xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            PENGAJUAN TERKIRIM KE ADMIN
+                        </span>
+                        <span id="receiptCodeText" class="font-mono text-xs font-bold text-cyan-300"></span>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Pengajuan Anda telah masuk ke antrean verifikasi Admin. Setelah Admin menyetujui (Approve), jadwal mulai, waktu selesai, dan reward akan ditetapkan dan terhubung otomatis ke Berita Acara.
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="downloadReceiptPdfBtn"
+                            class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white text-xs font-bold">
+                            Download Bukti Pengajuan (PDF)
+                        </button>
+                        <button type="button" id="newProposalResetBtn"
+                            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">
+                            Buat Pengajuan Baru
+                        </button>
                     </div>
                 </div>
 
-                <p class="text-xs text-slate-400">
-                    Pastikan seluruh data bertanda (*) telah diisi dengan benar sebelum menekan Kirim.
-                </p>
-
-                <button type="submit" id="submitProposalBtn"
-                    class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-extrabold text-sm shadow-lg shadow-cyan-500/20 transition disabled:opacity-60">
-                    Kirim Pengajuan Voting
-                </button>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <span class="text-[11px] text-slate-400">
+                        Pastikan seluruh data bertanda (*) telah diisi dengan benar sebelum menekan Kirim.
+                    </span>
+                    <button type="submit" id="submitProposalBtn"
+                        class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 hover:opacity-95 text-white font-extrabold text-sm shadow-lg shadow-cyan-500/20 transition disabled:opacity-50">
+                        Kirim Pengajuan Voting
+                    </button>
+                </div>
             </section>
         </form>
     </main>
@@ -174,386 +305,697 @@
     <script type="module">
         import * as configModule from './js/config.js';
 
-        const supabase = configModule.supabase || null;
-        const isSupabaseConfigured = Boolean(configModule.isSupabaseConfigured && supabase);
+        const supabase = configModule.supabase;
+        const escapeHtml = typeof configModule.escapeHtml === 'function'
+            ? configModule.escapeHtml
+            : (str) => String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
 
-        const VOTER_SESSION_KEY = 'gvh_voter_session_v1';
-        const STORAGE_BUCKET = 'proposal-media';
-        const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
-        const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+        const MATERIAL_BUCKET = 'voting-materials';
+        const MAX_RAW_MEDIA_BYTES = 50 * 1024 * 1024;
+        const LOCAL_RECOVERY_KEY = 'gvh_pending_proposals_v1';
 
-        let isSubmittingProposal = false;
-        let selectedVideoFile = null;
-        let selectedAudioFile = null;
-        let currentVideoObjectUrl = null;
-        let currentAudioObjectUrl = null;
+        let isSubmitting = false;
+        let isPiSdkInitialized = false;
+        let lastSubmittedProposal = null;
+        let toastTimer = null;
 
-        const proposalForm = document.getElementById('proposalForm');
+        const compressedMediaState = {
+            image: null,
+            video: null,
+            audio: null
+        };
+        const activeObjectUrls = new Set();
+
+        const form = document.getElementById('votingProposalForm');
+        const formFeedback = document.getElementById('formFeedback');
         const submitProposalBtn = document.getElementById('submitProposalBtn');
-        const feedbackBox = document.getElementById('proposalFeedbackBox');
-        const progressWrap = document.getElementById('proposalProgressBarWrap');
-        const progressLabel = document.getElementById('proposalProgressLabel');
-        const progressPct = document.getElementById('proposalProgressPct');
-        const progressFill = document.getElementById('proposalProgressFill');
+        const receiptCard = document.getElementById('submissionReceiptCard');
 
-        function normalizeCode(raw) {
-            return String(raw || '').trim().replace(/\s+/g, '').toUpperCase();
-        }
+        const proposerNameInput = document.getElementById('proposerNameInput');
+        const proposerUsernameInput = document.getElementById('proposerUsernameInput');
+        const proposerOrgInput = document.getElementById('proposerOrgInput');
+        const proposerRoleInput = document.getElementById('proposerRoleInput');
+        const proposerRegionInput = document.getElementById('proposerRegionInput');
+        const proposerContactInput = document.getElementById('proposerContactInput');
+        const proposerWalletInput = document.getElementById('proposerWalletInput');
 
-        function formatFileSize(bytes) {
-            const mb = (Number(bytes || 0) / (1024 * 1024)).toFixed(2);
-            return `${mb} MB`;
-        }
+        const votingCategorySelect = document.getElementById('votingCategorySelect');
+        const votingFeePiInput = document.getElementById('votingFeePiInput');
+        const votingTitleInput = document.getElementById('votingTitleInput');
+        const votingObjectiveInput = document.getElementById('votingObjectiveInput');
+        const votingSubjectDetailInput = document.getElementById('votingSubjectDetailInput');
+        const votingDescriptionInput = document.getElementById('votingDescriptionInput');
 
-        function setProgress(pct, label) {
-            const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
-            progressWrap.classList.remove('hidden');
-            progressFill.style.width = `${safePct}%`;
-            progressPct.textContent = `${Math.round(safePct)}%`;
-            if (label) progressLabel.textContent = label;
-        }
+        const referenceLinkInput = document.getElementById('referenceLinkInput');
+        const referenceLinkTitleInput = document.getElementById('referenceLinkTitleInput');
+        const imageFileInput = document.getElementById('imageFileInput');
+        const videoFileInput = document.getElementById('videoFileInput');
+        const audioFileInput = document.getElementById('audioFileInput');
 
-        function resetProgress() {
-            progressWrap.classList.add('hidden');
-            progressFill.style.width = '0%';
-            progressPct.textContent = '0%';
-        }
+        const imagePreviewBox = document.getElementById('imagePreviewBox');
+        const videoPreviewBox = document.getElementById('videoPreviewBox');
+        const audioPreviewBox = document.getElementById('audioPreviewBox');
 
-        function showFeedback(kind, message) {
-            feedbackBox.classList.remove('hidden');
-            if (kind === 'success') {
-                feedbackBox.className = 'rounded-xl p-3.5 border text-xs sm:text-sm whitespace-pre-line bg-emerald-500/15 border-emerald-500/50 text-emerald-200 font-semibold';
-            } else if (kind === 'warn') {
-                feedbackBox.className = 'rounded-xl p-3.5 border text-xs sm:text-sm whitespace-pre-line bg-amber-500/15 border-amber-500/50 text-amber-200 font-semibold';
-            } else {
-                feedbackBox.className = 'rounded-xl p-3.5 border text-xs sm:text-sm whitespace-pre-line bg-rose-500/15 border-rose-500/50 text-rose-200 font-semibold';
+        // Init URL Display
+        const cleanPageUrl = `${window.location.origin}${window.location.pathname}`;
+        document.getElementById('shareUrlPreview').textContent = cleanPageUrl;
+
+        function ensurePiInit() {
+            if (!window.Pi || typeof window.Pi.init !== 'function') return false;
+            if (!isPiSdkInitialized) {
+                try {
+                    const isSandbox = ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
+                        window.location.search.includes('pi_sandbox=1');
+                    window.Pi.init({ version: '2.0', sandbox: isSandbox });
+                    isPiSdkInitialized = true;
+                } catch (_) {
+                    return false;
+                }
             }
-            feedbackBox.textContent = message;
-            feedbackBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            return true;
         }
 
-        function getActiveVoter() {
-            if (typeof configModule.getVoterSession === 'function') {
-                const s = configModule.getVoterSession();
-                if (s && (s.memberCode || s.member_code)) {
+        ensurePiInit();
+
+        function showToast(msg) {
+            const banner = document.getElementById('toastBanner');
+            const msgEl = document.getElementById('toastMessage');
+            msgEl.textContent = msg;
+            banner.classList.remove('hidden');
+            banner.classList.add('flex');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+                banner.classList.remove('flex');
+            }, 3200);
+        }
+
+        function showFeedback(type, message) {
+            formFeedback.classList.remove('hidden');
+            if (type === 'success') {
+                formFeedback.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-semibold bg-emerald-500/15 border border-emerald-500/40 text-emerald-200';
+            } else if (type === 'warning') {
+                formFeedback.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-semibold bg-amber-500/15 border border-amber-500/40 text-amber-200';
+            } else {
+                formFeedback.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-semibold bg-rose-500/15 border border-rose-500/40 text-rose-200';
+            }
+            formFeedback.textContent = message;
+        }
+
+        function formatBytes(bytes) {
+            if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB'];
+            const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+            return `${(bytes / Math.pow(1024, idx)).toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`;
+        }
+
+        function clearObjectUrls() {
+            activeObjectUrls.forEach((url) => {
+                try { URL.revokeObjectURL(url); } catch (_) {}
+            });
+            activeObjectUrls.clear();
+        }
+
+        function resetMediaState() {
+            clearObjectUrls();
+            compressedMediaState.image = null;
+            compressedMediaState.video = null;
+            compressedMediaState.audio = null;
+            [imagePreviewBox, videoPreviewBox, audioPreviewBox].forEach((box) => {
+                box.innerHTML = '';
+                box.classList.add('hidden');
+            });
+        }
+
+        // Kompresi Otomatis Gambar -> WebP max 1280px
+        async function compressImageFile(file) {
+            if (file.type === 'image/gif') return file;
+            return new Promise((resolve) => {
+                const tempUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const maxDim = 1280;
+                        let { width, height } = img;
+                        if (width > maxDim || height > maxDim) {
+                            const ratio = Math.min(maxDim / width, maxDim / height);
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            URL.revokeObjectURL(tempUrl);
+                            resolve(file);
+                            return;
+                        }
+                        ctx.drawImage(img, 0, 0, width, height);
+                        canvas.toBlob((blob) => {
+                            URL.revokeObjectURL(tempUrl);
+                            if (!blob || blob.size >= file.size) {
+                                resolve(file);
+                                return;
+                            }
+                            const base = file.name.replace(/\.[^.]+$/, '');
+                            resolve(new File([blob], `${base}.webp`, { type: 'image/webp', lastModified: Date.now() }));
+                        }, 'image/webp', 0.78);
+                    } catch {
+                        URL.revokeObjectURL(tempUrl);
+                        resolve(file);
+                    }
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(tempUrl);
+                    resolve(file);
+                };
+                img.src = tempUrl;
+            });
+        }
+
+        // Kompresi Otomatis Audio -> Mono 22.05kHz WAV
+        function encodeMonoWav(audioBuffer) {
+            const samples = audioBuffer.getChannelData(0);
+            const sampleRate = audioBuffer.sampleRate;
+            const buffer = new ArrayBuffer(44 + samples.length * 2);
+            const view = new DataView(buffer);
+            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + samples.length * 2, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
+            view.setUint32(40, samples.length * 2, true);
+
+            let offset = 44;
+            for (let i = 0; i < samples.length; i++, offset += 2) {
+                const clamped = Math.max(-1, Math.min(1, samples[i]));
+                view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF, true);
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        async function compressAudioFile(file) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return file;
+                const arrayBuffer = await file.arrayBuffer();
+                const ctx = new AudioCtx();
+                const decoded = await ctx.decodeAudioData(arrayBuffer);
+                await ctx.close();
+
+                const targetRate = 22050;
+                const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * targetRate), targetRate);
+                const src = offline.createBufferSource();
+                src.buffer = decoded;
+                src.connect(offline.destination);
+                src.start(0);
+
+                const rendered = await offline.startRendering();
+                const wavBlob = encodeMonoWav(rendered);
+                if (!wavBlob || wavBlob.size >= file.size) return file;
+                const base = file.name.replace(/\.[^.]+$/, '');
+                return new File([wavBlob], `${base}_opt.wav`, { type: 'audio/wav', lastModified: Date.now() });
+            } catch {
+                return file;
+            }
+        }
+
+        // Kompresi Otomatis Video -> WebM 854px
+        async function compressVideoFile(file) {
+            if (typeof MediaRecorder === 'undefined' || file.size <= 3 * 1024 * 1024) return file;
+            const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+                .find((m) => MediaRecorder.isTypeSupported(m));
+            if (!mime) return file;
+
+            return new Promise((resolve) => {
+                const tempUrl = URL.createObjectURL(file);
+                const video = document.createElement('video');
+                video.src = tempUrl;
+                video.muted = true;
+                video.playsInline = true;
+                video.preload = 'auto';
+
+                const cleanup = () => {
+                    try { video.pause(); video.removeAttribute('src'); video.load(); } catch (_) {}
+                    URL.revokeObjectURL(tempUrl);
+                };
+
+                const timer = setTimeout(() => { cleanup(); resolve(file); }, 20000);
+
+                video.onloadedmetadata = async () => {
+                    try {
+                        if (!Number.isFinite(video.duration) || video.duration > 45) {
+                            clearTimeout(timer);
+                            cleanup();
+                            resolve(file);
+                            return;
+                        }
+                        const maxSide = 854;
+                        let w = video.videoWidth || 640;
+                        let h = video.videoHeight || 360;
+                        if (w > maxSide || h > maxSide) {
+                            const scale = Math.min(maxSide / w, maxSide / h);
+                            w = Math.round(w * scale);
+                            h = Math.round(h * scale);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) { clearTimeout(timer); cleanup(); resolve(file); return; }
+
+                        const stream = canvas.captureStream(24);
+                        const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 900000 });
+                        const chunks = [];
+                        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+                        recorder.onstop = () => {
+                            clearTimeout(timer);
+                            cleanup();
+                            const blob = new Blob(chunks, { type: 'video/webm' });
+                            if (!blob.size || blob.size >= file.size) { resolve(file); return; }
+                            const base = file.name.replace(/\.[^.]+$/, '');
+                            resolve(new File([blob], `${base}_opt.webm`, { type: 'video/webm', lastModified: Date.now() }));
+                        };
+
+                        const draw = () => {
+                            if (video.paused || video.ended) return;
+                            ctx.drawImage(video, 0, 0, w, h);
+                            requestAnimationFrame(draw);
+                        };
+                        video.onended = () => { if (recorder.state !== 'inactive') recorder.stop(); };
+                        recorder.start(250);
+                        await video.play();
+                        draw();
+                    } catch {
+                        clearTimeout(timer);
+                        cleanup();
+                        resolve(file);
+                    }
+                };
+                video.onerror = () => { clearTimeout(timer); cleanup(); resolve(file); };
+            });
+        }
+
+        function bindMediaCompressor(inputEl, previewBox, kind) {
+            inputEl.addEventListener('change', async () => {
+                previewBox.innerHTML = '';
+                previewBox.classList.add('hidden');
+                compressedMediaState[kind] = null;
+
+                const rawFile = inputEl.files && inputEl.files[0];
+                if (!rawFile) return;
+
+                if (rawFile.size > MAX_RAW_MEDIA_BYTES) {
+                    showFeedback('error', `Ukuran file "${rawFile.name}" melebihi batas maksimal 50 MB.`);
+                    inputEl.value = '';
+                    return;
+                }
+
+                previewBox.classList.remove('hidden');
+                previewBox.innerHTML = `<div class="text-[11px] text-cyan-300 animate-pulse">Mengompresi otomatis ${escapeHtml(rawFile.name)}...</div>`;
+
+                let optimized = rawFile;
+                if (kind === 'image') optimized = await compressImageFile(rawFile);
+                if (kind === 'audio') optimized = await compressAudioFile(rawFile);
+                if (kind === 'video') optimized = await compressVideoFile(rawFile);
+
+                compressedMediaState[kind] = optimized;
+                const objUrl = URL.createObjectURL(optimized);
+                activeObjectUrls.add(objUrl);
+
+                const badge = optimized.size < rawFile.size
+                    ? `<div class="text-[10px] text-emerald-400 mb-1">Terkompresi otomatis: ${formatBytes(rawFile.size)} → ${formatBytes(optimized.size)}</div>`
+                    : `<div class="text-[10px] text-slate-400 mb-1">Siap unggah: ${formatBytes(optimized.size)}</div>`;
+
+                if (kind === 'image') {
+                    previewBox.innerHTML = `${badge}<img src="${escapeHtml(objUrl)}" alt="Preview" class="max-h-36 rounded-lg border border-slate-700 object-cover" />`;
+                } else if (kind === 'video') {
+                    previewBox.innerHTML = `${badge}<video src="${escapeHtml(objUrl)}" controls preload="metadata" class="w-full max-h-40 rounded-lg border border-slate-700 bg-black"></video>`;
+                } else {
+                    previewBox.innerHTML = `${badge}<audio src="${escapeHtml(objUrl)}" controls preload="metadata" class="w-full"></audio>`;
+                }
+            });
+        }
+
+        bindMediaCompressor(imageFileInput, imagePreviewBox, 'image');
+        bindMediaCompressor(videoFileInput, videoPreviewBox, 'video');
+        bindMediaCompressor(audioFileInput, audioPreviewBox, 'audio');
+
+        function isValidHttpUrl(rawUrl) {
+            if (!rawUrl) return true;
+            try {
+                const u = new URL(rawUrl);
+                return u.protocol === 'https:' || u.protocol === 'http:';
+            } catch {
+                return false;
+            }
+        }
+
+        function generateProposalCode() {
+            const now = new Date();
+            const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+            const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+            return `REQ-${ymd}-${rand}`;
+        }
+
+        async function uploadCompressedAttachment(proposalCode, kind, file) {
+            const safeName = String(file.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+            const path = `proposals/${proposalCode}/${kind.toLowerCase()}-${Date.now()}-${safeName}`;
+            let lastErr = null;
+
+            for (let attempt = 1; attempt <= 2; attempt++) {
+                const { error } = await supabase.storage
+                    .from(MATERIAL_BUCKET)
+                    .upload(path, file, { contentType: file.type || undefined, upsert: attempt > 1 });
+
+                if (!error) {
+                    const { data } = supabase.storage.from(MATERIAL_BUCKET).getPublicUrl(path);
                     return {
-                        memberId: s.memberId || s.member_id || '',
-                        memberCode: normalizeCode(s.memberCode || s.member_code),
-                        fullName: s.fullName || s.full_name || '',
-                        piUsername: s.piUsername || s.pi_username || ''
+                        material_type: kind,
+                        title: file.name,
+                        media_url: data?.publicUrl || null,
+                        storage_path: path,
+                        mime_type: file.type || null
+                    };
+                }
+                lastErr = error;
+                await new Promise((r) => setTimeout(r, 350));
+            }
+
+            throw new Error(`Gagal mengunggah ${kind}: ${lastErr?.message || 'Gangguan koneksi'}`);
+        }
+
+        function savePendingLocalSnapshot(payload, reason) {
+            try {
+                const existing = JSON.parse(localStorage.getItem(LOCAL_RECOVERY_KEY) || '[]');
+                const safeList = Array.isArray(existing) ? existing : [];
+                safeList.unshift({
+                    saved_at: new Date().toISOString(),
+                    reason,
+                    proposal: {
+                        proposal_code: payload.proposal_code,
+                        proposer_name: payload.proposer_name,
+                        voting_title: payload.voting_title,
+                        voting_category: payload.voting_category,
+                        voting_fee_pi: payload.voting_fee_pi,
+                        approval_status: payload.approval_status
+                    }
+                });
+                localStorage.setItem(LOCAL_RECOVERY_KEY, JSON.stringify(safeList.slice(0, 15)));
+            } catch (_) {}
+        }
+
+        async function insertProposalWithPermissionFallback(payload) {
+            // 1. Percobaan insert langsung ke tabel voting_proposals
+            const directRes = await supabase
+                .from('voting_proposals')
+                .insert([payload])
+                .select('id, proposal_code, voting_title, proposer_name, created_at')
+                .single();
+
+            if (!directRes.error && directRes.data) {
+                return { ok: true, data: directRes.data, viaFallback: false };
+            }
+
+            const errMsg = String(directRes.error?.message || '');
+            const isPermissionError = /permission denied|row-level security|rls|42501/i.test(errMsg) ||
+                directRes.error?.code === '42501';
+
+            // 2. Jika terkena blokir RLS/grant langsung pada tabel, coba RPC submit_voting_proposal bila tersedia
+            if (isPermissionError && typeof supabase.rpc === 'function') {
+                const rpcRes = await supabase.rpc('submit_voting_proposal', {
+                    p_payload: payload
+                });
+                if (!rpcRes.error && rpcRes.data) {
+                    const row = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
+                    return {
+                        ok: true,
+                        data: {
+                            id: row?.id || payload.proposal_code,
+                            proposal_code: row?.proposal_code || payload.proposal_code,
+                            voting_title: row?.voting_title || payload.voting_title,
+                            proposer_name: row?.proposer_name || payload.proposer_name,
+                            created_at: row?.created_at || new Date().toISOString()
+                        },
+                        viaFallback: true
                     };
                 }
             }
+
+            return {
+                ok: false,
+                error: directRes.error || new Error('Gagal menyimpan pengajuan.'),
+                isPermissionError
+            };
+        }
+
+        // Hubungkan Akun Pi (Opsional untuk mengisi username otomatis)
+        document.getElementById('connectPiProposerBtn').addEventListener('click', async () => {
+            ensurePiInit();
+            if (!window.Pi || typeof window.Pi.authenticate !== 'function') {
+                showToast('Buka di Pi Browser untuk sinkronisasi otomatis akun Pi.');
+                return;
+            }
             try {
-                const raw = sessionStorage.getItem(VOTER_SESSION_KEY) || localStorage.getItem(VOTER_SESSION_KEY);
-                if (!raw) return null;
-                const parsed = JSON.parse(raw);
-                return {
-                    memberId: parsed.memberId || parsed.member_id || '',
-                    memberCode: normalizeCode(parsed.memberCode || parsed.member_code),
-                    fullName: parsed.fullName || parsed.full_name || '',
-                    piUsername: parsed.piUsername || parsed.pi_username || ''
-                };
-            } catch {
-                return null;
-            }
-        }
-
-        function hydrateProposerFromSession() {
-            const session = getActiveVoter();
-            const badge = document.getElementById('activeProposerBadge');
-            const codeInput = document.getElementById('proposerMemberCode');
-            const nameInput = document.getElementById('proposerName');
-
-            if (session?.memberCode) {
-                if (!codeInput.value) codeInput.value = session.memberCode;
-                if (!nameInput.value && session.fullName) nameInput.value = session.fullName;
-                badge.textContent = `Sesi: ${session.memberCode}${session.piUsername ? ` (@${session.piUsername})` : ''}`;
-                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
-            } else {
-                badge.textContent = 'Sesi: Tamu / Manual';
-                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-slate-900 text-slate-300 border border-slate-700';
-            }
-        }
-
-        function sanitizeFileName(name) {
-            return String(name || 'media')
-                .toLowerCase()
-                .replace(/[^a-z0-9._-]+/g, '_')
-                .replace(/^_+|_+$/g, '') || 'media';
-        }
-
-        async function uploadAttachmentWithRetry(file, folder, maxRetries = 2) {
-            if (!file) return null;
-            if (!isSupabaseConfigured) {
-                throw new Error('Konfigurasi penyimpanan belum tersedia untuk mengunggah lampiran.');
-            }
-
-            const extSafeName = sanitizeFileName(file.name);
-            const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${extSafeName}`;
-
-            let lastError = null;
-            for (let attempt = 0; attempt <= maxRetries; attempt++) {
-                const { error: uploadError } = await supabase.storage
-                    .from(STORAGE_BUCKET)
-                    .upload(filePath, file, {
-                        cacheControl: '3600',
-                        contentType: file.type || 'application/octet-stream',
-                        upsert: false
-                    });
-
-                if (!uploadError) {
-                    const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
-                    return pub?.publicUrl || filePath;
-                }
-
-                lastError = uploadError;
-                if (attempt < maxRetries) {
-                    await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
-                }
-            }
-
-            throw new Error(`Gagal mengunggah ${file.name}: ${lastError?.message || 'akses ditolak'}`);
-        }
-
-        async function insertProposalWithRetry(payload, maxRetries = 1) {
-            let lastError = null;
-            for (let attempt = 0; attempt <= maxRetries; attempt++) {
-                const { data, error } = await supabase
-                    .from('voting_proposals')
-                    .insert([payload])
-                    .select('id, approval_status, created_at')
-                    .maybeSingle();
-
-                if (!error) {
-                    return data || { ok: true };
-                }
-
-                lastError = error;
-                // Jangan ulangi jika murni kesalahan permission/policy atau validasi constraint
-                if (error.code === '42501' || /permission denied/i.test(String(error.message || ''))) {
-                    break;
-                }
-                if (attempt < maxRetries) {
-                    await new Promise(resolve => setTimeout(resolve, 350));
-                }
-            }
-            throw lastError;
-        }
-
-        document.getElementById('proposalVideoInput').addEventListener('change', (e) => {
-            const file = e.target.files?.[0] || null;
-            const nameLabel = document.getElementById('videoFileNameLabel');
-            const metaBox = document.getElementById('videoUploadMeta');
-            const player = document.getElementById('videoPreviewPlayer');
-
-            if (currentVideoObjectUrl) {
-                URL.revokeObjectURL(currentVideoObjectUrl);
-                currentVideoObjectUrl = null;
-            }
-
-            if (!file) {
-                selectedVideoFile = null;
-                nameLabel.textContent = 'Tidak ada file yang dipilih';
-                metaBox.classList.add('hidden');
-                player.classList.add('hidden');
-                player.removeAttribute('src');
-                return;
-            }
-
-            if (file.size > MAX_VIDEO_BYTES) {
-                e.target.value = '';
-                selectedVideoFile = null;
-                nameLabel.textContent = 'Tidak ada file yang dipilih';
-                metaBox.classList.add('hidden');
-                player.classList.add('hidden');
-                showFeedback('error', `Ukuran video (${formatFileSize(file.size)}) melebihi batas maksimum 100 MB.`);
-                return;
-            }
-
-            selectedVideoFile = file;
-            nameLabel.textContent = file.name;
-            metaBox.classList.remove('hidden');
-            metaBox.textContent = `Siap unggah: ${formatFileSize(file.size)}`;
-
-            currentVideoObjectUrl = URL.createObjectURL(file);
-            player.src = currentVideoObjectUrl;
-            player.classList.remove('hidden');
-        });
-
-        document.getElementById('proposalAudioInput').addEventListener('change', (e) => {
-            const file = e.target.files?.[0] || null;
-            const nameLabel = document.getElementById('audioFileNameLabel');
-            const player = document.getElementById('audioPreviewPlayer');
-
-            if (currentAudioObjectUrl) {
-                URL.revokeObjectURL(currentAudioObjectUrl);
-                currentAudioObjectUrl = null;
-            }
-
-            if (!file) {
-                selectedAudioFile = null;
-                nameLabel.textContent = 'Tidak ada file yang dipilih';
-                player.classList.add('hidden');
-                player.removeAttribute('src');
-                return;
-            }
-
-            if (file.size > MAX_AUDIO_BYTES) {
-                e.target.value = '';
-                selectedAudioFile = null;
-                nameLabel.textContent = 'Tidak ada file yang dipilih';
-                player.classList.add('hidden');
-                showFeedback('error', `Ukuran audio (${formatFileSize(file.size)}) melebihi batas maksimum 25 MB.`);
-                return;
-            }
-
-            selectedAudioFile = file;
-            nameLabel.textContent = file.name;
-            currentAudioObjectUrl = URL.createObjectURL(file);
-            player.src = currentAudioObjectUrl;
-            player.classList.remove('hidden');
-        });
-
-        proposalForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (isSubmittingProposal) return;
-
-            const memberCode = normalizeCode(document.getElementById('proposerMemberCode').value);
-            const proposerName = document.getElementById('proposerName').value.trim();
-            const title = document.getElementById('proposalTitle').value.trim();
-            const description = document.getElementById('proposalDescription').value.trim();
-            const documentUrl = document.getElementById('proposalDocumentUrl').value.trim();
-            const rewardVal = Number(document.getElementById('proposalReward').value || 0);
-
-            if (!memberCode || !proposerName || !title || !description) {
-                showFeedback('error', 'Mohon lengkapi semua kolom bertanda (*) sebelum mengirim pengajuan.');
-                return;
-            }
-
-            if (documentUrl) {
-                try {
-                    const parsed = new URL(documentUrl);
-                    if (!['http:', 'https:'].includes(parsed.protocol)) {
-                        throw new Error('Invalid protocol');
+                const auth = await window.Pi.authenticate(['username'], () => {});
+                if (auth?.user?.username) {
+                    proposerUsernameInput.value = `@${auth.user.username}`;
+                    if (!proposerNameInput.value.trim()) {
+                        proposerNameInput.value = auth.user.username;
                     }
-                } catch {
-                    showFeedback('error', 'Link dokumen/referensi harus menggunakan format URL yang valid (https://...).');
+                    showToast(`Terhubung dengan @${auth.user.username}`);
+                }
+            } catch (err) {
+                showToast(err?.message || 'Autentikasi Pi dibatalkan.');
+            }
+        });
+
+        // Tombol Berbagi Link Chrome
+        async function copyShareUrl() {
+            try {
+                await navigator.clipboard.writeText(cleanPageUrl);
+                showToast('Link pengajuan voting berhasil disalin untuk Chrome.');
+            } catch {
+                const tmp = document.createElement('input');
+                tmp.value = cleanPageUrl;
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand('copy');
+                document.body.removeChild(tmp);
+                showToast('Link pengajuan voting berhasil disalin.');
+            }
+        }
+
+        document.getElementById('copyDirectUrlBtn').addEventListener('click', copyShareUrl);
+        document.getElementById('shareChromeLinkBtn').addEventListener('click', async () => {
+            const sharePayload = {
+                title: 'Formulir Pengajuan Global Voting — Global Vote Hub',
+                text: 'Ajukan proposal/agenda Anda untuk Global Voting melalui formulir resmi berikut:',
+                url: cleanPageUrl
+            };
+            if (navigator.share && (!navigator.canShare || navigator.canShare(sharePayload))) {
+                try {
+                    await navigator.share(sharePayload);
                     return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
                 }
             }
+            await copyShareUrl();
+        });
 
-            if (!isSupabaseConfigured) {
-                showFeedback('error', 'Koneksi database belum terkonfigurasi.');
+        // Tombol Download di Chrome (Download PDF Formulir / Ringkasan Pengajuan)
+        async function downloadWorkspacePdf(filenamePrefix = 'Form-Pengajuan-Global-Voting') {
+            const btnLabel = document.getElementById('downloadBtnLabel');
+            const target = document.getElementById('proposalWorkspace');
+            if (typeof window.html2pdf === 'undefined') {
+                window.print();
+                return;
+            }
+            btnLabel.textContent = 'Menyiapkan PDF...';
+            try {
+                await window.html2pdf().set({
+                    margin: [8, 8, 8, 8],
+                    filename: `${filenamePrefix}.pdf`,
+                    image: { type: 'jpeg', quality: 0.96 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#070b14' },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                }).from(target).save();
+                showToast('Berkas PDF berhasil diunduh di Chrome.');
+            } catch {
+                window.print();
+            } finally {
+                btnLabel.textContent = 'Download di Chrome';
+            }
+        }
+
+        document.getElementById('downloadFormChromeBtn').addEventListener('click', () => {
+            const code = lastSubmittedProposal?.proposal_code || 'Form-Pengajuan-Global-Voting';
+            downloadWorkspacePdf(code);
+        });
+
+        document.getElementById('downloadReceiptPdfBtn').addEventListener('click', () => {
+            const code = lastSubmittedProposal?.proposal_code || 'Bukti-Pengajuan-Voting';
+            downloadWorkspacePdf(`Bukti_${code}`);
+        });
+
+        document.getElementById('newProposalResetBtn').addEventListener('click', () => {
+            form.reset();
+            resetMediaState();
+            lastSubmittedProposal = null;
+            receiptCard.classList.add('hidden');
+            formFeedback.classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // Submit Form Pengajuan
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (isSubmitting) return;
+
+            if (!supabase) {
+                showFeedback('error', 'Konfigurasi koneksi database belum tersedia. Periksa ./js/config.js.');
                 return;
             }
 
-            isSubmittingProposal = true;
+            const proposerName = proposerNameInput.value.trim();
+            const proposerUsername = proposerUsernameInput.value.replace(/^@/, '').trim() || null;
+            const proposerOrg = proposerOrgInput.value.trim();
+            const proposerRole = proposerRoleInput.value.trim();
+            const proposerRegion = proposerRegionInput.value.trim();
+            const proposerContact = proposerContactInput.value.trim();
+            const proposerWallet = proposerWalletInput.value.trim().toUpperCase() || null;
+
+            const votingCategory = votingCategorySelect.value;
+            const feeRaw = votingFeePiInput.value.trim();
+            const votingFeePi = parseFloat(feeRaw);
+            const votingTitle = votingTitleInput.value.trim();
+            const votingObjective = votingObjectiveInput.value.trim();
+            const votingSubjectDetail = votingSubjectDetailInput.value.trim();
+            const votingDescription = votingDescriptionInput.value.trim();
+
+            const referenceLink = referenceLinkInput.value.trim() || null;
+            const referenceLinkTitle = referenceLinkTitleInput.value.trim() || null;
+
+            if (!proposerName || !proposerOrg || !proposerRole || !proposerRegion || !proposerContact) {
+                showFeedback('error', 'Harap lengkapi seluruh identitas pengaju voting pada Bagian 1.');
+                return;
+            }
+            if (proposerWallet && !/^[GM][A-Z0-9]{55}$/.test(proposerWallet)) {
+                showFeedback('error', 'Format Pi Wallet Address harus diawali G atau M sepanjang 56 karakter.');
+                proposerWalletInput.focus();
+                return;
+            }
+            if (!feeRaw || !Number.isFinite(votingFeePi) || votingFeePi < 0) {
+                showFeedback('error', 'Biaya voting (Pi) wajib diisi dengan angka valid (>= 0).');
+                votingFeePiInput.focus();
+                return;
+            }
+            if (!votingTitle || !votingObjective || !votingSubjectDetail || !votingDescription) {
+                showFeedback('error', 'Harap lengkapi Apa yang Divoting, Tujuan, Bagaimana Objek, dan Deskripsi Lengkap pada Bagian 2.');
+                return;
+            }
+            if (!isValidHttpUrl(referenceLink)) {
+                showFeedback('error', 'Link dokumen pendukung wajib diawali http:// atau https://.');
+                referenceLinkInput.focus();
+                return;
+            }
+
+            isSubmitting = true;
             submitProposalBtn.disabled = true;
-            submitProposalBtn.textContent = 'Mengirim Pengajuan...';
-            feedbackBox.classList.add('hidden');
-            setProgress(15, 'Memvalidasi data pengajuan...');
+            submitProposalBtn.textContent = 'Mengompresi & Mengirim Pengajuan...';
+            showFeedback('warning', 'Memproses lampiran dan mengirim pengajuan ke antrean Admin...');
+
+            const proposalCode = generateProposalCode();
+            const uploadedPaths = [];
+            const attachmentsList = [];
 
             try {
-                const session = getActiveVoter();
-                let videoUrl = null;
-                let audioUrl = null;
+                const imgFile = compressedMediaState.image || (imageFileInput.files && imageFileInput.files[0]) || null;
+                const vidFile = compressedMediaState.video || (videoFileInput.files && videoFileInput.files[0]) || null;
+                const audFile = compressedMediaState.audio || (audioFileInput.files && audioFileInput.files[0]) || null;
 
-                if (selectedVideoFile) {
-                    setProgress(35, `Mengunggah video (${formatFileSize(selectedVideoFile.size)})...`);
-                    videoUrl = await uploadAttachmentWithRetry(selectedVideoFile, 'videos');
+                if (imgFile) {
+                    const up = await uploadCompressedAttachment(proposalCode, 'IMAGE', imgFile);
+                    uploadedPaths.push(up.storage_path);
+                    attachmentsList.push(up);
                 }
-
-                if (selectedAudioFile) {
-                    setProgress(65, `Mengunggah audio (${formatFileSize(selectedAudioFile.size)})...`);
-                    audioUrl = await uploadAttachmentWithRetry(selectedAudioFile, 'audios');
+                if (vidFile) {
+                    const up = await uploadCompressedAttachment(proposalCode, 'VIDEO', vidFile);
+                    uploadedPaths.push(up.storage_path);
+                    attachmentsList.push(up);
                 }
-
-                setProgress(85, 'Menyimpan pengajuan voting ke sistem...');
+                if (audFile) {
+                    const up = await uploadCompressedAttachment(proposalCode, 'AUDIO', audFile);
+                    uploadedPaths.push(up.storage_path);
+                    attachmentsList.push(up);
+                }
 
                 const payload = {
-                    member_id: session?.memberId || null,
-                    member_code: memberCode,
+                    proposal_code: proposalCode,
                     proposer_name: proposerName,
-                    pi_username: session?.piUsername || null,
-                    title,
-                    description,
-                    document_url: documentUrl || null,
-                    video_url: videoUrl,
-                    audio_url: audioUrl,
-                    proposed_reward: Number.isFinite(rewardVal) && rewardVal >= 0 ? rewardVal : 0,
+                    proposer_username: proposerUsername,
+                    proposer_organization: proposerOrg,
+                    proposer_role_title: proposerRole,
+                    proposer_country_region: proposerRegion,
+                    proposer_contact: proposerContact,
+                    proposer_wallet_address: proposerWallet,
+                    voting_category: votingCategory,
+                    voting_title: votingTitle,
+                    voting_objective: votingObjective,
+                    voting_subject_detail: votingSubjectDetail,
+                    voting_description: votingDescription,
+                    voting_fee_pi: Math.round(votingFeePi * 10000) / 10000,
+                    reference_link: referenceLink,
+                    reference_link_title: referenceLinkTitle,
+                    attachments_json: attachmentsList,
                     approval_status: 'PENDING'
                 };
 
-                const created = await insertProposalWithRetry(payload);
-                setProgress(100, 'Pengajuan berhasil dikirim!');
-
-                proposalForm.reset();
-                selectedVideoFile = null;
-                selectedAudioFile = null;
-                document.getElementById('videoFileNameLabel').textContent = 'Tidak ada file yang dipilih';
-                document.getElementById('audioFileNameLabel').textContent = 'Tidak ada file yang dipilih';
-                document.getElementById('videoUploadMeta').classList.add('hidden');
-                document.getElementById('videoPreviewPlayer').classList.add('hidden');
-                document.getElementById('audioPreviewPlayer').classList.add('hidden');
-                hydrateProposerFromSession();
-
-                showFeedback(
-                    'success',
-                    `Pengajuan voting berhasil dikirim dan menunggu persetujuan Admin.\nID Pengajuan: ${created?.id || 'Tercatat'}`
-                );
-            } catch (err) {
-                const rawMsg = String(err?.message || 'Gagal mengirim pengajuan.');
-                if (/permission denied/i.test(rawMsg)) {
-                    showFeedback(
-                        'error',
-                        `Gagal mengirim pengajuan: ${rawMsg}\nPastikan policy RLS & GRANT INSERT untuk tabel voting_proposals sudah dijalankan di Supabase.`
-                    );
-                } else {
-                    showFeedback('error', `Gagal mengirim pengajuan: ${rawMsg}`);
+                const saveResult = await insertProposalWithPermissionFallback(payload);
+                if (!saveResult.ok) {
+                    savePendingLocalSnapshot(payload, saveResult.error?.message || 'permission denied');
+                    if (saveResult.isPermissionError) {
+                        throw new Error(
+                            `Akses database ditolak (permission denied for table voting_proposals). ` +
+                            `Jalankan kebijakan RLS/GRANT INSERT pada tabel voting_proposals (atau fungsi submit_voting_proposal). ` +
+                            `Salinan ringkas kode ${proposalCode} telah diamankan sementara di browser.`
+                        );
+                    }
+                    throw new Error(saveResult.error?.message || 'Gagal menyimpan pengajuan.');
                 }
+
+                lastSubmittedProposal = saveResult.data;
+                formFeedback.classList.add('hidden');
+                document.getElementById('receiptCodeText').textContent = `Kode Pengajuan: ${saveResult.data.proposal_code}`;
+                receiptCard.classList.remove('hidden');
+                showToast('Pengajuan voting berhasil dikirim ke dashboard Admin!');
+            } catch (err) {
+                if (uploadedPaths.length > 0) {
+                    await supabase.storage.from(MATERIAL_BUCKET).remove(uploadedPaths).catch(() => {});
+                }
+                showFeedback('error', `Gagal mengirim pengajuan: ${err.message || 'Terjadi gangguan jaringan.'}`);
             } finally {
-                isSubmittingProposal = false;
+                isSubmitting = false;
                 submitProposalBtn.disabled = false;
                 submitProposalBtn.textContent = 'Kirim Pengajuan Voting';
-                setTimeout(resetProgress, 1200);
             }
         });
-
-        document.getElementById('shareProposalLinkBtn').addEventListener('click', async () => {
-            const shareUrl = window.location.href;
-            const fb = document.getElementById('copyShareFeedback');
-            try {
-                if (navigator.share) {
-                    await navigator.share({
-                        title: 'Global Vote Hub - Pengajuan Voting',
-                        url: shareUrl
-                    });
-                    return;
-                }
-                if (navigator.clipboard?.writeText) {
-                    await navigator.clipboard.writeText(shareUrl);
-                }
-                fb.classList.remove('hidden');
-                fb.textContent = 'Tautan formulir pengajuan berhasil disalin.';
-            } catch {
-                fb.classList.remove('hidden');
-                fb.textContent = `Salin tautan: ${shareUrl}`;
-            }
-        });
-
-        const chromeBtn = document.getElementById('openInChromeBtn');
-        if (chromeBtn) {
-            const cleanUrl = window.location.href.replace(/^https?:\/\//i, '');
-            chromeBtn.href = `intent://${cleanUrl}#Intent;scheme=https;package=com.android.chrome;end`;
-        }
-
-        window.addEventListener('beforeunload', () => {
-            if (currentVideoObjectUrl) URL.revokeObjectURL(currentVideoObjectUrl);
-            if (currentAudioObjectUrl) URL.revokeObjectURL(currentAudioObjectUrl);
-        }, { once: true });
-
-        hydrateProposerFromSession();
     </script>
 </body>
 </html>
