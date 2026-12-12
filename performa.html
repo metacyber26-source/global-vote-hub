@@ -159,8 +159,20 @@
     </main>
 
     <script type="module">
-        import { supabase, subscribeTableChanges } from './js/config.js';
-        import { enforceAdminPageAccess } from './js/auth-guard.js';
+        import { supabase, subscribeTableChanges, escapeHtml } from './js/config.js';
+        import { getAdminSession } from './js/auth-guard.js';
+
+        let performanceRows = [];
+        let isSyncingPerf = false;
+        let isSavingPerf = false;
+        let piUser = null;
+        const activeBonusLocks = new Set();
+
+        const bonusPoolInput = document.getElementById('bonusPoolInput');
+        const alphaInput = document.getElementById('alphaInput');
+        const searchMemberInput = document.getElementById('searchMemberInput');
+        const performanceTableBody = document.getElementById('performanceTableBody');
+        const statusBanner = document.getElementById('statusBanner');
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
@@ -192,494 +204,282 @@
             return true;
         }
 
-        if (!enforcePiBrowserAccess()) {
-            throw new Error('Pi Browser required');
-        }
-
-        try { enforceAdminPageAccess(); } catch (_) {}
-
-        const DEFAULT_ROWS = [
-    { id: 'm1', code: '#101', username: 'ful21', name: 'Raka Pratama', role: 'GROUP_LEADER', status: 'ACTIVE', prevPerf: 92.40, currentSessionScore: 55.00, paymentStatus: 'PENDING', txHash: '' },
-    { id: 'm2', code: '#102', username: 'sari_pi', name: 'Sari Wulandari', role: 'MEMBER', status: 'ACTIVE', prevPerf: 48.00, currentSessionScore: 94.00, paymentStatus: 'PENDING', txHash: '' },
-    { id: 'm3', code: 'D#201', username: 'bima_vote', name: 'Bima Santoso', role: 'MEMBER', status: 'ACTIVE', prevPerf: 76.50, currentSessionScore: 72.00, paymentStatus: 'PENDING', txHash: '' },
-    { id: 'm4', code: '#104', username: 'dewi_k', name: 'Dewi Kusuma', role: 'MEMBER', status: 'ACTIVE', prevPerf: 64.00, currentSessionScore: 0.00, paymentStatus: 'PENDING', txHash: '' },
-    { id: 'm5', code: '#105', username: 'andi_blk', name: 'Andi Wijaya', role: 'MEMBER', status: 'BLOCKED', prevPerf: 80.00, currentSessionScore: 80.00, paymentStatus: 'BLOCKED', txHash: '' }
-];
-
-let rows = structuredClone(DEFAULT_ROWS);
-let latestComputedList = [];
-let isPaymentBusy = false;
-let isBonusPoolManualOverride = false;
-let lastSyncTimestamp = 0;
-
-const bonusPoolInput = document.getElementById('bonusPoolInput');
-const alphaInput = document.getElementById('alphaInput');
-const searchMemberInput = document.getElementById('searchMemberInput');
-const tableBody = document.getElementById('performanceTableBody');
-const statusBanner = document.getElementById('statusBanner');
-
-if (bonusPoolInput) {
-    bonusPoolInput.value = '';
-    bonusPoolInput.placeholder = 'Input total bonus Pi (0.00)';
-}
-
-function getManualBonusPool() {
-    const raw = String(bonusPoolInput?.value ?? '').replace(',', '.').trim();
-    if (!raw) return 0;
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed) || parsed < 0) return 0;
-    return Math.round(parsed * 100) / 100;
-}
-
-function normalizeTwoDecimalString(rawValue) {
-    const cleaned = String(rawValue ?? '').replace(',', '.').trim();
-    if (!cleaned) return '';
-    const num = Number(cleaned);
-    if (!Number.isFinite(num) || num < 0) return '0.00';
-    return (Math.round(num * 100) / 100).toFixed(2);
-}
-
-        function escapeHtml(str = '') {
-            return String(str)
-                .replaceAll('&', '&amp;')
-                .replaceAll('<', '&lt;')
-                .replaceAll('>', '&gt;')
-                .replaceAll('"', '&quot;');
-        }
-
-        function toTwoDecimalsNumber(val) {
-            const num = Number(val);
-            if (!Number.isFinite(num) || num <= 0) return 0;
-            return Math.round(num * 100) / 100;
-        }
-
-        function formatTwoDecimals(val) {
-            return toTwoDecimalsNumber(val).toFixed(2);
-        }
-
-        function showStatus(msg, type = 'info') {
+        function showStatus(type, msg) {
             statusBanner.classList.remove('hidden');
-            if (type === 'error') {
-                statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-rose-500/15 border-rose-500/40 text-rose-200';
-            } else if (type === 'success') {
+            if (type === 'success') {
                 statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-emerald-500/15 border-emerald-500/40 text-emerald-200';
+            } else if (type === 'warning') {
+                statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-amber-500/15 border-amber-500/40 text-amber-200';
             } else {
-                statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-cyan-500/10 border-cyan-500/30 text-cyan-200';
+                statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-rose-500/15 border-rose-500/40 text-rose-200';
             }
             statusBanner.textContent = msg;
         }
 
-        function computeSessionScoreFromVote(vote, schedule) {
-            if (!vote || !schedule) return 0;
-            const startMs = new Date(schedule.start_time).getTime();
-            const endMs = new Date(schedule.end_time).getTime();
-            const votedMs = new Date(vote.voted_at).getTime();
-            const duration = Math.max(1, endMs - startMs);
-            const progress = Math.min(1, Math.max(0, (votedMs - startMs) / duration));
-            const timeFactor = 1 - (0.5 * progress);
-            return Number((timeFactor * 100).toFixed(2));
-        }
-
-        function allocateBonusTwoDecimals(items, bonusPool) {
-            const totalCents = Math.max(0, Math.round(bonusPool * 100));
-            const eligible = items.filter(it => it.status === 'ACTIVE' && it.cumulativePerf > 0);
-            const totalPerf = eligible.reduce((sum, it) => sum + it.cumulativePerf, 0);
-
-            const mapBonusCents = new Map();
-            items.forEach(it => mapBonusCents.set(it.id, 0));
-
-            if (totalCents === 0 || totalPerf <= 0 || eligible.length === 0) {
-                return { mapBonusCents, totalPerf, distributedCents: 0 };
-            }
-
-            const remainders = [];
-            let allocatedSumCents = 0;
-
-            for (const it of eligible) {
-                const exactCents = (totalCents * it.cumulativePerf) / totalPerf;
-                const floorCents = Math.floor(exactCents);
-                const rem = exactCents - floorCents;
-                mapBonusCents.set(it.id, floorCents);
-                allocatedSumCents += floorCents;
-                remainders.push({ id: it.id, rem, perf: it.cumulativePerf });
-            }
-
-            let leftover = totalCents - allocatedSumCents;
-            remainders.sort((a, b) => (b.rem - a.rem) || (b.perf - a.perf));
-
-            for (let i = 0; i < leftover && i < remainders.length; i++) {
-                const targetId = remainders[i].id;
-                mapBonusCents.set(targetId, (mapBonusCents.get(targetId) || 0) + 1);
-                allocatedSumCents += 1;
-            }
-
-            return { mapBonusCents, totalPerf, distributedCents: allocatedSumCents };
-        }
-
-        async function markBonusPaidInDb(memberId, bonusPool, amountTwoDec, paymentId, txHash) {
-            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(memberId)) {
-                return;
-            }
-            await supabase
-                .from('member_bonus_allocations')
-                .upsert({
-                    member_id: memberId,
-                    bonus_pool_pi: toTwoDecimalsNumber(bonusPool),
-                    allocated_bonus_pi: amountTwoDec,
-                    payment_status: 'PAID',
-                    pi_payment_id: paymentId || null,
-                    tx_hash: txHash || null,
-                    paid_at: new Date().toISOString(),
-                    calculated_at: new Date().toISOString()
-                }, { onConflict: 'member_id,bonus_pool_pi' });
-        }
-
-        async function payBonusViaPiSdk(targetItem) {
-            if (isPaymentBusy || !enforcePiBrowserAccess()) return;
-            const exactAmount = toTwoDecimalsNumber(targetItem.bonusPi);
-            if (exactAmount <= 0 || targetItem.status !== 'ACTIVE') {
-                showStatus('Nominal bonus 0.00 atau anggota tidak aktif.', 'error');
-                return;
-            }
-
-            if (!window.Pi || typeof window.Pi.createPayment !== 'function') {
-                showStatus('Pi SDK pembayaran tidak tersedia di lingkungan ini.', 'error');
-                return;
-            }
-
-            isPaymentBusy = true;
-            const bonusPool = getManualBonusPool();
-            showStatus(`Menyiapkan pembayaran Pi sebesar ${formatTwoDecimals(exactAmount)} untuk ${targetItem.code} (@${targetItem.username})...`, 'info');
-
-
-            try {
-                if (typeof window.Pi.authenticate === 'function') {
-                    await window.Pi.authenticate(['username', 'payments'], async (incompletePayment) => {
-                        const incId = incompletePayment?.identifier;
-                        const incTxid = incompletePayment?.transaction?.txid || incId || `PI_INC_${Date.now()}`;
-                        if (incId && typeof window.Pi.completePayment === 'function') {
-                            try { await window.Pi.completePayment(incId, incTxid); } catch (_) {}
-                        }
-                    });
-                }
-
-                await new Promise((resolve, reject) => {
-                    window.Pi.createPayment(
-                        {
-                            amount: exactAmount,
-                            memo: `Bonus Performa ${targetItem.code} (${formatTwoDecimals(exactAmount)})`,
-                            metadata: {
-                                memberId: targetItem.id,
-                                memberCode: targetItem.code,
-                                username: targetItem.username,
-                                cumulativePerf: targetItem.cumulativePerf,
-                                amountTwoDecimals: formatTwoDecimals(exactAmount)
-                            }
-                        },
-                        {
-                            onReadyForServerApproval: async (paymentId) => {
-                                showStatus(`Menyetujui pembayaran Pi (${paymentId})...`, 'info');
-                            },
-                            onReadyForServerCompletion: async (paymentId, txid) => {
-                                const cleanTx = txid || paymentId || `PI_TX_${Date.now()}`;
-                                targetItem.paymentStatus = 'PAID';
-                                targetItem.txHash = cleanTx;
-                                await markBonusPaidInDb(targetItem.id, bonusPool, exactAmount, paymentId, cleanTx);
-                                computeAndRender();
-                                showStatus(`Pembayaran ${formatTwoDecimals(exactAmount)} untuk ${targetItem.code} selesai (TX: ${cleanTx}).`, 'success');
-                                resolve();
-                            },
-                            onCancel: () => {
-                                reject(new Error('Pembayaran Pi dibatalkan oleh pengguna.'));
-                            },
-                            onError: (err) => {
-                                reject(new Error(err?.message || 'Terjadi kesalahan saat memproses pembayaran Pi SDK.'));
-                            }
-                        }
-                    );
-                });
-            } catch (err) {
-                showStatus(err.message || 'Gagal memproses pembayaran Pi.', 'error');
-            } finally {
-                isPaymentBusy = false;
-            }
-        }
-
-        function computeAndRender() {
-            const bonusPool = getManualBonusPool();
+        function computeAllocations() {
+            const pool = Math.max(0, parseFloat(bonusPoolInput.value) || 0);
             const alpha = Math.min(0.8, Math.max(0.1, parseFloat(alphaInput.value) || 0.35));
-
-            const query = searchMemberInput.value.trim().toLowerCase();
-
-            const enriched = rows.map(r => {
-                const roleMult = r.role === 'GROUP_LEADER' ? 1.05 : 1.0;
-                const effectiveSession = r.status === 'ACTIVE'
-                    ? Math.min(100, Math.max(0, Number(r.currentSessionScore || 0) * roleMult))
-                    : 0;
-                const prev = Math.min(100, Math.max(0, Number(r.prevPerf || 0)));
-                const cumulativePerf = r.status === 'ACTIVE'
-                    ? Number(((alpha * effectiveSession) + ((1 - alpha) * prev)).toFixed(2))
-                    : 0;
-
-                return {
-                    ...r,
-                    prevPerf: prev,
-                    effectiveSession: Number(effectiveSession.toFixed(2)),
-                    cumulativePerf
-                };
-            });
-
-            const { mapBonusCents, totalPerf, distributedCents } = allocateBonusTwoDecimals(enriched, bonusPool);
-
-            latestComputedList = enriched.map(r => ({
-                ...r,
-                bonusPi: toTwoDecimalsNumber((mapBonusCents.get(r.id) || 0) / 100),
-                sharePct: (r.status === 'ACTIVE' && totalPerf > 0) ? (r.cumulativePerf / totalPerf) * 100 : 0
-            }));
-
-            const activeRows = latestComputedList.filter(r => r.status === 'ACTIVE');
-            const avgPerf = activeRows.length
-                ? activeRows.reduce((s, r) => s + r.cumulativePerf, 0) / activeRows.length
-                : 0;
-
-            document.getElementById('kpiBonusPool').textContent = formatTwoDecimals(bonusPool);
-            document.getElementById('kpiBonusDiff').textContent = `Terdistribusi: ${formatTwoDecimals(distributedCents / 100)}`;
-            document.getElementById('kpiMemberCount').textContent = String(latestComputedList.length);
-            document.getElementById('kpiActiveCount').textContent = `Aktif: ${activeRows.length}`;
-            document.getElementById('kpiAvgPerf').textContent = avgPerf.toFixed(2);
             document.getElementById('kpiAlphaLabel').textContent = alpha.toFixed(2);
+            document.getElementById('kpiBonusPool').textContent = `${pool.toFixed(2)} pi`;
 
-            const filtered = query
-                ? latestComputedList.filter(r =>
-                    r.code.toLowerCase().includes(query) ||
-                    r.username.toLowerCase().includes(query) ||
-                    r.name.toLowerCase().includes(query)
+            const activeRows = performanceRows.filter(r => r.status === 'ACTIVE');
+            let sumCumulative = 0;
+
+            for (const row of performanceRows) {
+                const prev = Math.min(100, Math.max(0, Number(row.prev_perf || 0)));
+                const curr = Math.min(100, Math.max(0, Number(row.session_score || 0)));
+                row.cumulative_perf = Number(((1 - alpha) * prev + alpha * curr).toFixed(2));
+                if (row.status === 'ACTIVE') {
+                    sumCumulative += row.cumulative_perf;
+                }
+            }
+
+            let distributedSum = 0;
+            for (const row of performanceRows) {
+                if (row.status !== 'ACTIVE' || sumCumulative <= 0) {
+                    row.share_pct = 0;
+                    row.bonus_amount = 0;
+                } else {
+                    const ratio = row.cumulative_perf / sumCumulative;
+                    row.share_pct = Number((ratio * 100).toFixed(2));
+                    row.bonus_amount = Number((pool * ratio).toFixed(2));
+                    distributedSum += row.bonus_amount;
+                }
+            }
+
+            const avgPerf = performanceRows.length
+                ? (performanceRows.reduce((s, r) => s + r.cumulative_perf, 0) / performanceRows.length).toFixed(2)
+                : '0.00';
+
+            document.getElementById('kpiMemberCount').textContent = String(performanceRows.length);
+            document.getElementById('kpiActiveCount').textContent = `Aktif: ${activeRows.length}`;
+            document.getElementById('kpiAvgPerf').textContent = avgPerf;
+            document.getElementById('kpiBonusDiff').textContent = `Terdistribusi: ${distributedSum.toFixed(2)} pi`;
+        }
+
+        function renderPerformanceTable() {
+            computeAllocations();
+            const q = searchMemberInput.value.trim().toLowerCase();
+            const filtered = q
+                ? performanceRows.filter(r =>
+                    (r.member_code || '').toLowerCase().includes(q) ||
+                    (r.username || '').toLowerCase().includes(q) ||
+                    (r.full_name || '').toLowerCase().includes(q)
                 )
-                : latestComputedList;
+                : performanceRows;
 
             if (!filtered.length) {
-                tableBody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Tidak ada data anggota yang cocok.</td></tr>`;
+                performanceTableBody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada data anggota untuk penilaian performa.</td></tr>`;
                 return;
             }
 
-            tableBody.innerHTML = filtered.map(r => {
+            performanceTableBody.innerHTML = filtered.map((r) => {
                 const isActive = r.status === 'ACTIVE';
-                const isPaid = r.paymentStatus === 'PAID';
-                const delta = Number((r.cumulativePerf - r.prevPerf).toFixed(2));
-                const deltaBadge = !isActive
-                    ? `<span class="text-[11px] text-rose-400">Diblokir (0.00)</span>`
-                    : (delta >= 0
-                        ? `<span class="text-[11px] text-emerald-400">+${delta.toFixed(2)} vs lalu</span>`
-                        : `<span class="text-[11px] text-amber-300">${delta.toFixed(2)} vs lalu</span>`);
-
-                const payActionHtml = !isActive
-                    ? `<span class="text-[11px] text-slate-500">Terkunci</span>`
-                    : (isPaid
-                        ? `<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" title="${escapeHtml(r.txHash || '')}">Lunas</span>`
-                        : `<button type="button" data-pay-id="${escapeHtml(r.id)}" ${r.bonusPi <= 0 ? 'disabled' : ''}
-                            class="pay-bonus-btn px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 disabled:opacity-40 text-white text-xs font-bold">
-                            Bayar ${formatTwoDecimals(r.bonusPi)}
-                        </button>`);
-
+                const canPay = isActive && r.bonus_amount > 0 && !r.is_bonus_paid;
                 return `
-                    <tr class="hover:bg-slate-800/40 align-middle">
-                        <td class="py-3 px-3">
-                            <div class="font-bold text-white">${escapeHtml(r.name)}</div>
-                            <div class="text-xs font-mono text-cyan-300">${escapeHtml(r.code)} • @${escapeHtml(r.username)}</div>
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-2.5 px-3">
+                            <div class="font-mono font-bold text-cyan-300">${escapeHtml(r.member_code)} <span class="text-amber-300">@${escapeHtml(r.username || '-')}</span></div>
+                            <div class="text-white text-xs">${escapeHtml(r.full_name)}</div>
                         </td>
-                        <td class="py-3 px-3 whitespace-nowrap">
-                            <div class="text-xs font-semibold text-slate-200">${r.role === 'GROUP_LEADER' ? 'Group Leader' : 'Member'}</div>
-                            <span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold ${isActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                                ${isActive ? 'AKTIF' : 'BLOKIR'}
+                        <td class="py-2.5 px-3 text-xs">
+                            <div class="text-slate-300">${escapeHtml(r.governance_role || 'MEMBER')}</div>
+                            <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                                ${isActive ? 'Aktif' : 'Blokir'}
                             </span>
                         </td>
-                        <td class="py-3 px-3 font-mono text-slate-300">${r.prevPerf.toFixed(2)}</td>
-                        <td class="py-3 px-3">
-                            <input type="number" min="0" max="100" step="1" data-session-id="${escapeHtml(r.id)}"
-                                ${!isActive ? 'disabled' : ''}
-                                value="${Number(r.currentSessionScore || 0).toFixed(0)}"
-                                class="session-score-input w-20 rounded-lg bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-2 py-1 text-xs font-mono text-white disabled:opacity-40" />
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-300">${Number(r.prev_perf).toFixed(2)}</td>
+                        <td class="py-2.5 px-3">
+                            <input type="number" min="0" max="100" step="0.5" data-score-id="${escapeHtml(String(r.member_id))}" value="${Number(r.session_score)}"
+                                class="session-score-input w-20 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-white" />
                         </td>
-                        <td class="py-3 px-3">
-                            <div class="font-mono font-bold text-purple-300">${r.cumulativePerf.toFixed(2)}</div>
-                            <div>${deltaBadge}</div>
+                        <td class="py-2.5 px-3 font-mono font-bold text-purple-300">${Number(r.cumulative_perf).toFixed(2)}</td>
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-300">${Number(r.share_pct).toFixed(2)}%</td>
+                        <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-300">${Number(r.bonus_amount).toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right">
+                            <button type="button" data-pay-bonus-id="${escapeHtml(String(r.member_id))}" ${canPay ? '' : 'disabled'}
+                                class="pay-bonus-btn px-3 py-1 rounded-lg text-xs font-bold ${r.is_bonus_paid
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                    : (canPay
+                                        ? 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/50'
+                                        : 'bg-slate-800/60 text-slate-500 border border-slate-800')}">
+                                ${r.is_bonus_paid ? 'Lunas' : 'Bayar Bonus Pi'}
+                            </button>
                         </td>
-                        <td class="py-3 px-3 font-mono text-slate-200">${r.sharePct.toFixed(2)}%</td>
-                        <td class="py-3 px-3 text-right font-mono font-extrabold text-cyan-300">${formatTwoDecimals(r.bonusPi)}</td>
-                        <td class="py-3 px-3 text-right whitespace-nowrap">${payActionHtml}</td>
                     </tr>
                 `;
             }).join('');
 
-            document.querySelectorAll('.session-score-input').forEach(inp => {
-                inp.addEventListener('input', () => {
-                    const id = inp.getAttribute('data-session-id');
-                    const val = Math.min(100, Math.max(0, parseFloat(inp.value) || 0));
-                    const target = rows.find(x => x.id === id);
-                    if (target) {
-                        target.currentSessionScore = val;
-                        computeAndRender();
-                    }
+            document.querySelectorAll('.session-score-input').forEach((inp) => {
+                inp.addEventListener('change', () => {
+                    const id = inp.getAttribute('data-score-id');
+                    const row = performanceRows.find(x => String(x.member_id) === String(id));
+                    if (!row) return;
+                    row.session_score = Math.min(100, Math.max(0, parseFloat(inp.value) || 0));
+                    renderPerformanceTable();
                 });
             });
 
-            document.querySelectorAll('.pay-bonus-btn').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const id = btn.getAttribute('data-pay-id');
-                    const item = latestComputedList.find(x => x.id === id);
-                    const rowRef = rows.find(x => x.id === id);
-                    if (item && rowRef) {
-                        await payBonusViaPiSdk({
-                            ...item,
-                            onPaidCallback: () => { rowRef.paymentStatus = 'PAID'; }
-                        });
-                        if (item.paymentStatus === 'PAID') {
-                            rowRef.paymentStatus = 'PAID';
-                            rowRef.txHash = item.txHash;
-                        }
-                    }
+            document.querySelectorAll('.pay-bonus-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-pay-bonus-id');
+                    if (id) payMemberBonus(id);
                 });
             });
         }
 
-        async function saveAllocationsToDb() {
-            if (!enforcePiBrowserAccess()) return;
-            const bonusPool = getManualBonusPool();
-            if (bonusPool <= 0) {
-                showStatus('Masukkan Total Bonus (Pi) manual lebih dari 0.00 sebelum menyimpan rekap.', 'error');
-                bonusPoolInput?.focus();
+        async function payMemberBonus(memberId) {
+            if (!enforcePiBrowserAccess() || activeBonusLocks.has(memberId)) return;
+            const row = performanceRows.find(x => String(x.member_id) === String(memberId));
+            if (!row || row.is_bonus_paid || row.bonus_amount <= 0) return;
+
+            if (!window.Pi || typeof window.Pi.createPayment !== 'function') {
+                showStatus('error', 'Pi SDK tidak tersedia di browser ini.');
                 return;
             }
 
-            const payload = latestComputedList
-                .filter(item => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id))
-                .map(item => ({
-                    member_id: item.id,
-                    bonus_pool_pi: bonusPool,
-                    cumulative_performance: Number(item.cumulativePerf.toFixed(2)),
-                    performance_share_pct: Number(item.sharePct.toFixed(4)),
-                    allocated_bonus_pi: toTwoDecimalsNumber(item.bonusPi),
-                    payment_status: item.paymentStatus === 'PAID' ? 'PAID' : 'PENDING',
-                    tx_hash: item.txHash || null,
-                    calculated_at: new Date().toISOString()
-                }));
-
-            if (!payload.length) {
-                showStatus('Rekap simulasi diperbarui secara lokal (belum ada UUID anggota di DB).', 'info');
-                return;
-            }
-
-            const { error } = await supabase
-                .from('member_bonus_allocations')
-                .upsert(payload, { onConflict: 'member_id,bonus_pool_pi' });
-
-            if (error) {
-                showStatus(`Gagal menyimpan rekap bonus: ${error.message}`, 'error');
-            } else {
-                showStatus(`Berhasil menyimpan ${payload.length} alokasi bonus presisi 2 desimal ke database.`, 'success');
-            }
-        }
-
-        async function syncFromSupabase() {
-            if (!enforcePiBrowserAccess()) return;
-            showStatus('Menyinkronkan data anggota, performa, dan voting dari database...', 'info');
-
+            activeBonusLocks.add(memberId);
             try {
-                const [memRes, schedRes, voteRes, perfRes] = await Promise.all([
-                    supabase.from('members').select('id, member_code, username, pi_username, full_name, status, governance_role, created_at').order('created_at', { ascending: true }),
-                    supabase.from('voting_schedules').select('id, start_time, end_time').order('start_time', { ascending: false }).limit(1),
-                    supabase.from('votes').select('id, schedule_id, member_id, voted_at'),
-                    supabase.from('member_vote_performance').select('member_id, previous_cumulative, session_score, created_at').order('created_at', { ascending: false })
-                ]);
+                if (!piUser) {
+                    const auth = await window.Pi.authenticate(['username', 'payments'], () => {});
+                    piUser = auth?.user || null;
+                }
 
-                if (memRes.error) throw new Error(memRes.error.message);
-                const membersData = memRes.data || [];
-                if (!membersData.length) {
-                    showStatus('Belum ada data anggota di database. Menampilkan data contoh.', 'info');
-                    rows = structuredClone(DEFAULT_ROWS);
-                    computeAndRender();
+                const amount = Number(row.bonus_amount.toFixed(2));
+                showStatus('warning', `Memproses pembayaran bonus ${amount.toFixed(2)} Pi untuk ${row.member_code}...`);
+
+                await new Promise((resolve, reject) => {
+                    let done = false;
+                    window.Pi.createPayment({
+                        amount,
+                        memo: `Bonus Performa ${row.member_code}`,
+                        metadata: { memberId: row.member_id, memberCode: row.member_code, bonusAmount: amount }
+                    }, {
+                        onReadyForServerApproval: async () => {},
+                        onReadyForServerCompletion: async (paymentId, txid) => {
+                            if (done) return;
+                            done = true;
+                            row.is_bonus_paid = true;
+                            row.tx_hash = txid || paymentId || `BONUS-${Date.now()}`;
+                            resolve(row.tx_hash);
+                        },
+                        onCancel: () => { if (!done) { done = true; reject(new Error('Pembayaran dibatalkan')); } },
+                        onError: (err) => { if (!done) { done = true; reject(new Error(err?.message || 'Gagal memproses Pi Payment')); } }
+                    });
+                });
+
+                await savePerformanceSnapshot(true);
+                renderPerformanceTable();
+                showStatus('success', `Bonus ${amount.toFixed(2)} Pi untuk ${row.member_code} berhasil dibayarkan.`);
+            } catch (err) {
+                showStatus('error', `Gagal bayar bonus ${row.member_code}: ${err.message}`);
+            } finally {
+                activeBonusLocks.delete(memberId);
+            }
+        }
+
+        async function savePerformanceSnapshot(silent = false) {
+            if (isSavingPerf) return;
+            isSavingPerf = true;
+            try {
+                const adminUser = getAdminSession()?.username || 'admin';
+                const payload = {
+                    bonus_pool: Number((parseFloat(bonusPoolInput.value) || 0).toFixed(2)),
+                    alpha: Number((parseFloat(alphaInput.value) || 0.35).toFixed(2)),
+                    records: performanceRows.map(r => ({
+                        member_id: r.member_id,
+                        prev_perf: r.cumulative_perf,
+                        session_score: r.session_score,
+                        is_bonus_paid: Boolean(r.is_bonus_paid),
+                        tx_hash: r.tx_hash || null
+                    }))
+                };
+
+                const { error } = await supabase.from('app_settings').upsert({
+                    setting_key: 'performance_ledger_v1',
+                    setting_value: payload,
+                    updated_by: adminUser,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'setting_key' });
+
+                if (error) {
+                    if (!silent) showStatus('error', 'Gagal menyimpan rekap bonus: ' + error.message);
                     return;
                 }
+                if (!silent) showStatus('success', 'Rekap performa & alokasi bonus tersimpan dan tersinkronisasi.');
+            } finally {
+                isSavingPerf = false;
+            }
+        }
 
-                const latestSchedule = (schedRes.data && schedRes.data[0]) || null;
-                const votesData = voteRes.data || [];
-                const latestVoteByMember = new Map();
+        async function syncPerformanceData() {
+            if (isSyncingPerf || !enforcePiBrowserAccess()) return;
+            isSyncingPerf = true;
+            try {
+                const [membersRes, votesRes, schedRes, ledgerRes] = await Promise.all([
+                    supabase.from('members').select('id, member_code, username, pi_username, full_name, governance_role, status').order('created_at', { ascending: true }),
+                    supabase.from('votes').select('member_id, schedule_id, weight_score'),
+                    supabase.from('voting_schedules').select('id'),
+                    supabase.from('app_settings').select('setting_value').eq('setting_key', 'performance_ledger_v1').maybeSingle()
+                ]);
 
-                if (latestSchedule) {
-                    for (const v of votesData) {
-                        if (String(v.schedule_id) === String(latestSchedule.id)) {
-                            latestVoteByMember.set(String(v.member_id), v);
-                        }
-                    }
+                const members = membersRes.data || [];
+                const votes = votesRes.data || [];
+                const totalSchedules = Math.max(1, (schedRes.data || []).length);
+                const savedLedger = ledgerRes.data?.setting_value || {};
+                const savedRecordsMap = new Map(
+                    (Array.isArray(savedLedger.records) ? savedLedger.records : []).map(item => [String(item.member_id), item])
+                );
+
+                if (savedLedger.bonus_pool !== undefined) bonusPoolInput.value = Number(savedLedger.bonus_pool).toFixed(2);
+                if (savedLedger.alpha !== undefined) alphaInput.value = Number(savedLedger.alpha).toFixed(2);
+
+                const voteCountByMember = new Map();
+                for (const v of votes) {
+                    const key = String(v.member_id);
+                    voteCountByMember.set(key, (voteCountByMember.get(key) || 0) + 1);
                 }
 
-                const latestPerfByMember = new Map();
-                if (!perfRes.error && Array.isArray(perfRes.data)) {
-                    for (const p of perfRes.data) {
-                        const key = String(p.member_id);
-                        if (!latestPerfByMember.has(key)) {
-                            latestPerfByMember.set(key, p);
-                        }
-                    }
-                }
+                performanceRows = members.map((m) => {
+                    const key = String(m.id);
+                    const saved = savedRecordsMap.get(key);
+                    const participationCount = voteCountByMember.get(key) || 0;
+                    const derivedScore = Math.min(100, Math.round((participationCount / totalSchedules) * 100));
 
-                rows = membersData.map((m, idx) => {
-                    const v = latestVoteByMember.get(String(m.id));
-                    const p = latestPerfByMember.get(String(m.id));
-                    const fallbackPrev = Math.min(95, Math.max(40, 75 - (idx * 2)));
                     return {
-                        id: String(m.id),
-                        code: m.member_code || `#${idx + 1}`,
-                        username: m.username || m.pi_username || 'member',
-                        name: m.full_name || 'Anggota',
-                        role: m.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER',
-                        status: m.status === 'ACTIVE' ? 'ACTIVE' : 'BLOCKED',
-                        prevPerf: p ? Number(p.previous_cumulative || 0) : fallbackPrev,
-                        currentSessionScore: v ? computeSessionScoreFromVote(v, latestSchedule) : 0,
-                        paymentStatus: m.status === 'ACTIVE' ? 'PENDING' : 'BLOCKED',
-                        txHash: ''
+                        member_id: m.id,
+                        member_code: m.member_code,
+                        username: m.username || m.pi_username || '',
+                        full_name: m.full_name,
+                        governance_role: m.governance_role || 'MEMBER',
+                        status: m.status || 'ACTIVE',
+                        prev_perf: saved ? Number(saved.prev_perf || 0) : derivedScore,
+                        session_score: saved ? Number(saved.session_score ?? derivedScore) : derivedScore,
+                        cumulative_perf: 0,
+                        share_pct: 0,
+                        bonus_amount: 0,
+                        is_bonus_paid: Boolean(saved?.is_bonus_paid),
+                        tx_hash: saved?.tx_hash || null
                     };
                 });
 
-                computeAndRender();
-                showStatus(`Berhasil menyinkronkan ${rows.length} anggota.`, 'success');
-            } catch (err) {
-                showStatus(`Gagal sinkron DB (${err.message}). Tetap menggunakan data aktif.`, 'error');
-                computeAndRender();
+                renderPerformanceTable();
+            } finally {
+                isSyncingPerf = false;
             }
         }
 
-        bonusPoolInput.addEventListener('input', () => {
-            isBonusPoolManualOverride = String(bonusPoolInput.value || '').trim().length > 0;
-            computeAndRender();
-        });
-
-        bonusPoolInput.addEventListener('blur', () => {
-            if (String(bonusPoolInput.value || '').trim().length > 0) {
-                bonusPoolInput.value = normalizeTwoDecimalString(bonusPoolInput.value);
-                isBonusPoolManualOverride = true;
-            } else {
-                isBonusPoolManualOverride = false;
-            }
-            computeAndRender();
-        });
-
-        alphaInput.addEventListener('input', computeAndRender);
-        searchMemberInput.addEventListener('input', computeAndRender);
-        document.getElementById('saveAllocationsBtn').addEventListener('click', saveAllocationsToDb);
-
+        document.getElementById('syncSupabaseBtn').addEventListener('click', syncPerformanceData);
+        document.getElementById('saveAllocationsBtn').addEventListener('click', () => savePerformanceSnapshot(false));
         document.getElementById('resetDemoBtn').addEventListener('click', () => {
-            rows = structuredClone(DEFAULT_ROWS);
-            if (!isBonusPoolManualOverride) {
-                bonusPoolInput.value = '';
-            }
-            alphaInput.value = '0.35';
-            computeAndRender();
-            showStatus('Data contoh dimuat ulang. Silakan input Total Bonus (Pi) secara manual.', 'info');
+            performanceRows.forEach((r, idx) => {
+                r.prev_perf = Math.max(40, 95 - idx * 5);
+                r.session_score = Math.max(50, 98 - idx * 4);
+                r.is_bonus_paid = false;
+            });
+            renderPerformanceTable();
+            showStatus('warning', 'Data contoh dimuat sementara. Klik Simpan Rekap Bonus untuk menyinkronkan ke database.');
         });
-
-        document.getElementById('syncSupabaseBtn').addEventListener('click', syncFromSupabase);
-
         document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
             const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
             const feedback = document.getElementById('copyUrlFeedback');
@@ -690,35 +490,36 @@ function normalizeTwoDecimalString(rawValue) {
             }
         });
 
-        function scheduleBackgroundSync() {
-            if (isPaymentBusy) return;
-            const activeEl = document.activeElement;
-            if (activeEl && (activeEl === bonusPoolInput || activeEl.classList?.contains('session-score-input'))) {
-                return;
-            }
-            const now = Date.now();
-            if (now - lastSyncTimestamp < 800) return;
-            lastSyncTimestamp = now;
-            syncFromSupabase();
-        }
+        bonusPoolInput.addEventListener('input', renderPerformanceTable);
+        alphaInput.addEventListener('input', renderPerformanceTable);
+        searchMemberInput.addEventListener('input', renderPerformanceTable);
 
-        const unsubMembers = subscribeTableChanges('rt-perf-members', 'members', scheduleBackgroundSync);
-        const unsubVotes = subscribeTableChanges('rt-perf-votes', 'votes', scheduleBackgroundSync);
-        const handleVisibilitySync = () => {
-            if (document.visibilityState === 'visible') scheduleBackgroundSync();
+        const unsubPerfMembers = subscribeTableChanges('rt-perf-members', 'members', syncPerformanceData);
+        const unsubPerfVotes = subscribeTableChanges('rt-perf-votes', 'votes', syncPerformanceData);
+        const unsubPerfSchedules = subscribeTableChanges('rt-perf-schedules', 'voting_schedules', syncPerformanceData);
+        const unsubPerfSettings = subscribeTableChanges('rt-perf-settings', 'app_settings', syncPerformanceData);
+
+        const handlePerfVisibility = () => {
+            if (document.visibilityState === 'visible' && enforcePiBrowserAccess()) syncPerformanceData();
         };
-
-        document.addEventListener('visibilitychange', handleVisibilitySync);
-        window.addEventListener('focus', scheduleBackgroundSync);
+        const handlePerfFocus = () => {
+            if (enforcePiBrowserAccess()) syncPerformanceData();
+        };
+        document.addEventListener('visibilitychange', handlePerfVisibility);
+        window.addEventListener('focus', handlePerfFocus);
         window.addEventListener('beforeunload', () => {
-            document.removeEventListener('visibilitychange', handleVisibilitySync);
-            window.removeEventListener('focus', scheduleBackgroundSync);
-            unsubMembers();
-            unsubVotes();
+            document.removeEventListener('visibilitychange', handlePerfVisibility);
+            window.removeEventListener('focus', handlePerfFocus);
+            unsubPerfMembers();
+            unsubPerfVotes();
+            unsubPerfSchedules();
+            unsubPerfSettings();
         }, { once: true });
 
-        computeAndRender();
-        syncFromSupabase();
+        if (enforcePiBrowserAccess()) {
+            syncPerformanceData();
+        }
     </script>
 </body>
 </html>
+
