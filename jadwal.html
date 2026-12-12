@@ -995,12 +995,43 @@
                     proposer_wallet_address: activeApprovedProposal?.proposer_wallet_address || null
                 };
 
-                const { data: createdSchedule, error } = await executeWithNetworkRetry(() =>
+                let createdSchedule = null;
+                const fullInsertRes = await executeWithNetworkRetry(() =>
                     supabase.from('voting_schedules').insert([schedulePayload]).select().single()
                 );
 
-                if (error || !createdSchedule) {
-                    throw new Error(error?.message || 'Gagal menyimpan jadwal.');
+                if (!fullInsertRes.error && fullInsertRes.data) {
+                    createdSchedule = fullInsertRes.data;
+                } else {
+                    const errText = String(fullInsertRes.error?.message || '');
+                    const isColumnMismatch = /column .* of relation .* does not exist|schema cache|PGRST204/i.test(errText);
+                    if (!isColumnMismatch) {
+                        throw new Error(fullInsertRes.error?.message || 'Gagal menyimpan jadwal.');
+                    }
+
+                    // Fallback to core columns if optional proposal metadata columns are not yet migrated
+                    const coreSchedulePayload = {
+                        title: schedulePayload.title,
+                        description: [
+                            schedulePayload.voting_objective ? `Tujuan Voting: ${schedulePayload.voting_objective}` : '',
+                            schedulePayload.voting_subject_detail ? `Objek Voting: ${schedulePayload.voting_subject_detail}` : '',
+                            schedulePayload.proposer_name ? `Pengaju: ${schedulePayload.proposer_name} (${schedulePayload.proposer_organization || '-'})` : '',
+                            schedulePayload.description
+                        ].filter(Boolean).join('\n\n'),
+                        start_time: schedulePayload.start_time,
+                        end_time: schedulePayload.end_time,
+                        reward_amount: schedulePayload.reward_amount,
+                        document_url: schedulePayload.document_url
+                    };
+
+                    const coreInsertRes = await executeWithNetworkRetry(() =>
+                        supabase.from('voting_schedules').insert([coreSchedulePayload]).select().single()
+                    );
+
+                    if (coreInsertRes.error || !coreInsertRes.data) {
+                        throw new Error(coreInsertRes.error?.message || 'Gagal menyimpan jadwal.');
+                    }
+                    createdSchedule = coreInsertRes.data;
                 }
 
                 // Kumpulkan materi (termasuk lampiran terkompresi dari pengaju jika ada)
@@ -1068,16 +1099,24 @@
 
                 // Tandai pengajuan sebagai APPROVED & hubungkan ID jadwal
                 if (activeApprovedProposal) {
-                    await supabase
-                        .from('voting_proposals')
-                        .update({
-                            approval_status: 'APPROVED',
-                            approved_by: getAdminSession()?.username || 'admin',
-                            approved_at: new Date().toISOString(),
-                            linked_schedule_id: createdSchedule.id
-                        })
-                        .eq('id', activeApprovedProposal.id);
+                    if (activeApprovedProposal._source === 'queue' && activeApprovedProposal._queueKey) {
+                        await supabase
+                            .from('app_settings')
+                            .delete()
+                            .eq('setting_key', activeApprovedProposal._queueKey);
+                    } else {
+                        await supabase
+                            .from('voting_proposals')
+                            .update({
+                                approval_status: 'APPROVED',
+                                approved_by: getAdminSession()?.username || 'admin',
+                                approved_at: new Date().toISOString(),
+                                linked_schedule_id: createdSchedule.id
+                            })
+                            .eq('id', activeApprovedProposal.id);
+                    }
                 }
+
 
                 activeApprovedProposal = null;
                 document.getElementById('approvedProposalContextBanner').classList.add('hidden');
