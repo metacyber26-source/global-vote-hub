@@ -522,11 +522,17 @@
 
         const unsubMembers = subscribeTableChanges('rt-anggota-members', 'members', loadMembers);
         const handleFocusSync = () => { if (enforcePiBrowserAccess()) loadMembers(); };
+        const handleVisibilitySync = () => {
+            if (document.visibilityState === 'visible' && enforcePiBrowserAccess()) loadMembers();
+        };
+        document.addEventListener('visibilitychange', handleVisibilitySync);
         window.addEventListener('focus', handleFocusSync);
         window.addEventListener('beforeunload', () => {
+            document.removeEventListener('visibilitychange', handleVisibilitySync);
             window.removeEventListener('focus', handleFocusSync);
             unsubMembers();
         }, { once: true });
+
 
         setupMultiLanguageSelector();
         applyMultiTranslations(document, getMultiLang());
