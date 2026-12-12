@@ -876,13 +876,9 @@
             });
         }
 
-        async function init() {
+        async function syncParticipationSchedules(preserveSelection = true) {
             if (!enforcePiBrowserAccess()) return;
-            initPiSdk();
-            setupMultiLanguageSelector();
-            applyMultiTranslations(document, getMultiLang());
-            syncAdminTopicControls();
-
+            const prevSelected = preserveSelection ? scheduleSelect.value : '';
             const { data } = await supabase
                 .from('voting_schedules')
                 .select('*')
@@ -893,7 +889,9 @@
             scheduleSelect.innerHTML = `<option value="">${escapeHtml(ml('select_topic'))}</option>` +
                 schedules.map(s => `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.title)}</option>`).join('');
 
-            if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
+            if (prevSelected && schedules.some(s => String(s.id) === String(prevSelected))) {
+                scheduleSelect.value = prevSelected;
+            } else if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
                 scheduleSelect.value = urlId;
             } else if (schedules.length > 0) {
                 scheduleSelect.value = schedules[0].id;
@@ -902,6 +900,16 @@
             await loadParticipationData();
             startCountdownLoop();
         }
+
+        async function init() {
+            if (!enforcePiBrowserAccess()) return;
+            initPiSdk();
+            setupMultiLanguageSelector();
+            applyMultiTranslations(document, getMultiLang());
+            syncAdminTopicControls();
+            await syncParticipationSchedules(false);
+        }
+
 
         document.getElementById('connectPiBtn').addEventListener('click', async () => {
             try {
