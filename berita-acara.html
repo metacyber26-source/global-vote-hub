@@ -548,9 +548,39 @@
         document.getElementById('btnLangId').addEventListener('click', () => { currentLang = 'id'; setLang('id'); syncLanguageButtons(); renderMinutes(); });
         document.getElementById('btnLangEn').addEventListener('click', () => { currentLang = 'en'; setLang('en'); syncLanguageButtons(); renderMinutes(); });
 
+        async function syncMinutesSchedules() {
+            const prevVal = scheduleSelect.value;
+            const { data } = await supabase.from('voting_schedules').select('*').order('start_time', { ascending: false });
+            schedules = data || [];
+            const urlId = getScheduleIdFromUrl();
+            scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
+                schedules.map(s => `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.title)}</option>`).join('');
+
+            if (prevVal && schedules.some(s => String(s.id) === String(prevVal))) {
+                scheduleSelect.value = prevVal;
+            } else if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
+                scheduleSelect.value = urlId;
+            } else if (schedules.length > 0) {
+                scheduleSelect.value = schedules[0].id;
+            }
+            await renderMinutes();
+        }
+
         const unsubVotes = subscribeTableChanges('rt-ba-votes', 'votes', renderMinutes);
-        const unsubSchedules = subscribeTableChanges('rt-ba-schedules', 'voting_schedules', init);
-        window.addEventListener('beforeunload', () => { unsubVotes(); unsubSchedules(); });
+        const unsubMembers = subscribeTableChanges('rt-ba-members', 'members', renderMinutes);
+        const unsubSchedules = subscribeTableChanges('rt-ba-schedules', 'voting_schedules', syncMinutesSchedules);
+        const handleMinutesRefresh = () => {
+            if (document.visibilityState === 'visible') syncMinutesSchedules();
+        };
+        document.addEventListener('visibilitychange', handleMinutesRefresh);
+        window.addEventListener('focus', syncMinutesSchedules);
+        window.addEventListener('beforeunload', () => {
+            document.removeEventListener('visibilitychange', handleMinutesRefresh);
+            window.removeEventListener('focus', syncMinutesSchedules);
+            unsubVotes();
+            unsubMembers();
+            unsubSchedules();
+        });
 
         setLang(currentLang);
         applyTranslations();
