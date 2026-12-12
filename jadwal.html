@@ -1170,17 +1170,36 @@
         }
 
         const unsubProposals = subscribeTableChanges('rt-jadwal-proposals', 'voting_proposals', loadPendingProposals);
+        const unsubProposalQueue = subscribeTableChanges('rt-jadwal-proposal-queue', 'app_settings', loadPendingProposals);
         const unsubSchedules = subscribeTableChanges('rt-jadwal-page', 'voting_schedules', loadSchedules);
         const unsubMaterials = subscribeTableChanges('rt-jadwal-materials', 'schedule_materials', loadSchedules);
+
+        const handleScheduleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                loadPendingProposals();
+                loadSchedules();
+            }
+        };
+        const handleScheduleFocus = () => {
+            loadPendingProposals();
+            loadSchedules();
+        };
+
+        document.addEventListener('visibilitychange', handleScheduleVisibility);
+        window.addEventListener('focus', handleScheduleFocus);
 
         const clockInterval = setInterval(updateClock, 1000);
         window.addEventListener('beforeunload', () => {
             clearInterval(clockInterval);
             clearObjectUrls();
+            document.removeEventListener('visibilitychange', handleScheduleVisibility);
+            window.removeEventListener('focus', handleScheduleFocus);
             unsubProposals();
+            unsubProposalQueue();
             unsubSchedules();
             unsubMaterials();
         });
+
 
         applySafeTranslations();
         updateClock();
