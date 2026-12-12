@@ -463,6 +463,24 @@
                 3: { stars: 3, label: 'Bintang 3 (Tidak Setuju)', badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/50', starClass: 'text-rose-300', idleClass: 'border-rose-500/40 bg-gradient-to-r from-rose-950/55 via-red-950/30 to-slate-950 hover:border-rose-400', activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/55 via-red-900/40 to-slate-900 ring-2 ring-rose-300/75' },
                 4: { stars: 4, label: 'Bintang 4 (Sangat Tidak Setuju)', badgeClass: 'bg-rose-600/25 text-rose-100 border-rose-400/60', starClass: 'text-rose-300', idleClass: 'border-rose-500/50 bg-gradient-to-r from-rose-950/70 via-red-950/45 to-slate-950 hover:border-rose-400', activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/65 via-red-800/45 to-slate-900 ring-2 ring-rose-300/80' },
                 5: { stars: 5, label: 'Bintang 5 - Tingkat Terendah (Paling Tidak Setuju)', badgeClass: 'bg-red-600/30 text-red-100 border-red-400/70', starClass: 'text-red-300', idleClass: 'border-red-500/60 bg-gradient-to-r from-red-950/85 via-rose-950/55 to-slate-950 hover:border-red-400', activeClass: 'border-red-300 bg-gradient-to-r from-red-800/75 via-rose-800/55 to-slate-900 ring-2 ring-red-300/85' }
+                async function refreshAdminProposalNotification() {
+    if (!isAdminAuthenticated() || !isSupabaseConfigured) return;
+    const dot = document.getElementById('adminPendingProposalDot');
+    if (!dot) return;
+    const { count, error } = await supabase
+        .from('voting_proposals')
+        .select('id', { count: 'exact', head: true })
+        .eq('approval_status', 'PENDING');
+
+    if (!error && typeof count === 'number' && count > 0) {
+        dot.textContent = String(count);
+        dot.classList.remove('hidden');
+    } else {
+        dot.classList.add('hidden');
+    }
+}
+// Panggil di dalam syncAdminUi() dan subscribeTableChanges('rt-main-proposals', 'voting_proposals', refreshAdminProposalNotification);
+
             }
         };
 
