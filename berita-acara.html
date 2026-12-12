@@ -446,9 +446,9 @@
                 ['Pemrakarsa / Pengaju Voting', activeSchedule.proposer_name ? `${activeSchedule.proposer_name} (${activeSchedule.proposer_organization || '-'})` : 'Komite Global Vote Hub'],
                 ['Periode Masuknya Suara', `${startFmt.fullDateTime} s.d. ${endFmt.fullDateTime}`],
                 ['Total Pemilih Berpartisipasi', `${totalVotes} Peserta`],
-                ['Perolehan Suara "Agree" (Setuju)', `${agreeCount} Suara (${pct(agreeCount)})`],
-                ['Perolehan Suara "Neutral" (Netral)', `${neutralCount} Suara (${pct(neutralCount)})`],
-                ['Perolehan Suara "Disagree" (Tidak Setuju)', `${disagreeCount} Suara (${pct(disagreeCount)})`],
+                ['Perolehan Suara "Agree"', `${agreeCount} Suara (${pct(agreeCount)})`],
+                ['Perolehan Suara "Neutral"', `${neutralCount} Suara (${pct(neutralCount)})`],
+                ['Perolehan Suara "Disagree"', `${disagreeCount} Suara (${pct(disagreeCount)})`],
                 ['Skor Pemungutan Suara', `Total Skor: ${netScore > 0 ? `+${netScore}` : netScore} (Rata-rata: ${avgScore})`],
                 ['Keputusan Akhir', verdictText]
             ];
