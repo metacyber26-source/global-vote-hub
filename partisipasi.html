@@ -630,9 +630,10 @@
                     `📢 *PENGUMUMAN VOTING - GLOBAL VOTE HUB*`,
                     `Topik: *${activeSchedule.title}*`,
                     `Status: *${statusLabel}*`,
-                    `Total Partisipan: *${topicRows.length}* (Setuju: ${agreeCount} | Netral: ${neutralCount} | Tidak Setuju: ${disagreeCount})`,
+                    `Total Partisipan: *${topicRows.length}* (Agree: ${agreeCount} | Neutral: ${neutralCount} | Disagree: ${disagreeCount})`,
                     `Reward / Suara: *${Number(activeSchedule.reward_amount || 0)} Pi*`
                 ];
+
                 const messageText = messageLines.join('\n');
 
                 const { data: cfg } = await supabase
