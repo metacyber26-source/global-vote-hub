@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -48,7 +48,7 @@
         </div>
     </header>
 
-    <!-- Layar Blokir Jika Diakses di Luar Pi Browser -->
+    <!-- Pi Browser Access Guard Screen -->
     <section id="piBrowserGuardScreen" class="hidden max-w-xl mx-auto px-4 py-12">
         <div class="bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-5 shadow-2xl">
             <div class="space-y-1.5">
@@ -84,7 +84,7 @@
     </section>
 
     <main id="mainWorkspace" class="max-w-4xl mx-auto px-4 py-6 space-y-6">
-        <!-- Panel Navigasi Admin -->
+        <!-- Admin Navigation Bar -->
         <section id="adminNavBar" class="hidden bg-slate-950 border border-purple-500/40 rounded-2xl p-4 space-y-3 shadow-lg shadow-purple-950/20">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -126,7 +126,7 @@
             </div>
         </section>
 
-        <!-- Panel Autentikasi Pemilih -->
+        <!-- Voter Authentication Panel -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -206,7 +206,7 @@
             <div id="voterLockBanner" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm"></div>
         </section>
 
-        <!-- URUTAN 1: JADWAL VOTING & WAKTU MUNDUR -->
+        <!-- STEP 1: VOTING SCHEDULE & COUNTDOWN -->
         <section id="scheduleSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <label for="scheduleSelect" data-i18n="section_schedule" class="text-sm font-bold text-cyan-300">
@@ -226,7 +226,7 @@
             <div id="scheduleTimeMeta" class="text-xs font-mono text-slate-400"></div>
         </section>
 
-        <!-- URUTAN 2: MATERI YANG DIVOTING -->
+        <!-- STEP 2: VOTING MATERIAL -->
         <section id="materialSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <h2 data-i18n="section_material" class="text-sm sm:text-base font-bold text-purple-300">2. Materi yang Divoting</h2>
@@ -248,59 +248,59 @@
             </div>
         </section>
 
-        <!-- URUTAN 3: PILIHAN UTAMA & TINGKATAN KEYAKINAN (5 -> 1 BINTANG) -->
+        <!-- STEP 3: MAIN CHOICE (AGREE / NEUTRAL / DISAGREE) & 5-STAR INTENSITY SCALE -->
         <section id="boothSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 data-i18n="section_booth" class="text-base sm:text-lg font-bold text-white">3. Pilihan Utama & Tingkatan Keyakinan (5–1 Bintang)</h2>
+                    <h2 data-i18n="section_booth" class="text-base sm:text-lg font-bold text-white">3. Main Choice & 5-Star Scale</h2>
                     <p data-i18n="booth_desc" class="text-xs text-slate-400">
-                        Pilih AGREE, NEUTRAL, atau DISAGREE, lalu tentukan tingkat keyakinan: 5 Bintang = Sangat, hingga 1 Bintang = Sangat Sedikit. Bebas diubah sebelum Konfirmasi Akhir.
+                        Select AGREE (+1 to +5), NEUTRAL (0), or DISAGREE (-1 to -5), then pick 5 Stars (Very High / Strongly) down to 1 Star (Very Low / Slightly). Free to edit until Final Confirmation.
                     </p>
                 </div>
 
                 <button type="button" id="resetDraftBtn"
                     class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-semibold"
                     data-i18n="btn_reset_draft">
-                    Ulangi Pilihan
+                    Reset Choice
                 </button>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button type="button" data-choice="AGREE"
                     class="choice-btn p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-900/30 text-left transition">
-                    <div class="text-xs font-mono text-emerald-400">PILIHAN UTAMA</div>
+                    <div class="text-xs font-mono text-emerald-400">OPTION A (+5 to +1)</div>
                     <div class="text-base font-extrabold text-emerald-200 mt-0.5" data-i18n="choice_agree">AGREE</div>
                 </button>
 
                 <button type="button" data-choice="NEUTRAL"
                     class="choice-btn p-4 rounded-xl border border-amber-500/30 bg-amber-950/20 hover:bg-amber-900/30 text-left transition">
-                    <div class="text-xs font-mono text-amber-400">PILIHAN UTAMA</div>
+                    <div class="text-xs font-mono text-amber-400">OPTION B (SCORE 0)</div>
                     <div class="text-base font-extrabold text-amber-200 mt-0.5" data-i18n="choice_neutral">NEUTRAL</div>
                 </button>
 
                 <button type="button" data-choice="DISAGREE"
                     class="choice-btn p-4 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-900/30 text-left transition">
-                    <div class="text-xs font-mono text-rose-400">PILIHAN UTAMA</div>
+                    <div class="text-xs font-mono text-rose-400">OPTION C (-5 to -1)</div>
                     <div class="text-base font-extrabold text-rose-200 mt-0.5" data-i18n="choice_disagree">DISAGREE</div>
                 </button>
             </div>
 
             <div id="levelsContainer" class="hidden space-y-3 pt-2 border-t border-slate-800">
                 <div id="levelsHeaderLabel" class="text-xs font-semibold text-purple-300 uppercase tracking-wider">
-                    Tingkatan Keyakinan (5 Bintang = Sangat • 1 Bintang = Sangat Sedikit)
+                    Select Confidence / Star Level (5 Stars = Very High, 1 Star = Very Low)
                 </div>
                 <div id="levelsGrid" class="grid grid-cols-1 gap-2.5"></div>
             </div>
 
             <div id="draftSummaryBox" class="hidden bg-slate-950 border border-cyan-500/40 rounded-2xl p-4 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span data-i18n="draft_summary_title" class="text-xs font-bold uppercase tracking-wider text-cyan-300">Ringkasan Draf Suara (Belum Terkunci)</span>
+                    <span data-i18n="draft_summary_title" class="text-xs font-bold uppercase tracking-wider text-cyan-300">Vote Draft Summary (Unlocked)</span>
                     <span id="draftWeightBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-purple-500/20 text-purple-200 border border-purple-500/40"></span>
                 </div>
 
                 <div id="draftSummaryText" class="text-sm text-white font-semibold"></div>
                 <p class="text-xs text-amber-300/90" data-i18n="warn_irreversible">
-                    Perhatian: Setelah dikonfirmasi, suara dikunci permanen dan tidak dapat diubah.
+                    Notice: Once confirmed, your vote is permanently locked and cannot be changed.
                 </p>
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -308,12 +308,12 @@
                     <div class="flex flex-wrap gap-2">
                         <button type="button" id="changeSelectionBtn" data-i18n="btn_change_selection"
                             class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700">
-                            Ubah / Ulangi Lagi
+                            Change / Retry
                         </button>
                         <button type="button" id="confirmFinalVoteBtn"
                             class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-cyan-500/20"
                             data-i18n="btn_confirm_final">
-                            Konfirmasi & Kunci Suara
+                            Confirm & Lock Vote
                         </button>
                     </div>
                 </div>
@@ -321,7 +321,7 @@
         </section>
     </main>
 
-    <!-- Modal Login Admin -->
+    <!-- Admin Login Modal -->
     <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-cybercard border border-purple-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between">
@@ -406,13 +406,86 @@
         let isVoteSubmitting = false;
         let isPiAuthRunning = false;
         let isReloadingSchedules = false;
-        let isEvaluatingBooth = false;
         let isAppBooted = false;
         let indexCountdownInterval = null;
-        let scheduleFetchSeq = 0;
 
+        // draftChoice: 'AGREE' | 'NEUTRAL' | 'DISAGREE'
+        // draftStars: 5 (highest / very) down to 1 (lowest / very slightly)
         let draftChoice = null;
-        let draftLevel = null;
+        let draftStars = null;
+
+        const CHOICE_LABELS_EN = {
+            AGREE: 'AGREE',
+            NEUTRAL: 'NEUTRAL',
+            DISAGREE: 'DISAGREE'
+        };
+
+        const STAR_SCALE_CONFIG = {
+            5: {
+                stars: 5,
+                rankLabel: '5 Stars (Very High)',
+                agreeText: 'Very strongly agree with this proposal',
+                neutralText: 'Strongly neutral on this proposal',
+                disagreeText: 'Very strongly disagree with this proposal',
+                defaultScoreByChoice: { AGREE: 5, NEUTRAL: 0, DISAGREE: -5 }
+            },
+            4: {
+                stars: 4,
+                rankLabel: '4 Stars (High)',
+                agreeText: 'Strongly agree with this proposal',
+                neutralText: 'Moderately high neutral stance',
+                disagreeText: 'Strongly disagree with this proposal',
+                defaultScoreByChoice: { AGREE: 4, NEUTRAL: 0, DISAGREE: -4 }
+            },
+            3: {
+                stars: 3,
+                rankLabel: '3 Stars (Moderate)',
+                agreeText: 'Moderately agree with this proposal',
+                neutralText: 'Balanced neutral stance',
+                disagreeText: 'Moderately disagree with this proposal',
+                defaultScoreByChoice: { AGREE: 3, NEUTRAL: 0, DISAGREE: -3 }
+            },
+            2: {
+                stars: 2,
+                rankLabel: '2 Stars (Low)',
+                agreeText: 'Somewhat agree with this proposal',
+                neutralText: 'Low neutral stance',
+                disagreeText: 'Somewhat disagree with this proposal',
+                defaultScoreByChoice: { AGREE: 2, NEUTRAL: 0, DISAGREE: -2 }
+            },
+            1: {
+                stars: 1,
+                rankLabel: '1 Star (Very Low)',
+                agreeText: 'Very slightly agree with this proposal',
+                neutralText: 'Minimal neutral stance',
+                disagreeText: 'Very slightly disagree with this proposal',
+                defaultScoreByChoice: { AGREE: 1, NEUTRAL: 0, DISAGREE: -1 }
+            }
+        };
+
+        const STAR_GRADIENT_THEMES = {
+            AGREE: {
+                5: { badgeClass: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60', starClass: 'text-emerald-300', idleClass: 'border-emerald-500/50 bg-gradient-to-r from-emerald-950/75 via-emerald-900/45 to-slate-950 hover:border-emerald-400', activeClass: 'border-emerald-300 bg-gradient-to-r from-emerald-800/70 via-emerald-700/45 to-teal-950/80 ring-2 ring-emerald-300/80' },
+                4: { badgeClass: 'bg-teal-500/20 text-teal-200 border-teal-400/50', starClass: 'text-teal-300', idleClass: 'border-teal-500/40 bg-gradient-to-r from-teal-950/60 via-cyan-950/35 to-slate-950 hover:border-teal-400', activeClass: 'border-teal-300 bg-gradient-to-r from-teal-800/60 via-cyan-800/40 to-slate-900 ring-2 ring-teal-300/75' },
+                3: { badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50', starClass: 'text-cyan-300', idleClass: 'border-cyan-500/35 bg-gradient-to-r from-cyan-950/50 via-sky-950/30 to-slate-950 hover:border-cyan-400', activeClass: 'border-cyan-300 bg-gradient-to-r from-cyan-800/55 via-sky-800/35 to-slate-900 ring-2 ring-cyan-300/75' },
+                2: { badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/45', starClass: 'text-sky-300', idleClass: 'border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/60 to-slate-950 hover:border-sky-400', activeClass: 'border-sky-300 bg-gradient-to-r from-sky-800/50 via-slate-800/55 to-slate-900 ring-2 ring-sky-300/70' },
+                1: { badgeClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40', starClass: 'text-indigo-300', idleClass: 'border-indigo-500/25 bg-gradient-to-r from-indigo-950/30 via-slate-900/50 to-slate-950 hover:border-indigo-400', activeClass: 'border-indigo-300 bg-gradient-to-r from-indigo-800/45 via-slate-800/50 to-slate-900 ring-2 ring-indigo-300/70' }
+            },
+            NEUTRAL: {
+                5: { badgeClass: 'bg-amber-400/25 text-amber-200 border-amber-300/60', starClass: 'text-amber-300', idleClass: 'border-amber-400/50 bg-gradient-to-r from-amber-950/70 via-yellow-950/40 to-slate-950 hover:border-amber-300', activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/65 via-yellow-800/40 to-slate-900 ring-2 ring-amber-300/80' },
+                4: { badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/50', starClass: 'text-amber-300', idleClass: 'border-amber-500/40 bg-gradient-to-r from-amber-950/55 via-slate-900/55 to-slate-950 hover:border-amber-400', activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/55 via-slate-800/55 to-slate-900 ring-2 ring-amber-300/75' },
+                3: { badgeClass: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45', starClass: 'text-yellow-300', idleClass: 'border-yellow-500/35 bg-gradient-to-r from-yellow-950/45 via-slate-900/50 to-slate-950 hover:border-yellow-400', activeClass: 'border-yellow-300 bg-gradient-to-r from-yellow-800/50 via-slate-800/50 to-slate-900 ring-2 ring-yellow-300/75' },
+                2: { badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/45', starClass: 'text-orange-300', idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/45 to-slate-950 hover:border-orange-400', activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/45 to-slate-900 ring-2 ring-orange-300/70' },
+                1: { badgeClass: 'bg-slate-600/30 text-slate-200 border-slate-500/40', starClass: 'text-slate-300', idleClass: 'border-slate-700 bg-gradient-to-r from-slate-900/80 via-slate-900/55 to-slate-950 hover:border-slate-500', activeClass: 'border-slate-300 bg-gradient-to-r from-slate-800/75 via-slate-800/55 to-slate-900 ring-2 ring-slate-300/70' }
+            },
+            DISAGREE: {
+                5: { badgeClass: 'bg-red-600/30 text-red-100 border-red-400/70', starClass: 'text-red-300', idleClass: 'border-red-500/60 bg-gradient-to-r from-red-950/85 via-rose-950/55 to-slate-950 hover:border-red-400', activeClass: 'border-red-300 bg-gradient-to-r from-red-800/75 via-rose-800/55 to-slate-900 ring-2 ring-red-300/85' },
+                4: { badgeClass: 'bg-rose-600/25 text-rose-100 border-rose-400/60', starClass: 'text-rose-300', idleClass: 'border-rose-500/50 bg-gradient-to-r from-rose-950/70 via-red-950/45 to-slate-950 hover:border-rose-400', activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/65 via-red-800/45 to-slate-900 ring-2 ring-rose-300/80' },
+                3: { badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/50', starClass: 'text-rose-300', idleClass: 'border-rose-500/40 bg-gradient-to-r from-rose-950/55 via-red-950/30 to-slate-950 hover:border-rose-400', activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/55 via-red-900/40 to-slate-900 ring-2 ring-rose-300/75' },
+                2: { badgeClass: 'bg-amber-600/20 text-amber-200 border-amber-500/45', starClass: 'text-amber-300', idleClass: 'border-amber-600/35 bg-gradient-to-r from-amber-950/45 via-rose-950/20 to-slate-950 hover:border-amber-400', activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/50 via-rose-900/35 to-slate-900 ring-2 ring-amber-300/75' },
+                1: { badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/40', starClass: 'text-orange-300', idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/55 to-slate-950 hover:border-orange-400', activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/50 to-slate-900 ring-2 ring-orange-300/70' }
+            }
+        };
 
         const scheduleSelect = document.getElementById('scheduleSelect');
         const levelsContainer = document.getElementById('levelsContainer');
@@ -429,144 +502,59 @@
         const headerControls = document.getElementById('headerControls');
         const multiLangSelect = document.getElementById('multiLangSelect');
 
-        /**
-         * Conviction scale ordered from highest (5 stars = Sangat) to lowest (1 star = Sangat Sedikit).
-         * Key represents the ordered tier index (1..5), where `stars` equals the visual & logical rating (5..1).
-         */
-        const CONVICTION_SCALE_ORDER = [5, 4, 3, 2, 1];
+        function resolveWeightScore(choice, stars) {
+            const safeStars = Math.max(1, Math.min(5, Number(stars) || 1));
+            const fallback = STAR_SCALE_CONFIG[safeStars]?.defaultScoreByChoice?.[choice] ?? 0;
 
-        const CONVICTION_LABELS = {
-            5: {
-                key: 'conviction_5',
-                fallback: 'Sangat',
-                badge: '5 Bintang • Sangat'
-            },
-            4: {
-                key: 'conviction_4',
-                fallback: 'Cukup Tinggi',
-                badge: '4 Bintang • Cukup Tinggi'
-            },
-            3: {
-                key: 'conviction_3',
-                fallback: 'Sedang',
-                badge: '3 Bintang • Sedang'
-            },
-            2: {
-                key: 'conviction_2',
-                fallback: 'Kurang',
-                badge: '2 Bintang • Kurang'
-            },
-            1: {
-                key: 'conviction_1',
-                fallback: 'Sangat Sedikit',
-                badge: '1 Bintang • Sangat Sedikit'
+            if (choice === 'NEUTRAL') {
+                return 0;
             }
-        };
 
-        const CHOICE_THEMES = {
-            AGREE: {
-                labelKey: 'choice_agree',
-                fallbackLabel: 'AGREE',
-                5: {
-                    badgeClass: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60',
-                    starClass: 'text-emerald-300',
-                    idleClass: 'border-emerald-500/50 bg-gradient-to-r from-emerald-950/80 via-emerald-900/45 to-slate-950 hover:border-emerald-400',
-                    activeClass: 'border-emerald-300 bg-gradient-to-r from-emerald-800/75 via-emerald-700/45 to-teal-950/80 ring-2 ring-emerald-300/80'
-                },
-                4: {
-                    badgeClass: 'bg-teal-500/20 text-teal-200 border-teal-400/50',
-                    starClass: 'text-teal-300',
-                    idleClass: 'border-teal-500/40 bg-gradient-to-r from-teal-950/65 via-cyan-950/35 to-slate-950 hover:border-teal-400',
-                    activeClass: 'border-teal-300 bg-gradient-to-r from-teal-800/65 via-cyan-800/40 to-slate-900 ring-2 ring-teal-300/75'
-                },
-                3: {
-                    badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
-                    starClass: 'text-cyan-300',
-                    idleClass: 'border-cyan-500/35 bg-gradient-to-r from-cyan-950/50 via-sky-950/30 to-slate-950 hover:border-cyan-400',
-                    activeClass: 'border-cyan-300 bg-gradient-to-r from-cyan-800/55 via-sky-800/35 to-slate-900 ring-2 ring-cyan-300/75'
-                },
-                2: {
-                    badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/45',
-                    starClass: 'text-sky-300',
-                    idleClass: 'border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/60 to-slate-950 hover:border-sky-400',
-                    activeClass: 'border-sky-300 bg-gradient-to-r from-sky-800/50 via-slate-800/55 to-slate-900 ring-2 ring-sky-300/70'
-                },
-                1: {
-                    badgeClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40',
-                    starClass: 'text-indigo-300',
-                    idleClass: 'border-indigo-500/25 bg-gradient-to-r from-indigo-950/35 via-slate-900/50 to-slate-950 hover:border-indigo-400',
-                    activeClass: 'border-indigo-300 bg-gradient-to-r from-indigo-800/45 via-slate-800/50 to-slate-900 ring-2 ring-indigo-300/70'
-                }
-            },
-            NEUTRAL: {
-                labelKey: 'choice_neutral',
-                fallbackLabel: 'NEUTRAL',
-                5: {
-                    badgeClass: 'bg-amber-400/25 text-amber-200 border-amber-300/60',
-                    starClass: 'text-amber-300',
-                    idleClass: 'border-amber-400/50 bg-gradient-to-r from-amber-950/75 via-yellow-950/40 to-slate-950 hover:border-amber-300',
-                    activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/70 via-yellow-800/40 to-slate-900 ring-2 ring-amber-300/80'
-                },
-                4: {
-                    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/50',
-                    starClass: 'text-amber-300',
-                    idleClass: 'border-amber-500/40 bg-gradient-to-r from-amber-950/60 via-slate-900/55 to-slate-950 hover:border-amber-400',
-                    activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/60 via-slate-800/55 to-slate-900 ring-2 ring-amber-300/75'
-                },
-                3: {
-                    badgeClass: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45',
-                    starClass: 'text-yellow-300',
-                    idleClass: 'border-yellow-500/35 bg-gradient-to-r from-yellow-950/45 via-slate-900/50 to-slate-950 hover:border-yellow-400',
-                    activeClass: 'border-yellow-300 bg-gradient-to-r from-yellow-800/50 via-slate-800/50 to-slate-900 ring-2 ring-yellow-300/75'
-                },
-                2: {
-                    badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/45',
-                    starClass: 'text-orange-300',
-                    idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/45 to-slate-950 hover:border-orange-400',
-                    activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/45 to-slate-900 ring-2 ring-orange-300/70'
-                },
-                1: {
-                    badgeClass: 'bg-slate-600/30 text-slate-200 border-slate-500/40',
-                    starClass: 'text-slate-300',
-                    idleClass: 'border-slate-700 bg-gradient-to-r from-slate-900/80 via-slate-900/55 to-slate-950 hover:border-slate-500',
-                    activeClass: 'border-slate-300 bg-gradient-to-r from-slate-800/75 via-slate-800/55 to-slate-900 ring-2 ring-slate-300/70'
-                }
-            },
-            DISAGREE: {
-                labelKey: 'choice_disagree',
-                fallbackLabel: 'DISAGREE',
-                5: {
-                    badgeClass: 'bg-red-600/30 text-red-100 border-red-400/70',
-                    starClass: 'text-red-300',
-                    idleClass: 'border-red-500/60 bg-gradient-to-r from-red-950/85 via-rose-950/55 to-slate-950 hover:border-red-400',
-                    activeClass: 'border-red-300 bg-gradient-to-r from-red-800/75 via-rose-800/55 to-slate-900 ring-2 ring-red-300/85'
-                },
-                4: {
-                    badgeClass: 'bg-rose-600/25 text-rose-100 border-rose-400/60',
-                    starClass: 'text-rose-300',
-                    idleClass: 'border-rose-500/50 bg-gradient-to-r from-rose-950/70 via-red-950/45 to-slate-950 hover:border-rose-400',
-                    activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/65 via-red-800/45 to-slate-900 ring-2 ring-rose-300/80'
-                },
-                3: {
-                    badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/50',
-                    starClass: 'text-rose-300',
-                    idleClass: 'border-rose-500/40 bg-gradient-to-r from-rose-950/55 via-red-950/30 to-slate-950 hover:border-rose-400',
-                    activeClass: 'border-rose-300 bg-gradient-to-r from-rose-800/55 via-red-900/40 to-slate-900 ring-2 ring-rose-300/75'
-                },
-                2: {
-                    badgeClass: 'bg-amber-600/20 text-amber-200 border-amber-500/45',
-                    starClass: 'text-amber-300',
-                    idleClass: 'border-amber-600/35 bg-gradient-to-r from-amber-950/45 via-rose-950/20 to-slate-950 hover:border-amber-400',
-                    activeClass: 'border-amber-300 bg-gradient-to-r from-amber-800/50 via-rose-900/35 to-slate-900 ring-2 ring-amber-300/75'
-                },
-                1: {
-                    badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/40',
-                    starClass: 'text-orange-300',
-                    idleClass: 'border-orange-500/30 bg-gradient-to-r from-orange-950/35 via-slate-900/55 to-slate-950 hover:border-orange-400',
-                    activeClass: 'border-orange-300 bg-gradient-to-r from-orange-800/45 via-slate-800/50 to-slate-900 ring-2 ring-orange-300/70'
+            const weights = VOTE_CONFIG?.[choice]?.weights;
+            if (weights && typeof weights === 'object') {
+                // Support both direct star keys (5..1) and inverted keys
+                const candidate = weights[safeStars];
+                if (typeof candidate === 'number' && !Number.isNaN(candidate)) {
+                    if (choice === 'AGREE' && candidate >= 1 && candidate <= 5) {
+                        return candidate;
+                    }
+                    if (choice === 'DISAGREE' && candidate <= -1 && candidate >= -5) {
+                        return candidate;
+                    }
                 }
             }
-        };
+
+            return fallback;
+        }
+
+        function formatSignedScore(score) {
+            const num = Number(score) || 0;
+            return num > 0 ? `+${num}` : `${num}`;
+        }
+
+        function getChoiceLabel(choice) {
+            return CHOICE_LABELS_EN[choice] || String(choice || '');
+        }
+
+        function getLevelDescription(choice, stars) {
+            const cfg = STAR_SCALE_CONFIG[stars] || STAR_SCALE_CONFIG[1];
+            if (choice === 'AGREE') return cfg.agreeText;
+            if (choice === 'NEUTRAL') return cfg.neutralText;
+            if (choice === 'DISAGREE') return cfg.disagreeText;
+            return cfg.rankLabel;
+        }
+
+        function getLevelTheme(choice, stars) {
+            const choiceMap = STAR_GRADIENT_THEMES[choice] || STAR_GRADIENT_THEMES.AGREE;
+            return choiceMap[stars] || choiceMap[5];
+        }
+
+        function renderStarRating(starCount, starClass) {
+            const safeCount = Math.max(1, Math.min(5, Number(starCount) || 1));
+            const filled = '★'.repeat(safeCount);
+            const empty = '☆'.repeat(5 - safeCount);
+            return `<span class="font-mono text-sm tracking-wider ${starClass}" aria-label="${safeCount} of 5 stars">${filled}<span class="opacity-35">${empty}</span></span>`;
+        }
 
         function isValidHttpUrl(rawUrl) {
             if (!rawUrl) return false;
@@ -611,8 +599,7 @@
             const badge = document.getElementById('piNetworkBadge');
             if (!badge) return false;
 
-            const ready = ensurePiSdkReady() || await waitForPiSdk(2500);
-            if (ready) {
+            if (ensurePiSdkReady() || await waitForPiSdk(2500)) {
                 badge.textContent = t('pi_sdk_connected');
                 badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
                 return true;
@@ -674,8 +661,6 @@
             const cardRegBtn = document.getElementById('cardRegisterBtn');
             const toggleRegBtn = document.getElementById('toggleRegistrationBtn');
 
-            if (!headerRegBtn || !cardRegBtn) return;
-
             if (isRegistrationEnabled) {
                 headerRegBtn.href = 'pendaftaran.html';
                 headerRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
@@ -725,7 +710,7 @@
                     isRegistrationEnabled = Boolean(data.setting_value);
                 }
             } catch {
-                // Keep current registration flag during transient network error
+                // Keep default true if unavailable
             }
             renderRegistrationButtonsState();
         }
@@ -736,26 +721,23 @@
             const nextState = !isRegistrationEnabled;
             toggleBtn.disabled = true;
 
-            try {
-                const adminSession = getAdminSession();
-                const { error } = await supabase
-                    .from('app_settings')
-                    .upsert({
-                        setting_key: 'registration_enabled',
-                        setting_value: nextState,
-                        updated_by: adminSession?.username || 'admin',
-                        updated_at: new Date().toISOString()
-                    }, { onConflict: 'setting_key' });
+            const adminSession = getAdminSession();
+            const { error } = await supabase
+                .from('app_settings')
+                .upsert({
+                    setting_key: 'registration_enabled',
+                    setting_value: nextState,
+                    updated_by: adminSession?.username || 'admin',
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'setting_key' });
 
-                if (error) {
-                    alert('Gagal mengubah status tombol pendaftaran: ' + error.message);
-                    return;
-                }
-                isRegistrationEnabled = nextState;
-                renderRegistrationButtonsState();
-            } finally {
-                toggleBtn.disabled = false;
+            toggleBtn.disabled = false;
+            if (error) {
+                alert('Gagal mengubah status tombol pendaftaran: ' + error.message);
+                return;
             }
+            isRegistrationEnabled = nextState;
+            renderRegistrationButtonsState();
         });
 
         function lockAllPanelsForBlockedUser(memberCode = '') {
@@ -808,12 +790,9 @@
                 throw new Error('Silakan buka aplikasi ini di dalam Pi Browser.');
             }
             await initPiSdk();
-            const authRes = await Promise.race([
-                loginWithPiSdk(['username', 'payments']),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('Waktu autentikasi Pi SDK habis. Silakan coba kembali.')), 15000))
-            ]);
-            if (!authRes || !authRes.ok || !authRes.piUser) {
-                throw new Error(authRes?.reason || 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.');
+            const authRes = await loginWithPiSdk(['username', 'payments']);
+            if (!authRes.ok || !authRes.piUser) {
+                throw new Error(authRes.reason || 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.');
             }
             piUser = authRes.piUser;
             return piUser;
@@ -869,48 +848,9 @@
             }
         }
 
-        function getChoiceLabel(choice) {
-            if (!choice) return '';
-            const theme = CHOICE_THEMES[choice];
-            if (!theme) return String(choice);
-            const translated = t(theme.labelKey);
-            return translated && translated !== theme.labelKey ? translated : theme.fallbackLabel;
-        }
-
-        function getConvictionText(stars) {
-            const clamped = Math.max(1, Math.min(5, Number(stars) || 1));
-            const meta = CONVICTION_LABELS[clamped];
-            const translated = t(meta.key);
-            return translated && translated !== meta.key ? translated : meta.fallback;
-        }
-
-        function getWeightScoreFor(choice, stars) {
-            const clamped = Math.max(1, Math.min(5, Number(stars) || 1));
-            const weights = VOTE_CONFIG?.[choice]?.weights;
-            if (weights && typeof weights[clamped] === 'number') {
-                return weights[clamped];
-            }
-            if (choice === 'AGREE') return clamped;
-            if (choice === 'DISAGREE') return -clamped;
-            return 0;
-        }
-
-        function getLevelTheme(choice, stars) {
-            const choiceMap = CHOICE_THEMES[choice] || CHOICE_THEMES.AGREE;
-            const clamped = Math.max(1, Math.min(5, Number(stars) || 1));
-            return choiceMap[clamped] || choiceMap[5];
-        }
-
-        function renderStarRating(starCount, starClass) {
-            const safeCount = Math.max(1, Math.min(5, Number(starCount) || 1));
-            const filled = '★'.repeat(safeCount);
-            const empty = '☆'.repeat(5 - safeCount);
-            return `<span class="font-mono text-sm tracking-wider ${starClass}" aria-label="${safeCount} dari 5 bintang">${filled}<span class="opacity-35">${empty}</span></span>`;
-        }
-
         function resetDraft() {
             draftChoice = null;
-            draftLevel = null;
+            draftStars = null;
             submitVoteStatus.textContent = '';
 
             document.querySelectorAll('.choice-btn').forEach(btn => {
@@ -930,36 +870,41 @@
 
             levelsContainer.classList.remove('hidden');
             const headerLabel = document.getElementById('levelsHeaderLabel');
-            const choiceLabel = getChoiceLabel(draftChoice);
             if (headerLabel) {
-                headerLabel.textContent = `Tingkatan ${choiceLabel} • 5 Bintang = Sangat s/d 1 Bintang = Sangat Sedikit`;
+                if (draftChoice === 'AGREE') {
+                    headerLabel.textContent = 'AGREE Confidence Scale (5 Stars = Very High / +5 down to 1 Star = Very Low / +1)';
+                } else if (draftChoice === 'DISAGREE') {
+                    headerLabel.textContent = 'DISAGREE Confidence Scale (5 Stars = Very High / -5 down to 1 Star = Very Low / -1)';
+                } else {
+                    headerLabel.textContent = 'NEUTRAL Confidence Scale (5 Stars = Very High down to 1 Star = Very Low, Score 0)';
+                }
             }
 
-            levelsGrid.innerHTML = CONVICTION_SCALE_ORDER.map(stars => {
-                const isSelected = draftLevel === stars;
-                const weight = getWeightScoreFor(draftChoice, stars);
-                const sign = weight > 0 ? `+${weight}` : `${weight}`;
+            // Ordered top-to-bottom from 5 Stars (highest) down to 1 Star (lowest)
+            const starLevelsDesc = [5, 4, 3, 2, 1];
+            levelsGrid.innerHTML = starLevelsDesc.map(stars => {
+                const isSelected = draftStars === stars;
+                const weight = resolveWeightScore(draftChoice, stars);
+                const sign = formatSignedScore(weight);
+                const scaleCfg = STAR_SCALE_CONFIG[stars];
                 const theme = getLevelTheme(draftChoice, stars);
                 const surfaceClass = isSelected ? theme.activeClass : theme.idleClass;
-                const convictionLabel = getConvictionText(stars);
-                const starCaption = `${stars} ${stars === 1 ? 'Bintang' : 'Bintang'} — ${convictionLabel}`;
+                const descText = getLevelDescription(draftChoice, stars);
 
                 return `
-                    <button type="button" data-level="${stars}"
+                    <button type="button" data-stars="${stars}"
                         class="level-btn w-full p-3.5 rounded-xl border ${surfaceClass} flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-left transition">
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                ${renderStarRating(stars, theme.starClass)}
+                                ${renderStarRating(scaleCfg.stars, theme.starClass)}
                                 <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${theme.badgeClass}">
-                                    ${escapeHtml(starCaption)}
+                                    ${escapeHtml(scaleCfg.rankLabel)}
                                 </span>
                             </div>
-                            <div class="text-xs sm:text-sm font-semibold text-white">
-                                ${escapeHtml(choiceLabel)} • ${escapeHtml(convictionLabel)}
-                            </div>
+                            <div class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(descText)}</div>
                         </div>
                         <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-slate-950/90 text-white border border-white/15 shrink-0">
-                            Skor: ${sign}
+                            Score: ${sign}
                         </span>
                     </button>
                 `;
@@ -967,38 +912,40 @@
 
             document.querySelectorAll('.level-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    const parsed = parseInt(btn.getAttribute('data-level'), 10);
-                    if (!CONVICTION_SCALE_ORDER.includes(parsed)) return;
-                    draftLevel = parsed;
-                    renderLevels();
-                    renderDraftSummary();
+                    const parsed = parseInt(btn.getAttribute('data-stars'), 10);
+                    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 5) {
+                        draftStars = parsed;
+                        renderLevels();
+                        renderDraftSummary();
+                    }
                 });
             });
         }
 
         function renderDraftSummary() {
-            if (!draftChoice || !draftLevel) {
+            if (!draftChoice || !draftStars) {
                 draftSummaryBox.classList.add('hidden');
                 return;
             }
 
-            const weight = getWeightScoreFor(draftChoice, draftLevel);
-            const sign = weight > 0 ? `+${weight}` : `${weight}`;
-            const theme = getLevelTheme(draftChoice, draftLevel);
+            const weight = resolveWeightScore(draftChoice, draftStars);
+            const sign = formatSignedScore(weight);
+            const scaleCfg = STAR_SCALE_CONFIG[draftStars];
+            const theme = getLevelTheme(draftChoice, draftStars);
+            const descText = getLevelDescription(draftChoice, draftStars);
             const choiceText = getChoiceLabel(draftChoice);
-            const convictionText = getConvictionText(draftLevel);
 
             draftSummaryBox.classList.remove('hidden');
             const badgeEl = document.getElementById('draftWeightBadge');
             badgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-mono font-bold border ${theme.badgeClass}`;
-            badgeEl.textContent = `${draftLevel} Bintang (${convictionText}) • Skor: ${sign}`;
+            badgeEl.textContent = `${scaleCfg.rankLabel} • Score: ${sign}`;
 
             document.getElementById('draftSummaryText').innerHTML = `
                 <div class="flex flex-wrap items-center gap-2">
-                    <span>${escapeHtml(choiceText)}</span>
+                    <span class="font-extrabold text-white">${escapeHtml(choiceText)}</span>
                     <span>•</span>
-                    ${renderStarRating(draftLevel, theme.starClass)}
-                    <span>${escapeHtml(`${draftLevel}/5 — ${convictionText}`)}</span>
+                    ${renderStarRating(scaleCfg.stars, theme.starClass)}
+                    <span class="text-slate-200">${escapeHtml(descText)}</span>
                 </div>
             `;
         }
@@ -1084,89 +1031,80 @@
         }
 
         async function evaluateBoothAccess() {
-            if (isEvaluatingBooth) return;
-            isEvaluatingBooth = true;
+            const isVoterActive = await verifyCurrentVoterLiveStatus();
+            if (!isVoterActive) return;
 
-            try {
-                const isVoterActive = await verifyCurrentVoterLiveStatus();
-                if (!isVoterActive) return;
+            alreadyVoted = false;
+            voterLockBanner.classList.add('hidden');
+            boothSection.classList.remove('opacity-50', 'pointer-events-none');
 
-                alreadyVoted = false;
-                voterLockBanner.classList.add('hidden');
-                boothSection.classList.remove('opacity-50', 'pointer-events-none');
+            const scheduleId = scheduleSelect.value;
+            selectedSchedule = schedules.find(s => String(s.id) === String(scheduleId)) || null;
 
-                const scheduleId = scheduleSelect.value;
-                selectedSchedule = schedules.find(s => String(s.id) === String(scheduleId)) || null;
+            const badge = document.getElementById('scheduleStatusBadge');
+            const timeMeta = document.getElementById('scheduleTimeMeta');
 
-                const badge = document.getElementById('scheduleStatusBadge');
-                const timeMeta = document.getElementById('scheduleTimeMeta');
+            renderScheduleMaterial(selectedSchedule);
+            startIndexCountdownLoop();
 
-                renderScheduleMaterial(selectedSchedule);
-                startIndexCountdownLoop();
+            if (!selectedSchedule) {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300';
+                badge.textContent = '-';
+                timeMeta.textContent = '';
+                boothSection.classList.add('opacity-50', 'pointer-events-none');
+                return;
+            }
 
-                if (!selectedSchedule) {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300';
-                    badge.textContent = '-';
-                    timeMeta.textContent = '';
-                    boothSection.classList.add('opacity-50', 'pointer-events-none');
-                    return;
-                }
+            const locale = getLocaleForLang();
+            const startStr = new Date(selectedSchedule.start_time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+            const endStr = new Date(selectedSchedule.end_time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+            timeMeta.textContent = `${startStr} — ${endStr}`;
 
-                const locale = getLocaleForLang();
-                const startStr = new Date(selectedSchedule.start_time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
-                const endStr = new Date(selectedSchedule.end_time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
-                timeMeta.textContent = `${startStr} — ${endStr}`;
+            const st = getScheduleStatus(selectedSchedule.start_time, selectedSchedule.end_time);
+            if (st === 'ACTIVE') {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                badge.textContent = t('status_active');
+            } else if (st === 'UPCOMING') {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                badge.textContent = t('status_upcoming');
+            } else {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-700 text-slate-300 border border-slate-600';
+                badge.textContent = t('status_ended');
+            }
 
-                const st = getScheduleStatus(selectedSchedule.start_time, selectedSchedule.end_time);
-                if (st === 'ACTIVE') {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-                    badge.textContent = t('status_active');
-                } else if (st === 'UPCOMING') {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
-                    badge.textContent = t('status_upcoming');
-                } else {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-700 text-slate-300 border border-slate-600';
-                    badge.textContent = t('status_ended');
-                }
+            if (st !== 'ACTIVE') {
+                voterLockBanner.classList.remove('hidden');
+                voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-amber-500/10 border-amber-500/40 text-amber-200';
+                voterLockBanner.textContent = `${t('msg_schedule_not_active')} (${badge.textContent})`;
+                boothSection.classList.add('opacity-50', 'pointer-events-none');
+                return;
+            }
 
-                if (st !== 'ACTIVE') {
-                    voterLockBanner.classList.remove('hidden');
-                    voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-amber-500/10 border-amber-500/40 text-amber-200';
-                    voterLockBanner.textContent = `${t('msg_schedule_not_active')} (${badge.textContent})`;
-                    boothSection.classList.add('opacity-50', 'pointer-events-none');
-                    return;
-                }
+            if (!currentVoter) {
+                voterLockBanner.classList.remove('hidden');
+                voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-purple-500/10 border-purple-500/40 text-purple-200';
+                voterLockBanner.textContent = t('msg_need_login_booth');
+                boothSection.classList.add('opacity-50', 'pointer-events-none');
+                return;
+            }
 
-                if (!currentVoter) {
-                    voterLockBanner.classList.remove('hidden');
-                    voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-purple-500/10 border-purple-500/40 text-purple-200';
-                    voterLockBanner.textContent = t('msg_need_login_booth');
-                    boothSection.classList.add('opacity-50', 'pointer-events-none');
-                    return;
-                }
+            if (!isSupabaseConfigured || !currentVoter.memberId) return;
 
-                if (!isSupabaseConfigured || !currentVoter.memberId) return;
+            const { data, error } = await supabase
+                .from('votes')
+                .select('id, main_choice, intensity_level, weight_score, voted_at')
+                .eq('schedule_id', selectedSchedule.id)
+                .eq('member_id', currentVoter.memberId)
+                .maybeSingle();
 
-                const { data, error } = await supabase
-                    .from('votes')
-                    .select('id, main_choice, intensity_level, weight_score, voted_at')
-                    .eq('schedule_id', selectedSchedule.id)
-                    .eq('member_id', currentVoter.memberId)
-                    .maybeSingle();
-
-                if (!error && data) {
-                    alreadyVoted = true;
-                    resetDraft();
-                    const recordedStars = Math.max(1, Math.min(5, Number(data.intensity_level) || 1));
-                    const convictionLabel = getConvictionText(recordedStars);
-                    voterLockBanner.classList.remove('hidden');
-                    voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-cyan-500/10 border-cyan-500/40 text-cyan-200';
-                    voterLockBanner.textContent =
-                        `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} • ${recordedStars} Bintang (${convictionLabel}) • Skor ${data.weight_score}].`;
-                    boothSection.classList.add('opacity-50', 'pointer-events-none');
-                }
-            } finally {
-                isEvaluatingBooth = false;
+            if (!error && data) {
+                alreadyVoted = true;
+                resetDraft();
+                voterLockBanner.classList.remove('hidden');
+                voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-cyan-500/10 border-cyan-500/40 text-cyan-200';
+                voterLockBanner.textContent =
+                    `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} - ${data.intensity_level} Stars, Score: ${formatSignedScore(data.weight_score)}].`;
+                boothSection.classList.add('opacity-50', 'pointer-events-none');
             }
         }
 
@@ -1312,8 +1250,11 @@
         document.querySelectorAll('.choice-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (alreadyVoted || !currentVoter || isVoteSubmitting) return;
-                draftChoice = btn.getAttribute('data-choice');
-                draftLevel = null;
+                const choiceVal = btn.getAttribute('data-choice');
+                if (!['AGREE', 'NEUTRAL', 'DISAGREE'].includes(choiceVal)) return;
+
+                draftChoice = choiceVal;
+                draftStars = null;
                 draftSummaryBox.classList.add('hidden');
                 submitVoteStatus.textContent = '';
 
@@ -1331,7 +1272,7 @@
 
         document.getElementById('changeSelectionBtn').addEventListener('click', () => {
             if (isVoteSubmitting) return;
-            draftLevel = null;
+            draftStars = null;
             draftSummaryBox.classList.add('hidden');
             submitVoteStatus.textContent = '';
             renderLevels();
@@ -1343,7 +1284,7 @@
             const isStillActive = await verifyCurrentVoterLiveStatus();
             if (!isStillActive) return;
 
-            if (alreadyVoted || !currentVoter || !selectedSchedule || !draftChoice || !draftLevel) {
+            if (alreadyVoted || !currentVoter || !selectedSchedule || !draftChoice || !draftStars) {
                 submitVoteStatus.className = 'text-xs text-rose-400';
                 submitVoteStatus.textContent = 'Pastikan Anda sudah login, memilih jadwal aktif, dan menentukan tingkatan bintang.';
                 return;
@@ -1362,7 +1303,7 @@
             confirmBtn.textContent = t('btn_verifying');
 
             try {
-                const weightScore = getWeightScoreFor(draftChoice, draftLevel);
+                const weightScore = resolveWeightScore(draftChoice, draftStars);
                 const txProof = currentVoter.piUsername
                     ? `PI_USER:@${currentVoter.piUsername}`
                     : (currentVoter.walletAddress || null);
@@ -1371,7 +1312,7 @@
                     schedule_id: selectedSchedule.id,
                     member_id: currentVoter.memberId,
                     main_choice: draftChoice,
-                    intensity_level: draftLevel,
+                    intensity_level: draftStars,
                     weight_score: weightScore,
                     tx_hash: txProof
                 }]);
@@ -1515,15 +1456,12 @@
         async function loadSchedulesAndMaterials() {
             if (isReloadingSchedules || !enforcePiBrowserAccess() || !isSupabaseConfigured) return;
             isReloadingSchedules = true;
-            const reqId = ++scheduleFetchSeq;
 
             try {
                 const [schedRes, matRes] = await Promise.all([
                     supabase.from('voting_schedules').select('*').order('start_time', { ascending: false }),
                     supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true })
                 ]);
-
-                if (reqId !== scheduleFetchSeq) return;
 
                 schedules = schedRes.data || [];
                 const grouped = new Map();
