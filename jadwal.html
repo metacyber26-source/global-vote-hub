@@ -574,8 +574,25 @@
             document.querySelectorAll('.reject-proposal-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     const propId = btn.getAttribute('data-reject-proposal-id');
+                    const targetProp = pendingProposals.find((x) => String(x.id) === String(propId));
                     const note = prompt('Masukkan alasan penolakan (opsional):') || 'Ditolak oleh Admin';
                     btn.disabled = true;
+
+                    if (targetProp?._source === 'queue' && targetProp?._queueKey) {
+                        const { error: qErr } = await supabase
+                            .from('app_settings')
+                            .delete()
+                            .eq('setting_key', targetProp._queueKey);
+                        if (qErr) {
+                            btn.disabled = false;
+                            alert('Gagal menolak pengajuan: ' + qErr.message);
+                            return;
+                        }
+                        setFeedback('Pengajuan voting telah ditolak.', 'warning');
+                        await loadPendingProposals();
+                        return;
+                    }
+
                     const { error } = await supabase
                         .from('voting_proposals')
                         .update({
@@ -595,6 +612,7 @@
                     }
                 });
             });
+
         }
 
         document.getElementById('clearApprovedProposalBtn').addEventListener('click', () => {
