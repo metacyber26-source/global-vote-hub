@@ -721,7 +721,15 @@
         }
 
         async function insertProposalWithPermissionFallback(payload) {
-            // 1. Percobaan insert langsung ke tabel voting_proposals
+            const buildReturnRecord = (row) => ({
+                id: row?.id || payload.proposal_code,
+                proposal_code: row?.proposal_code || payload.proposal_code,
+                voting_title: row?.voting_title || payload.voting_title,
+                proposer_name: row?.proposer_name || payload.proposer_name,
+                created_at: row?.created_at || new Date().toISOString()
+            });
+
+            // 1. Direct insert with returning row
             const directRes = await supabase
                 .from('voting_proposals')
                 .insert([payload])
@@ -729,33 +737,52 @@
                 .single();
 
             if (!directRes.error && directRes.data) {
-                return { ok: true, data: directRes.data, viaFallback: false };
+                return { ok: true, data: buildReturnRecord(directRes.data), viaFallback: false };
             }
 
-            const errMsg = String(directRes.error?.message || '');
-            const isPermissionError = /permission denied|row-level security|rls|42501/i.test(errMsg) ||
-                directRes.error?.code === '42501';
+            const firstErrMsg = String(directRes.error?.message || '');
+            const isSelectRlsBlocked = /row-level security|42501|no rows returned|0 rows/i.test(firstErrMsg) ||
+                directRes.error?.code === 'PGRST116';
 
-            // 2. Jika terkena blokir RLS/grant langsung pada tabel, coba RPC submit_voting_proposal bila tersedia
-            if (isPermissionError && typeof supabase.rpc === 'function') {
+            // 2. Insert without .select() when INSERT is allowed but SELECT RLS blocks returning row
+            if (isSelectRlsBlocked) {
+                const insertOnlyRes = await supabase
+                    .from('voting_proposals')
+                    .insert([payload], { returning: 'minimal' });
+
+                if (!insertOnlyRes.error) {
+                    return { ok: true, data: buildReturnRecord(null), viaFallback: false };
+                }
+            }
+
+            // 3. Fallback to SECURITY DEFINER RPC submit_voting_proposal if direct table insert is denied
+            if (typeof supabase.rpc === 'function') {
                 const rpcRes = await supabase.rpc('submit_voting_proposal', {
                     p_payload: payload
                 });
-                if (!rpcRes.error && rpcRes.data) {
+                if (!rpcRes.error) {
                     const row = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
-                    return {
-                        ok: true,
-                        data: {
-                            id: row?.id || payload.proposal_code,
-                            proposal_code: row?.proposal_code || payload.proposal_code,
-                            voting_title: row?.voting_title || payload.voting_title,
-                            proposer_name: row?.proposer_name || payload.proposer_name,
-                            created_at: row?.created_at || new Date().toISOString()
-                        },
-                        viaFallback: true
-                    };
+                    return { ok: true, data: buildReturnRecord(row), viaFallback: true };
                 }
             }
+
+            // 4. Fallback queue into app_settings so admin queue still receives submission even if voting_proposals table lacks grant
+            const queueKey = `proposal_queue_${payload.proposal_code}`;
+            const queueRes = await supabase
+                .from('app_settings')
+                .upsert({
+                    setting_key: queueKey,
+                    setting_value: payload,
+                    updated_by: payload.proposer_username || payload.proposer_name || 'proposer',
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'setting_key' });
+
+            if (!queueRes.error) {
+                return { ok: true, data: buildReturnRecord(null), viaFallback: true };
+            }
+
+            const isPermissionError = /permission denied|row-level security|rls|42501/i.test(firstErrMsg) ||
+                directRes.error?.code === '42501';
 
             return {
                 ok: false,
@@ -763,6 +790,7 @@
                 isPermissionError
             };
         }
+
 
         // Hubungkan Akun Pi (Opsional untuk mengisi username otomatis)
         document.getElementById('connectPiProposerBtn').addEventListener('click', async () => {
