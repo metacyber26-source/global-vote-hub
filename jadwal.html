@@ -391,18 +391,50 @@
             const badgeEl = document.getElementById('pendingProposalBadge');
             const countTextEl = document.getElementById('incomingProposalCountText');
 
-            const { data, error } = await supabase
-                .from('voting_proposals')
-                .select('*')
-                .eq('approval_status', 'PENDING')
-                .order('created_at', { ascending: false });
+            const [directRes, queueRes] = await Promise.all([
+                supabase
+                    .from('voting_proposals')
+                    .select('*')
+                    .eq('approval_status', 'PENDING')
+                    .order('created_at', { ascending: false }),
+                supabase
+                    .from('app_settings')
+                    .select('setting_key, setting_value, updated_at')
+                    .like('setting_key', 'proposal_queue_%')
+                    .order('updated_at', { ascending: false })
+            ]);
 
-            if (error) {
-                listEl.innerHTML = `<div class="text-xs text-rose-400">Gagal memuat pengajuan masuk: ${escapeHtml(error.message)}</div>`;
+            const mergedMap = new Map();
+            if (!directRes.error && Array.isArray(directRes.data)) {
+                for (const row of directRes.data) {
+                    mergedMap.set(String(row.proposal_code || row.id), { ...row, _source: 'table' });
+                }
+            }
+            if (!queueRes.error && Array.isArray(queueRes.data)) {
+                for (const item of queueRes.data) {
+                    const val = item?.setting_value;
+                    if (val && typeof val === 'object' && (val.approval_status || 'PENDING') === 'PENDING') {
+                        const codeKey = String(val.proposal_code || item.setting_key);
+                        if (!mergedMap.has(codeKey)) {
+                            mergedMap.set(codeKey, {
+                                ...val,
+                                id: val.id || item.setting_key,
+                                created_at: val.created_at || item.updated_at || new Date().toISOString(),
+                                _source: 'queue',
+                                _queueKey: item.setting_key
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (directRes.error && queueRes.error) {
+                listEl.innerHTML = `<div class="text-xs text-rose-400">Gagal memuat pengajuan masuk: ${escapeHtml(directRes.error.message)}</div>`;
                 return;
             }
 
-            pendingProposals = data || [];
+            pendingProposals = Array.from(mergedMap.values());
+
             countTextEl.textContent = `${pendingProposals.length} menunggu`;
 
             if (pendingProposals.length > 0) {
