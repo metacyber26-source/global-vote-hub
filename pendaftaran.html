@@ -709,15 +709,43 @@
                     status: 'ACTIVE'
                 };
 
-                const { data: insertedMember, error } = await supabase
+                let insertedMember = null;
+                const fullRegRes = await supabase
                     .from('members')
                     .insert([payload])
                     .select('id, member_code, full_name, wallet_address, pi_username, username, status')
                     .single();
 
-                if (error) {
-                    throw new Error(error.message);
+                if (!fullRegRes.error && fullRegRes.data) {
+                    insertedMember = fullRegRes.data;
+                } else {
+                    const errMsg = String(fullRegRes.error?.message || '');
+                    const isColumnMismatch = /column .* of relation .* does not exist|schema cache|PGRST204/i.test(errMsg);
+                    if (!isColumnMismatch) {
+                        throw new Error(fullRegRes.error?.code === '23505'
+                            ? `Kode ${memberCode} atau username @${cleanUsername} sudah terdaftar.`
+                            : (fullRegRes.error?.message || 'Gagal menyimpan pendaftaran.'));
+                    }
+
+                    const coreRegRes = await supabase
+                        .from('members')
+                        .insert([{
+                            member_code: memberCode,
+                            pi_username: cleanUsername,
+                            full_name: fullName,
+                            password_hash: passwordHash,
+                            wallet_address: walletAddress,
+                            status: 'ACTIVE'
+                        }])
+                        .select('id, member_code, full_name, wallet_address, pi_username, status')
+                        .single();
+
+                    if (coreRegRes.error || !coreRegRes.data) {
+                        throw new Error(coreRegRes.error?.message || 'Gagal menyimpan pendaftaran.');
+                    }
+                    insertedMember = { ...coreRegRes.data, username: cleanUsername };
                 }
+
 
                 // Simpan sesi aktif otomatis agar pemilih berstatus Aktif langsung dapat melakukan voting
                 setVoterSession(insertedMember, piUser || { username: cleanUsername });
