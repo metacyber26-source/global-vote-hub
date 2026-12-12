@@ -449,7 +449,7 @@
 
             try {
                 const password_hash = await sha256Hex(rawPass);
-                const { error } = await supabase.from('members').insert([{
+                const fullMemberPayload = {
                     member_code,
                     username,
                     pi_username: username,
@@ -457,13 +457,32 @@
                     password_hash,
                     wallet_address,
                     status
-                }]);
+                };
 
-                if (error) {
+                let insertRes = await supabase.from('members').insert([fullMemberPayload]);
+                if (insertRes.error) {
+                    const errText = String(insertRes.error.message || '');
+                    if (/column .* of relation .* does not exist|schema cache|PGRST204/i.test(errText)) {
+                        insertRes = await supabase.from('members').insert([{
+                            member_code,
+                            pi_username: username,
+                            full_name,
+                            password_hash,
+                            wallet_address,
+                            status
+                        }]);
+                    }
+                }
+
+                if (insertRes.error) {
                     memberFeedback.className = 'text-xs text-rose-400';
-                    memberFeedback.textContent = 'Gagal mendaftar: ' + error.message;
+                    memberFeedback.textContent = insertRes.error.code === '23505'
+                        ? `Gagal menyimpan: Kode ${member_code} atau username @${username} sudah terdaftar.`
+                        : 'Gagal menyimpan: ' + insertRes.error.message;
                     return;
                 }
+
+                
 
                 memberFeedback.className = 'text-xs text-emerald-400';
                 memberFeedback.textContent = `Anggota @${username} (${member_code}) berhasil didaftarkan.`;
