@@ -1,3 +1,667 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Partisipasi & Pembayaran Reward Pi - Global Vote Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
+    <!-- Guard Akses Pi Browser -->
+    <div id="piBrowserGuard" class="hidden fixed inset-0 z-50 bg-cyberbg/95 backdrop-blur flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-4 text-center shadow-2xl">
+            <div class="inline-block px-3 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" data-ml="pi_guard_badge">
+                PI BROWSER REQUIRED
+            </div>
+            <h2 class="text-lg font-bold text-white" data-ml="pi_guard_title">Akses Khusus di Dalam Pi Browser</h2>
+            <p class="text-xs text-slate-300" data-ml="pi_guard_desc">
+                Aplikasi Global Vote Hub hanya dapat diakses secara resmi di dalam Pi Browser.
+            </p>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-left space-y-1.5">
+                <div class="text-[11px] text-slate-400" data-ml="pi_guard_url_label">URL Aplikasi:</div>
+                <div id="piGuardAppUrl" class="text-xs font-mono text-cyan-300 break-all"></div>
+                <button type="button" id="copyPiUrlBtn"
+                    class="mt-1 px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-xs font-semibold"
+                    data-ml="pi_guard_copy">
+                    Salin URL
+                </button>
+                <div id="copyUrlFeedback" class="hidden text-[11px] text-emerald-400"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Navigasi -->
+    <header class="sticky top-0 z-30 bg-cybercard/95 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-purple-400 animate-pulse"></span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-purple-300" data-ml="nav_participation">Partisipasi &amp; Pi Pay</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select id="multiLangSelect" aria-label="Language"
+                    class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-cyan-300 font-semibold focus:outline-none">
+                </select>
+                <a href="anggota.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300" data-ml="nav_members">Daftar Anggota</a>
+                <a href="performa.html" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Performa</a>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-ml="nav_portal">Portal Utama</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <!-- Pemilih Topik & Hitung Mundur -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex-1 space-y-1.5">
+                    <label for="partScheduleSelect" class="block text-xs font-semibold text-cyan-300" data-ml="select_topic">
+                        -- Pilih Topik / Jadwal Voting --
+                    </label>
+                    <select id="partScheduleSelect"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
+                    </select>
+                </div>
+
+                <div class="bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 min-w-[240px]">
+                    <div id="partCountdownLabel" class="text-[11px] uppercase tracking-wider text-slate-400">Status Jadwal</div>
+                    <div id="partCountdownValue" class="text-lg font-mono font-extrabold text-cyan-300 mt-0.5">--:--:--</div>
+                </div>
+            </div>
+
+            <!-- Kartu Metrik Topik -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                    <div class="text-xs text-slate-400" data-ml="stat_participants">Partisipan Topik</div>
+                    <div id="statParticipants" class="text-xl font-extrabold text-white mt-1">0</div>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                    <div class="text-xs text-slate-400" data-ml="stat_reward_unit">Reward / Suara</div>
+                    <div id="statRewardUnit" class="text-xl font-extrabold text-cyan-300 mt-1">0 Pi</div>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                    <div class="text-xs text-slate-400" data-ml="stat_unpaid">Menunggu Bayar</div>
+                    <div id="statUnpaidCount" class="text-xl font-extrabold text-amber-300 mt-1">0</div>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                    <div class="text-xs text-slate-400" data-ml="stat_batch_total">Total Pending Topik</div>
+                    <div id="statBatchTotalPi" class="text-xl font-extrabold text-emerald-300 mt-1">0 Pi</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panel Aksi & Daftar Partisipasi -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-white" data-ml="batch_title">
+                        Partisipasi per Topik &amp; Pembayaran Pi SDK
+                    </h1>
+                    <p class="text-xs text-slate-400 mt-0.5" data-ml="batch_subtitle">
+                        Dikelompokkan per topik voting. Satu anggota dapat berpartisipasi di banyak topik tanpa pembayaran ganda.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="connectPiBtn"
+                        class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold"
+                        data-ml="connect_pi">
+                        Hubungkan Akun Pi
+                    </button>
+                    <button type="button" id="sendTelegramBtn"
+                        class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs font-bold"
+                        data-ml="telegram_send_btn">
+                        Kirim Pengumuman Telegram
+                    </button>
+                    <button type="button" id="batchPayBtn"
+                        class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-extrabold text-xs shadow"
+                        data-ml="batch_pay">
+                        Pembayaran Massal
+                    </button>
+                    <button type="button" id="resetSelectedTopicBtn"
+                        class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-bold"
+                        data-ml="reset_topic_btn">
+                        Reset Topik (Admin)
+                    </button>
+                </div>
+            </div>
+
+            <div id="payoutLog" class="text-xs min-h-[1.25rem] text-slate-300"></div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-xs sm:text-sm">
+                    <thead class="bg-slate-950 text-cyan-300 border-b border-slate-800">
+                        <tr>
+                            <th class="py-3 px-3" data-ml="col_status">Status</th>
+                            <th class="py-3 px-3" data-ml="col_code">Kode</th>
+                            <th class="py-3 px-3" data-ml="col_user">Username &amp; Nama</th>
+                            <th class="py-3 px-3" data-ml="col_wallet">Wallet Peserta</th>
+                            <th class="py-3 px-3" data-ml="col_vote">Pilihan &amp; Bobot</th>
+                            <th class="py-3 px-3" data-ml="col_amount">Nominal</th>
+                            <th class="py-3 px-3" data-ml="col_pay_status">Status Bayar</th>
+                            <th class="py-3 px-3" data-ml="col_tx">Referensi TX</th>
+                            <th class="py-3 px-3 text-right" data-ml="col_action">Pembayaran</th>
+                        </tr>
+                    </thead>
+                    <tbody id="participationTableBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        import {
+            supabase,
+            isSupabaseConfigured,
+            escapeHtml,
+            getScheduleStatus,
+            getScheduleIdFromUrl,
+            subscribeTableChanges,
+            ensurePiSdkReady,
+            waitForPiSdk,
+            loginWithPiSdk,
+            isAdminAuthenticated,
+            verifyAdminCredentials
+        } from './js/config.js';
+        import {
+            SUPPORTED_LANGUAGES,
+            getMultiLang,
+            setMultiLang,
+            ml,
+            applyMultiTranslations
+        } from './js/multi-lang.js';
+
+        let schedules = [];
+        let currentVotes = [];
+        let membersMap = new Map();
+        let paidVoteIds = new Set();
+        let countdownIntervalId = null;
+        let isBatchPaying = false;
+        const activeRowPayLocks = new Set();
+
+        const scheduleSelect = document.getElementById('partScheduleSelect');
+        const tableBody = document.getElementById('participationTableBody');
+        const payoutLog = document.getElementById('payoutLog');
+
+        function isPiBrowserEnvironment() {
+            const ua = String(navigator.userAgent || '');
+            const hasPiGlobal = Boolean(window.Pi);
+            const hasPiUa = /PiBrowser|Pi Network/i.test(ua);
+            const params = new URLSearchParams(window.location.search);
+            const allowPreview = params.get('preview') === '1' || window.location.hostname === 'localhost';
+            return hasPiGlobal || hasPiUa || allowPreview;
+        }
+
+        function enforcePiBrowserAccess() {
+            if (isPiBrowserEnvironment()) {
+                document.getElementById('piBrowserGuard').classList.add('hidden');
+                return true;
+            }
+            document.getElementById('piGuardAppUrl').textContent = window.location.href;
+            document.getElementById('piBrowserGuard').classList.remove('hidden');
+            return false;
+        }
+
+        function initPiSdk() {
+            ensurePiSdkReady();
+        }
+
+        async function authenticatePi() {
+            const res = await loginWithPiSdk(['username', 'payments']);
+            if (!res.ok) throw new Error(res.reason || 'Autentikasi Pi gagal.');
+            return { user: res.piUser, accessToken: res.accessToken };
+        }
+
+        function formatCountdown(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const days = Math.floor(totalSec / 86400);
+            const hours = Math.floor((totalSec % 86400) / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+            const hh = String(hours).padStart(2, '0');
+            const mm = String(mins).padStart(2, '0');
+            const ss = String(secs).padStart(2, '0');
+            return days > 0 ? `${days}h ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
+        }
+
+        function updateCountdownDisplay() {
+            const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
+            const labelEl = document.getElementById('partCountdownLabel');
+            const valEl = document.getElementById('partCountdownValue');
+            if (!sched) {
+                labelEl.textContent = 'Status Jadwal';
+                valEl.textContent = '--:--:--';
+                return;
+            }
+            const status = getScheduleStatus(sched.start_time, sched.end_time);
+            const now = Date.now();
+            if (status === 'ACTIVE') {
+                labelEl.textContent = ml('countdown_active');
+                valEl.textContent = formatCountdown(new Date(sched.end_time).getTime() - now);
+                valEl.className = 'text-lg font-mono font-extrabold text-emerald-300 mt-0.5';
+            } else if (status === 'UPCOMING') {
+                labelEl.textContent = ml('countdown_upcoming');
+                valEl.textContent = formatCountdown(new Date(sched.start_time).getTime() - now);
+                valEl.className = 'text-lg font-mono font-extrabold text-amber-300 mt-0.5';
+            } else {
+                labelEl.textContent = ml('countdown_ended');
+                valEl.textContent = '00:00:00';
+                valEl.className = 'text-lg font-mono font-extrabold text-rose-300 mt-0.5';
+            }
+        }
+
+        function startCountdownLoop() {
+            if (countdownIntervalId) clearInterval(countdownIntervalId);
+            updateCountdownDisplay();
+            countdownIntervalId = setInterval(updateCountdownDisplay, 1000);
+        }
+
+        function createPiPaymentPromise(amountPi, memo, metadata = {}) {
+            return new Promise(async (resolve, reject) => {
+                const ready = await waitForPiSdk(2500);
+                if (!ready || !window.Pi || typeof window.Pi.createPayment !== 'function') {
+                    reject(new Error('Pi SDK tidak tersedia di lingkungan ini.'));
+                    return;
+                }
+
+                let settled = false;
+                const timeout = setTimeout(() => {
+                    if (!settled) {
+                        settled = true;
+                        reject(new Error('Waktu pembayaran Pi habis (timeout).'));
+                    }
+                }, 60000);
+
+                try {
+                    window.Pi.createPayment(
+                        {
+                            amount: Number(Number(amountPi).toFixed(6)),
+                            memo,
+                            metadata
+                        },
+                        {
+                            onReadyForServerApproval: async () => {},
+                            onReadyForServerCompletion: async (paymentId, txid) => {
+                                if (!settled) {
+                                    settled = true;
+                                    clearTimeout(timeout);
+                                    resolve({ paymentId: paymentId || '', txid: txid || paymentId || `PI_${Date.now()}` });
+                                }
+                            },
+                            onCancel: () => {
+                                if (!settled) {
+                                    settled = true;
+                                    clearTimeout(timeout);
+                                    reject(new Error('Pembayaran dibatalkan.'));
+                                }
+                            },
+                            onError: (err) => {
+                                if (!settled) {
+                                    settled = true;
+                                    clearTimeout(timeout);
+                                    reject(new Error(err?.message || 'Gagal memproses pembayaran Pi.'));
+                                }
+                            }
+                        }
+                    );
+                } catch (err) {
+                    if (!settled) {
+                        settled = true;
+                        clearTimeout(timeout);
+                        reject(err);
+                    }
+                }
+            });
+        }
+
+        async function markVoteAsPaid(voteRow, sched, piResult) {
+            const txRef = piResult.txid || piResult.paymentId || `PI_${Date.now()}`;
+            const amountPi = Number(sched?.reward_amount || 0);
+
+            const { error: voteErr } = await supabase
+                .from('votes')
+                .update({ is_rewarded: true, tx_hash: txRef })
+                .eq('id', voteRow.id);
+
+            if (voteErr) throw new Error(voteErr.message);
+
+            await supabase
+                .from('reward_distributions')
+                .upsert([{
+                    schedule_id: voteRow.schedule_id,
+                    vote_id: voteRow.id,
+                    member_id: voteRow.member_id,
+                    amount_pi: amountPi,
+                    pi_payment_id: piResult.paymentId || null,
+                    txid: txRef,
+                    status: 'COMPLETED',
+                    paid_at: new Date().toISOString()
+                }], { onConflict: 'vote_id' });
+
+            paidVoteIds.add(String(voteRow.id));
+        }
+
+        async function paySingleParticipant(voteId) {
+            const voteKey = String(voteId);
+            if (activeRowPayLocks.has(voteKey) || paidVoteIds.has(voteKey)) return;
+
+            const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
+            const voteRow = currentVotes.find((v) => String(v.id) === voteKey);
+            if (!sched || !voteRow) return;
+
+            if (voteRow.is_rewarded || paidVoteIds.has(voteKey)) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Suara ini sudah tercatat LUNAS (anti pembayaran ganda).';
+                return;
+            }
+
+            const amountPi = Number(sched.reward_amount || 0);
+            if (amountPi <= 0) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Reward per suara pada jadwal ini bernilai 0 Pi.';
+                return;
+            }
+
+            activeRowPayLocks.add(voteKey);
+            renderParticipationRows();
+            payoutLog.className = 'text-xs text-cyan-300';
+            payoutLog.textContent = 'Memproses autentikasi & pembayaran Pi SDK...';
+
+            try {
+                await authenticatePi();
+                const member = membersMap.get(String(voteRow.member_id));
+                const memo = `Reward Voting ${member?.member_code || ''} - ${sched.title}`.slice(0, 100);
+                const piRes = await createPiPaymentPromise(amountPi, memo, {
+                    voteId: voteRow.id,
+                    scheduleId: sched.id,
+                    memberId: voteRow.member_id
+                });
+                await markVoteAsPaid(voteRow, sched, piRes);
+                payoutLog.className = 'text-xs text-emerald-400 font-semibold';
+                payoutLog.textContent = `Pembayaran ${amountPi} Pi berhasil! TX: ${piRes.txid}`;
+                await loadParticipationData();
+            } catch (err) {
+                payoutLog.className = 'text-xs text-rose-400';
+                payoutLog.textContent = `Gagal bayar: ${err.message}`;
+            } finally {
+                activeRowPayLocks.delete(voteKey);
+                renderParticipationRows();
+            }
+        }
+
+        async function runBatchPayout() {
+            if (isBatchPaying) return;
+            const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
+            if (!sched) return;
+
+            const amountPi = Number(sched.reward_amount || 0);
+            if (amountPi <= 0) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Reward per suara pada topik ini adalah 0 Pi.';
+                return;
+            }
+
+            const unpaidVotes = currentVotes.filter((v) => !v.is_rewarded && !paidVoteIds.has(String(v.id)));
+            if (!unpaidVotes.length) {
+                payoutLog.className = 'text-xs text-emerald-400';
+                payoutLog.textContent = 'Seluruh partisipan pada topik ini sudah dibayar (0 pending).';
+                return;
+            }
+
+            isBatchPaying = true;
+            const batchBtn = document.getElementById('batchPayBtn');
+            batchBtn.disabled = true;
+
+            try {
+                await authenticatePi();
+                let successCount = 0;
+                for (const v of unpaidVotes) {
+                    const member = membersMap.get(String(v.member_id));
+                    payoutLog.className = 'text-xs text-cyan-300';
+                    payoutLog.textContent = `Membayar ${member?.member_code || member?.username || 'Peserta'} (${successCount + 1}/${unpaidVotes.length})...`;
+                    const piRes = await createPiPaymentPromise(
+                        amountPi,
+                        `Batch Reward ${member?.member_code || ''} - ${sched.title}`.slice(0, 100),
+                        { voteId: v.id, scheduleId: sched.id, memberId: v.member_id }
+                    );
+                    await markVoteAsPaid(v, sched, piRes);
+                    successCount += 1;
+                }
+                payoutLog.className = 'text-xs text-emerald-400 font-bold';
+                payoutLog.textContent = `Pembayaran massal selesai: ${successCount} partisipan dibayar (${(successCount * amountPi).toFixed(4)} Pi).`;
+                await loadParticipationData();
+            } catch (err) {
+                payoutLog.className = 'text-xs text-rose-400';
+                payoutLog.textContent = `Pembayaran massal terhenti: ${err.message}`;
+            } finally {
+                isBatchPaying = false;
+                batchBtn.disabled = false;
+            }
+        }
+
+        async function resetSelectedTopicVotes() {
+            const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
+            if (!sched) return;
+
+            if (!isAdminAuthenticated()) {
+                const u = prompt('Masukkan Username Admin:');
+                const p = prompt('Masukkan Password Admin:');
+                if (!u || !p) return;
+                const ok = await verifyAdminCredentials(u, p);
+                if (!ok) {
+                    alert('Kredensial Admin tidak valid.');
+                    return;
+                }
+            }
+
+            const confirmed = confirm(`Reset seluruh suara & reward pada topik "${sched.title}"? Tindakan ini tidak dapat dibatalkan.`);
+            if (!confirmed) return;
+
+            const { error } = await supabase.from('votes').delete().eq('schedule_id', sched.id);
+            if (error) {
+                payoutLog.className = 'text-xs text-rose-400';
+                payoutLog.textContent = `Gagal mereset topik: ${error.message}`;
+                return;
+            }
+            paidVoteIds.clear();
+            payoutLog.className = 'text-xs text-amber-300 font-semibold';
+            payoutLog.textContent = `Seluruh data partisipasi topik "${sched.title}" telah direset.`;
+            await loadParticipationData();
+        }
+
+        async function sendTelegramAnnouncement() {
+            const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
+            if (!sched) return;
+
+            const text = [
+                `📢 *GLOBAL VOTE HUB — REKAP PARTISIPASI*`,
+                `• *Topik:* ${sched.title}`,
+                `• *Total Partisipan:* ${currentVotes.length}`,
+                `• *Reward / Suara:* ${Number(sched.reward_amount || 0)} Pi`,
+                `• *Status Jadwal:* ${getScheduleStatus(sched.start_time, sched.end_time)}`
+            ].join('\n');
+
+            if (!isSupabaseConfigured) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Supabase belum dikonfigurasi.';
+                return;
+            }
+
+            const { data: cfg } = await supabase
+                .from('telegram_config')
+                .select('bot_token, chat_id, enabled')
+                .eq('config_key', 'default')
+                .maybeSingle();
+
+            if (!cfg?.enabled || !cfg?.bot_token || !cfg?.chat_id) {
+                await supabase.from('telegram_announcements').insert([{
+                    schedule_id: sched.id,
+                    event_type: 'PARTICIPATION_SUMMARY',
+                    message_text: text,
+                    delivery_status: 'QUEUED'
+                }]);
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Pengumuman dicatat ke antrean Telegram (konfigurasi bot belum aktif).';
+                return;
+            }
+
+            try {
+                const resp = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.bot_token)}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: cfg.chat_id,
+                        text,
+                        parse_mode: 'Markdown'
+                    })
+                });
+                const json = await resp.json();
+                await supabase.from('telegram_announcements').insert([{
+                    schedule_id: sched.id,
+                    event_type: 'PARTICIPATION_SUMMARY',
+                    message_text: text,
+                    delivery_status: json.ok ? 'SENT' : 'FAILED',
+                    telegram_message_id: json.ok ? String(json.result?.message_id || '') : null,
+                    error_detail: json.ok ? null : String(json.description || 'Telegram API error'),
+                    sent_at: json.ok ? new Date().toISOString() : null
+                }]);
+                payoutLog.className = json.ok ? 'text-xs text-emerald-400' : 'text-xs text-rose-400';
+                payoutLog.textContent = json.ok ? 'Pengumuman Telegram berhasil dikirim.' : `Gagal kirim Telegram: ${json.description}`;
+            } catch (err) {
+                payoutLog.className = 'text-xs text-rose-400';
+                payoutLog.textContent = `Error jaringan Telegram: ${err.message}`;
+            }
+        }
+
+        function renderParticipationRows() {
+            const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
+            const rewardUnit = Number(sched?.reward_amount || 0);
+            const unpaidList = currentVotes.filter((v) => !v.is_rewarded && !paidVoteIds.has(String(v.id)));
+
+            document.getElementById('statParticipants').textContent = String(currentVotes.length);
+            document.getElementById('statRewardUnit').textContent = `${rewardUnit} Pi`;
+            document.getElementById('statUnpaidCount').textContent = String(unpaidList.length);
+            document.getElementById('statBatchTotalPi').textContent = `${(unpaidList.length * rewardUnit).toFixed(4)} Pi`;
+
+            if (!sched) {
+                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Pilih topik voting terlebih dahulu.</td></tr>`;
+                return;
+            }
+
+            if (!currentVotes.length) {
+                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada partisipan yang masuk pada topik ini.</td></tr>`;
+                return;
+            }
+
+            tableBody.innerHTML = currentVotes.map((v, idx) => {
+                const member = membersMap.get(String(v.member_id)) || {};
+                const voteKey = String(v.id);
+                const isPaid = Boolean(v.is_rewarded || paidVoteIds.has(voteKey));
+                const isRowBusy = activeRowPayLocks.has(voteKey) || isBatchPaying;
+                const scoreNum = Number(v.weight_score || 0);
+                const scoreText = scoreNum > 0 ? `+${scoreNum}` : String(scoreNum);
+
+                return `
+                    <tr class="hover:bg-slate-800/40 align-middle">
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-300">#${idx + 1}</td>
+                        <td class="py-2.5 px-3 font-mono font-bold text-cyan-300 whitespace-nowrap">${escapeHtml(member.member_code || '-')}</td>
+                        <td class="py-2.5 px-3">
+                            <div class="font-mono text-xs text-amber-300">@${escapeHtml(member.username || member.pi_username || '-')}</div>
+                            <div class="font-semibold text-white">${escapeHtml(member.full_name || 'Peserta')}</div>
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-xs text-purple-200 max-w-[160px] truncate" title="${escapeHtml(member.wallet_address || '-')}">
+                            ${escapeHtml(member.wallet_address || '-')}
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-slate-800 text-cyan-200">
+                                ${escapeHtml(v.main_choice)} (${scoreText})
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-emerald-300 font-bold whitespace-nowrap">${rewardUnit} Pi</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            ${isPaid
+                                ? `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(ml('paid_badge'))}</span>`
+                                : `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(ml('pending_badge'))}</span>`
+                            }
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-400 max-w-[140px] truncate" title="${escapeHtml(v.tx_hash || '-')}">
+                            ${escapeHtml(v.tx_hash || '-')}
+                        </td>
+                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                            ${isPaid
+                                ? `<span class="text-xs font-mono text-emerald-400">✓ ${escapeHtml(ml('locked_badge'))}</span>`
+                                : `<button type="button" data-pay-vote-id="${escapeHtml(voteKey)}" ${isRowBusy ? 'disabled' : ''}
+                                    class="pay-single-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 disabled:opacity-40 text-cyan-200 border border-cyan-500/40 text-xs font-bold">
+                                    ${escapeHtml(ml('pay_single'))}
+                                   </button>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tableBody.querySelectorAll('.pay-single-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-pay-vote-id');
+                    if (id) paySingleParticipant(id);
+                });
+            });
+        }
+
+        async function loadParticipationData() {
+            const schedId = scheduleSelect.value;
+            if (!schedId || !isSupabaseConfigured) {
+                currentVotes = [];
+                renderParticipationRows();
+                return;
+            }
+
+            const [votesRes, membersRes, distRes] = await Promise.all([
+                supabase.from('votes').select('*').eq('schedule_id', schedId).order('voted_at', { ascending: true }),
+                supabase.from('members').select('id, member_code, username, pi_username, full_name, wallet_address'),
+                supabase.from('reward_distributions').select('vote_id').eq('schedule_id', schedId)
+            ]);
+
+            currentVotes = votesRes.data || [];
+            membersMap = new Map((membersRes.data || []).map((m) => [String(m.id), m]));
+            paidVoteIds = new Set([
+                ...currentVotes.filter((v) => v.is_rewarded).map((v) => String(v.id)),
+                ...(distRes.data || []).map((d) => String(d.vote_id))
+            ]);
+
+            renderParticipationRows();
+        }
+
+        function setupMultiLanguageSelector() {
+            const sel = document.getElementById('multiLangSelect');
+            if (!sel) return;
+            const current = getMultiLang();
+            sel.innerHTML = SUPPORTED_LANGUAGES.map(
+                (l) => `<option value="${l.code}" ${current === l.code ? 'selected' : ''}>${l.label} — ${l.name}</option>`
+            ).join('');
+            sel.addEventListener('change', (e) => {
+                setMultiLang(e.target.value);
+                applyMultiTranslations(document, e.target.value);
+                updateCountdownDisplay();
+                renderParticipationRows();
+            });
+        }
+
         async function syncParticipationSchedules(preserveSelection = true) {
             if (!enforcePiBrowserAccess()) return;
             const prevSelected = preserveSelection ? scheduleSelect.value : '';
