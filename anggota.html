@@ -66,11 +66,25 @@
     </section>
 
     <main id="mainWorkspace" class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
-            <h1 class="text-lg sm:text-xl font-bold text-white mb-1">Registrasi Anggota Pemilih (Admin)</h1>
-            <p class="text-xs text-slate-400 mb-4">
-                Data pendaftaran otomatis masuk ke tabel di bawah. Admin dapat menambahkan anggota, menyalin wallet, atau mengubah status Aktif / Blokir secara langsung.
-            </p>
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-white">Registrasi & Pembaruan Anggota (Admin)</h1>
+                    <p class="text-xs text-slate-400">
+                        Pilih <strong>Data baru</strong> untuk menyimpan baris baru atau <strong>Up date data</strong> untuk memperbarui data lama dengan patokan <strong>Kode Garuda</strong>.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="adminModeNewBtn" data-admin-mode="NEW"
+                        class="px-3.5 py-2 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-200 font-bold text-xs transition">
+                        Data baru
+                    </button>
+                    <button type="button" id="adminModeUpdateBtn" data-admin-mode="UPDATE"
+                        class="px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:border-amber-400/60 text-slate-300 font-bold text-xs transition">
+                        Up date data
+                    </button>
+                </div>
+            </div>
 
             <form id="memberForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                 <div>
@@ -83,25 +97,25 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-cyan-300 mb-1">Username *</label>
+                    <label class="block text-xs text-cyan-300 mb-1">Username <span id="adminUserStar">*</span></label>
                     <input id="usernameInput" type="text" required placeholder="Contoh: ful21"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white font-mono" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-cyan-300 mb-1">Kode (#999 / D#999) *</label>
+                    <label class="block text-xs text-amber-300 mb-1">Kode Garuda (Patokan) *</label>
                     <input id="memberCodeInput" type="text" required placeholder="Contoh: #999 atau D#999"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white uppercase font-mono" />
+                        class="w-full rounded-xl bg-slate-950 border border-amber-500/50 focus:border-amber-400 focus:outline-none px-3 py-2 text-sm text-white uppercase font-mono" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-cyan-300 mb-1">Nama Lengkap *</label>
+                    <label class="block text-xs text-cyan-300 mb-1">Nama Lengkap <span id="adminNameStar">*</span></label>
                     <input id="fullNameInput" type="text" required placeholder="Nama anggota"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-amber-300 mb-1">Password Login *</label>
+                    <label class="block text-xs text-amber-300 mb-1">Password Login <span id="adminPassStar">*</span></label>
                     <input id="memberPasswordInput" type="password" required minlength="4" placeholder="Min. 4 karakter"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2 text-sm text-white" />
                 </div>
@@ -116,7 +130,7 @@
                     <span id="memberFeedback" class="text-xs"></span>
                     <button type="submit" id="addMemberBtn"
                         class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-sm">
-                        + Daftarkan Anggota
+                        Data baru
                     </button>
                 </div>
             </form>
@@ -138,7 +152,7 @@
                         <tr>
                             <th class="py-3 px-3">Status</th>
                             <th class="py-3 px-3">Username</th>
-                            <th class="py-3 px-3">Kode</th>
+                            <th class="py-3 px-3">Kode Garuda</th>
                             <th class="py-3 px-3">Nama & Chapter</th>
                             <th class="py-3 px-3">Pi Wallet & Hash NFT</th>
                             <th class="py-3 px-3">Password</th>
@@ -193,7 +207,9 @@
         enforceAdminPageAccess();
 
         let members = [];
+        let adminRecordMode = 'NEW'; // 'NEW' | 'UPDATE'
         let isSubmittingMember = false;
+        let isLoadingMembers = false;
 
         const memberForm = document.getElementById('memberForm');
         const memberTableBody = document.getElementById('memberTableBody');
@@ -201,6 +217,54 @@
         const memberFeedback = document.getElementById('memberFeedback');
         const searchInput = document.getElementById('searchInput');
         const multiLangSelect = document.getElementById('multiLangSelect');
+        const adminModeNewBtn = document.getElementById('adminModeNewBtn');
+        const adminModeUpdateBtn = document.getElementById('adminModeUpdateBtn');
+        const submitMemberBtn = document.getElementById('addMemberBtn');
+
+        function normalizeGarudaCode(rawCode) {
+            const cleaned = String(rawCode || '').trim().toUpperCase();
+            if (!cleaned) return { code: '', garudaNumber: null };
+            const isDelegator = cleaned.startsWith('D#') || cleaned.startsWith('D');
+            const digitsMatch = cleaned.match(/\d+/);
+            if (!digitsMatch) return { code: cleaned, garudaNumber: null };
+            const num = parseInt(digitsMatch[0], 10);
+            if (!Number.isInteger(num) || num < 1 || num > 1000) {
+                return { code: cleaned, garudaNumber: null };
+            }
+            return {
+                code: isDelegator ? `D#${num}` : `#${num}`,
+                garudaNumber: num
+            };
+        }
+
+        function syncAdminMemberModeUi() {
+            const isUpdate = adminRecordMode === 'UPDATE';
+            const userInput = document.getElementById('usernameInput');
+            const nameInput = document.getElementById('fullNameInput');
+            const passInput = document.getElementById('memberPasswordInput');
+
+            if (isUpdate) {
+                adminModeUpdateBtn.className = 'px-3.5 py-2 rounded-xl border border-amber-400 bg-amber-500/20 text-amber-200 font-bold text-xs transition';
+                adminModeNewBtn.className = 'px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:border-cyan-400/60 text-slate-300 font-bold text-xs transition';
+                userInput.required = false;
+                nameInput.required = false;
+                passInput.required = false;
+                document.getElementById('adminUserStar').textContent = '';
+                document.getElementById('adminNameStar').textContent = '';
+                document.getElementById('adminPassStar').textContent = '';
+                if (!isSubmittingMember) submitMemberBtn.textContent = 'Up date data';
+            } else {
+                adminModeNewBtn.className = 'px-3.5 py-2 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-200 font-bold text-xs transition';
+                adminModeUpdateBtn.className = 'px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:border-amber-400/60 text-slate-300 font-bold text-xs transition';
+                userInput.required = true;
+                nameInput.required = true;
+                passInput.required = true;
+                document.getElementById('adminUserStar').textContent = '*';
+                document.getElementById('adminNameStar').textContent = '*';
+                document.getElementById('adminPassStar').textContent = '*';
+                if (!isSubmittingMember) submitMemberBtn.textContent = 'Data baru';
+            }
+        }
 
         function escapeHtml(str = '') {
             return String(str)
@@ -235,6 +299,28 @@
         }
 
         function bindRowActionListeners() {
+            document.querySelectorAll('.edit-member-row-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const rowId = btn.getAttribute('data-edit-id');
+                    const target = members.find(item => String(item.id) === String(rowId));
+                    if (!target) return;
+
+                    adminRecordMode = 'UPDATE';
+                    syncAdminMemberModeUi();
+
+                    document.getElementById('statusInput').value = target.status === 'BLOCKED' ? 'BLOCKED' : 'ACTIVE';
+                    document.getElementById('usernameInput').value = target.username || target.pi_username || '';
+                    document.getElementById('memberCodeInput').value = target.member_code || '';
+                    document.getElementById('fullNameInput').value = target.full_name || '';
+                    document.getElementById('memberPasswordInput').value = '';
+                    document.getElementById('walletInput').value = target.wallet_address || '';
+
+                    memberFeedback.className = 'text-xs text-amber-300';
+                    memberFeedback.textContent = `Mode "Up date data" aktif dengan patokan Kode Garuda ${target.member_code}.`;
+                    memberForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+            });
+
             document.querySelectorAll('.copy-member-wallet-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     const wallet = btn.getAttribute('data-wallet') || '';
@@ -393,6 +479,10 @@
                         </td>
 
                         <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
+                            <button type="button" data-edit-id="${m.id}"
+                                class="edit-member-row-btn px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-xs text-amber-200 border border-amber-500/40">
+                                Edit
+                            </button>
                             <button type="button" data-reset-pass-id="${m.id}" data-code="${escapeHtml(m.member_code)}"
                                 class="reset-pass-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700">
                                 Set Password
@@ -410,88 +500,174 @@
         }
 
         async function loadMembers() {
-            if (!enforcePiBrowserAccess()) return;
-            const { data, error } = await supabase
-                .from('members')
-                .select('*')
-                .order('created_at', { ascending: false });
+            if (!enforcePiBrowserAccess() || isLoadingMembers) return;
+            isLoadingMembers = true;
 
-            if (error) {
-                memberCount.textContent = 'Gagal memuat anggota';
-                memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(error.message)}</td></tr>`;
-                return;
+            try {
+                const { data, error } = await supabase
+                    .from('members')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) {
+                    memberCount.textContent = 'Gagal memuat anggota';
+                    memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(error.message)}</td></tr>`;
+                    return;
+                }
+                members = data || [];
+                renderMembers();
+            } finally {
+                isLoadingMembers = false;
             }
-            members = data || [];
-            renderMembers();
         }
+
+        adminModeNewBtn.addEventListener('click', () => {
+            if (isSubmittingMember) return;
+            adminRecordMode = 'NEW';
+            syncAdminMemberModeUi();
+        });
+
+        adminModeUpdateBtn.addEventListener('click', () => {
+            if (isSubmittingMember) return;
+            adminRecordMode = 'UPDATE';
+            syncAdminMemberModeUi();
+        });
 
         memberForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isSubmittingMember || !enforcePiBrowserAccess()) return;
 
+            const isUpdateMode = adminRecordMode === 'UPDATE';
             const status = document.getElementById('statusInput').value;
             const username = document.getElementById('usernameInput').value.replace(/^@/, '').trim();
-            const member_code = document.getElementById('memberCodeInput').value.trim().toUpperCase();
+            const rawCodeInput = document.getElementById('memberCodeInput').value.trim().toUpperCase();
+            const parsedCode = normalizeGarudaCode(rawCodeInput);
+            const member_code = parsedCode.code || rawCodeInput;
             const full_name = document.getElementById('fullNameInput').value.trim();
             const rawPass = document.getElementById('memberPasswordInput').value.trim();
             const wallet_address = document.getElementById('walletInput').value.trim().toUpperCase() || null;
 
-            if (rawPass.length < 4) {
+            if (!member_code) {
+                memberFeedback.className = 'text-xs text-rose-400';
+                memberFeedback.textContent = 'Kode Garuda wajib diisi.';
+                return;
+            }
+
+            if (!isUpdateMode && rawPass.length < 4) {
                 memberFeedback.className = 'text-xs text-rose-400';
                 memberFeedback.textContent = 'Password minimal 4 karakter.';
                 return;
             }
 
+            if (isUpdateMode && rawPass && rawPass.length < 4) {
+                memberFeedback.className = 'text-xs text-rose-400';
+                memberFeedback.textContent = 'Password baru minimal 4 karakter.';
+                return;
+            }
+
             isSubmittingMember = true;
-            const btn = document.getElementById('addMemberBtn');
-            btn.disabled = true;
-            btn.textContent = 'Menyimpan...';
+            submitMemberBtn.disabled = true;
+            submitMemberBtn.textContent = isUpdateMode ? 'Memperbarui...' : 'Menyimpan...';
 
             try {
-                const password_hash = await sha256Hex(rawPass);
-                const fullMemberPayload = {
-                    member_code,
-                    username,
-                    pi_username: username,
-                    full_name,
-                    password_hash,
-                    wallet_address,
-                    status
-                };
+                const password_hash = rawPass ? await sha256Hex(rawPass) : null;
 
-                let insertRes = await supabase.from('members').insert([fullMemberPayload]);
-                if (insertRes.error) {
-                    const errText = String(insertRes.error.message || '');
-                    if (/column .* of relation .* does not exist|schema cache|PGRST204/i.test(errText)) {
-                        insertRes = await supabase.from('members').insert([{
-                            member_code,
-                            pi_username: username,
-                            full_name,
-                            password_hash,
-                            wallet_address,
-                            status
-                        }]);
+                if (!isUpdateMode) {
+                    const fullMemberPayload = {
+                        member_code,
+                        username,
+                        pi_username: username,
+                        full_name,
+                        password_hash,
+                        wallet_address,
+                        garuda_number: parsedCode.garudaNumber,
+                        status
+                    };
+
+                    let insertRes = await supabase.from('members').insert([fullMemberPayload]);
+                    if (insertRes.error) {
+                        const errText = String(insertRes.error.message || '');
+                        if (/column .* of relation .* does not exist|schema cache|PGRST204/i.test(errText)) {
+                            insertRes = await supabase.from('members').insert([{
+                                member_code,
+                                pi_username: username,
+                                full_name,
+                                password_hash,
+                                wallet_address,
+                                status
+                            }]);
+                        }
                     }
+
+                    if (insertRes.error) {
+                        memberFeedback.className = 'text-xs text-rose-400';
+                        memberFeedback.textContent = insertRes.error.code === '23505'
+                            ? `Gagal menyimpan: Kode Garuda ${member_code} atau username @${username} sudah terdaftar.`
+                            : 'Gagal menyimpan: ' + insertRes.error.message;
+                        return;
+                    }
+
+                    memberFeedback.className = 'text-xs text-emerald-400';
+                    memberFeedback.textContent = `Data baru @${username} (${member_code}) berhasil disimpan.`;
+                } else {
+                    const altCode = parsedCode.garudaNumber
+                        ? (member_code.startsWith('D#') ? `#${parsedCode.garudaNumber}` : `D#${parsedCode.garudaNumber}`)
+                        : member_code;
+
+                    const { data: candidates, error: findErr } = await supabase
+                        .from('members')
+                        .select('*')
+                        .in('member_code', [member_code, altCode, rawCodeInput, String(parsedCode.garudaNumber || '')])
+                        .limit(5);
+
+                    const existingRow = (!findErr && Array.isArray(candidates))
+                        ? (candidates.find(r => String(r.member_code || '').toUpperCase() === member_code)
+                            || candidates.find(r => parsedCode.garudaNumber && Number(r.garuda_number) === parsedCode.garudaNumber)
+                            || candidates[0])
+                        : null;
+
+                    if (!existingRow) {
+                        memberFeedback.className = 'text-xs text-rose-400';
+                        memberFeedback.textContent = `Data lama dengan Kode Garuda ${member_code} tidak ditemukan.`;
+                        return;
+                    }
+
+                    const patch = {
+                        member_code,
+                        status
+                    };
+                    if (parsedCode.garudaNumber) patch.garuda_number = parsedCode.garudaNumber;
+                    if (username) {
+                        patch.username = username;
+                        patch.pi_username = username;
+                    }
+                    if (full_name) patch.full_name = full_name;
+                    if (password_hash) patch.password_hash = password_hash;
+                    if (wallet_address) patch.wallet_address = wallet_address;
+
+                    const { error: updErr } = await supabase
+                        .from('members')
+                        .update(patch)
+                        .eq('id', existingRow.id);
+
+                    if (updErr) {
+                        memberFeedback.className = 'text-xs text-rose-400';
+                        memberFeedback.textContent = 'Gagal memperbarui data: ' + updErr.message;
+                        return;
+                    }
+
+                    memberFeedback.className = 'text-xs text-emerald-400';
+                    memberFeedback.textContent = `Up date data berhasil untuk Kode Garuda ${member_code}.`;
                 }
 
-                if (insertRes.error) {
-                    memberFeedback.className = 'text-xs text-rose-400';
-                    memberFeedback.textContent = insertRes.error.code === '23505'
-                        ? `Gagal menyimpan: Kode ${member_code} atau username @${username} sudah terdaftar.`
-                        : 'Gagal menyimpan: ' + insertRes.error.message;
-                    return;
-                }
-
-                
-
-                memberFeedback.className = 'text-xs text-emerald-400';
-                memberFeedback.textContent = `Anggota @${username} (${member_code}) berhasil didaftarkan.`;
                 memberForm.reset();
+                adminRecordMode = 'NEW';
+                syncAdminMemberModeUi();
                 await loadMembers();
             } finally {
                 isSubmittingMember = false;
-                btn.disabled = false;
-                btn.textContent = '+ Daftarkan Anggota';
+                submitMemberBtn.disabled = false;
+                syncAdminMemberModeUi();
             }
         });
 
@@ -533,9 +709,9 @@
             unsubMembers();
         }, { once: true });
 
-
         setupMultiLanguageSelector();
         applyMultiTranslations(document, getMultiLang());
+        syncAdminMemberModeUi();
         loadMembers();
     </script>
 </body>
