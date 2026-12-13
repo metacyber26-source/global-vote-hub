@@ -1662,21 +1662,22 @@
             if (!isSupabaseConfigured || !isValidUuid(scheduleId) || !isValidUuid(memberId)) return;
             try {
                 if (isValidUuid(voteId)) {
-                    const { data: existing } = await supabase
+                    const { data: existing, error: lookupError } = await supabase
                         .from('cumulative_walk')
                         .select('id')
                         .eq('vote_id', voteId)
                         .maybeSingle();
-                    if (existing) return;
+                    if (lookupError || existing) return;
                 }
 
-                const { data: latestRow } = await supabase
+                const { data: latestRow, error: latestError } = await supabase
                     .from('cumulative_walk')
                     .select('step_index, cumulative_score')
                     .eq('schedule_id', scheduleId)
                     .order('step_index', { ascending: false })
                     .limit(1)
                     .maybeSingle();
+                if (latestError) return;
 
                 const nextStep = (Number(latestRow?.step_index) || 0) + 1;
                 const nextTotal = (Number(latestRow?.cumulative_score) || 0) + (Number(score) || 0);
@@ -1692,7 +1693,7 @@
                     intensity_level: Number(stars) || 1
                 }]);
             } catch {
-                // Database trigger handles cumulative walk when configured
+                // Database trigger handles cumulative walk when available
             }
         }
 
