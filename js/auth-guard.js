@@ -3,32 +3,52 @@ import { supabase } from './config.js';
 const VOTER_SESSION_KEY = 'gvh_voter_session_v1';
 const ADMIN_SESSION_KEY = 'gvh_admin_session_v1';
 
-// Built-in admin accounts (normalized lowercase username -> SHA-256 hex digest of exact password)
-// 1. ful21 -> I$kanB15
-// 2. muhammadefendi123 -> Spd50?efendi
+export const ADMIN_ROLES = Object.freeze({
+    FULL: 'full',
+    MONITOR: 'monitor'
+});
+
+export const ADMIN_LOCK_BUTTON_LABEL = 'Kunci panel admin';
+
+// Built-in admin accounts with explicit role mapping:
+// - Full access admins: ful21 -> I$nili123, muhammadefendi123 -> Spd50?efendi
+// - Monitor-only admin: nanun18 -> 1234567 (read-only view, no write/action permissions)
 const BUILTIN_ADMIN_CREDENTIALS = Object.freeze({
     ful21: {
-        plainPassword: 'I$kanB15'
+        plainPassword: 'I$nili123',
+        role: ADMIN_ROLES.FULL
     },
     muhammadefendi123: {
-        plainPassword: 'Spd50?efendi'
+        plainPassword: 'Spd50?efendi',
+        role: ADMIN_ROLES.FULL
+    },
+    nanun18: {
+        plainPassword: '1234567',
+        role: ADMIN_ROLES.MONITOR
     }
 });
 
-let builtInHashCache = null;
+let builtInCredentialCache = null;
 
-async function getBuiltInAdminHashMap() {
-    if (builtInHashCache) return builtInHashCache;
+async function getBuiltInAdminCredentialMap() {
+    if (builtInCredentialCache) return builtInCredentialCache;
 
     const entries = await Promise.all(
         Object.entries(BUILTIN_ADMIN_CREDENTIALS).map(async ([username, cred]) => {
-            const digest = await sha256Hex(cred.plainPassword);
-            return [username.toLowerCase(), digest];
+            const passwordHash = await sha256Hex(cred.plainPassword);
+            const normalizedRole = cred.role === ADMIN_ROLES.MONITOR ? ADMIN_ROLES.MONITOR : ADMIN_ROLES.FULL;
+            return [
+                username.toLowerCase(),
+                Object.freeze({
+                    passwordHash,
+                    role: normalizedRole
+                })
+            ];
         })
     );
 
-    builtInHashCache = Object.freeze(Object.fromEntries(entries));
-    return builtInHashCache;
+    builtInCredentialCache = Object.freeze(Object.fromEntries(entries));
+    return builtInCredentialCache;
 }
 
 export async function sha256Hex(plainText) {
@@ -133,6 +153,12 @@ function constantTimeEquals(a, b) {
     return mismatch === 0;
 }
 
+function normalizeRole(role) {
+    return String(role || '').trim().toLowerCase() === ADMIN_ROLES.MONITOR
+        ? ADMIN_ROLES.MONITOR
+        : ADMIN_ROLES.FULL;
+}
+
 export function getVoterSession() {
     try {
         const raw = sessionStorage.getItem(VOTER_SESSION_KEY);
@@ -172,7 +198,12 @@ export function getAdminSession() {
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || parsed.verified !== true || !parsed.username) return null;
-        return parsed;
+        const role = normalizeRole(parsed.role);
+        return {
+            ...parsed,
+            role,
+            isReadOnly: role === ADMIN_ROLES.MONITOR
+        };
     } catch {
         return null;
     }
@@ -182,35 +213,90 @@ export function isAdminAuthenticated() {
     return Boolean(getAdminSession());
 }
 
+export function getAdminRole() {
+    const session = getAdminSession();
+    return session ? session.role : null;
+}
+
+export function isFullAdmin() {
+    return getAdminRole() === ADMIN_ROLES.FULL;
+}
+
+export function isMonitorAdmin() {
+    return getAdminRole() === ADMIN_ROLES.MONITOR;
+}
+
+export function canPerformAdminAction() {
+    return isFullAdmin();
+}
+
+function persistAdminSession(cleanUser, role) {
+    const normalizedRole = normalizeRole(role);
+    const payload = {
+        verified: true,
+        username: cleanUser,
+        role: normalizedRole,
+        isReadOnly: normalizedRole === ADMIN_ROLES.MONITOR,
+        verifiedAt: Date.now()
+    };
+    sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(payload));
+    return payload;
+}
+
 async function verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash) {
     try {
         const { data, error } = await supabase
             .from('governance_settings')
             .select('setting_key, setting_value')
-            .in('setting_key', ['admin_username_hash', 'admin_password_hash']);
+            .in('setting_key', [
+                'admin_username_hash',
+                'admin_password_hash',
+                'admin_role',
+                'monitor_admin_username_hash',
+                'monitor_admin_password_hash'
+            ]);
 
-        if (error || !Array.isArray(data)) return false;
+        if (error || !Array.isArray(data)) return null;
 
         let dbUserHash = '';
         let dbPassHash = '';
+        let dbRole = ADMIN_ROLES.FULL;
+        let monitorUserHash = '';
+        let monitorPassHash = '';
+
         for (const row of data) {
+            const key = String(row?.setting_key || '').trim();
             const val = String(row?.setting_value || '').trim().toLowerCase();
-            if (!val) continue;
-            if (row.setting_key === 'admin_username_hash') dbUserHash = val;
-            if (row.setting_key === 'admin_password_hash') dbPassHash = val;
+            if (!key || !val) continue;
+            if (key === 'admin_username_hash') dbUserHash = val;
+            if (key === 'admin_password_hash') dbPassHash = val;
+            if (key === 'admin_role') dbRole = normalizeRole(val);
+            if (key === 'monitor_admin_username_hash') monitorUserHash = val;
+            if (key === 'monitor_admin_password_hash') monitorPassHash = val;
         }
 
-        if (dbUserHash && dbPassHash) {
-            return (
-                constantTimeEquals(inputUserHash, dbUserHash) &&
-                constantTimeEquals(inputPassHash, dbPassHash)
-            );
+        if (
+            monitorUserHash &&
+            monitorPassHash &&
+            constantTimeEquals(inputUserHash, monitorUserHash) &&
+            constantTimeEquals(inputPassHash, monitorPassHash)
+        ) {
+            return { valid: true, role: ADMIN_ROLES.MONITOR };
+        }
+
+        if (
+            dbUserHash &&
+            dbPassHash &&
+            constantTimeEquals(inputUserHash, dbUserHash) &&
+            constantTimeEquals(inputPassHash, dbPassHash)
+        ) {
+            return { valid: true, role: dbRole };
         }
     } catch {
-        // Ignore database error and rely on built-in admin credentials
+        // Fallback to built-in credentials when governance table is unavailable
     }
 
-    return false;
+    return null;
 }
 
 export async function verifyAdminCredentials(rawUsername, rawPassword) {
@@ -218,27 +304,21 @@ export async function verifyAdminCredentials(rawUsername, rawPassword) {
     const cleanPass = String(rawPassword || '').trim();
     if (!cleanUser || !cleanPass) return false;
 
-    const [builtInHashes, inputUserHash, inputPassHash] = await Promise.all([
-        getBuiltInAdminHashMap(),
+    const [builtInMap, inputUserHash, inputPassHash] = await Promise.all([
+        getBuiltInAdminCredentialMap(),
         sha256Hex(cleanUser),
         sha256Hex(cleanPass)
     ]);
 
-    const expectedBuiltInPassHash = builtInHashes[cleanUser];
-    const isBuiltInValid = Boolean(
-        expectedBuiltInPassHash && constantTimeEquals(inputPassHash, expectedBuiltInPassHash)
-    );
+    const builtInEntry = builtInMap[cleanUser];
+    if (builtInEntry && constantTimeEquals(inputPassHash, builtInEntry.passwordHash)) {
+        persistAdminSession(cleanUser, builtInEntry.role);
+        return true;
+    }
 
-    const isGovernanceValid = isBuiltInValid
-        ? true
-        : await verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash);
-
-    if (isBuiltInValid || isGovernanceValid) {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
-            verified: true,
-            username: cleanUser,
-            verifiedAt: Date.now()
-        }));
+    const governanceResult = await verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash);
+    if (governanceResult?.valid) {
+        persistAdminSession(cleanUser, governanceResult.role);
         return true;
     }
 
@@ -249,15 +329,109 @@ export async function verifyAdminPassword(rawPassword) {
     const cleanPass = String(rawPassword || '').trim();
     if (!cleanPass) return false;
 
-    for (const uname of Object.keys(BUILTIN_ADMIN_CREDENTIALS)) {
-        const ok = await verifyAdminCredentials(uname, cleanPass);
-        if (ok) return true;
+    const builtInMap = await getBuiltInAdminCredentialMap();
+    const inputPassHash = await sha256Hex(cleanPass);
+
+    for (const [uname, entry] of Object.entries(builtInMap)) {
+        if (constantTimeEquals(inputPassHash, entry.passwordHash)) {
+            persistAdminSession(uname, entry.role);
+            return true;
+        }
     }
+
     return false;
 }
 
 export function logoutAdmin() {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
+}
+
+export function lockAdminPanel(redirectUrl = 'index.html?admin_locked=1') {
+    logoutAdmin();
+    if (typeof window !== 'undefined' && window.location && redirectUrl) {
+        window.location.replace(redirectUrl);
+    }
+}
+
+export function bindAdminLockButton(buttonElement, redirectUrl = 'index.html?admin_locked=1') {
+    if (!buttonElement) return () => {};
+
+    buttonElement.textContent = ADMIN_LOCK_BUTTON_LABEL;
+    buttonElement.setAttribute('aria-label', ADMIN_LOCK_BUTTON_LABEL);
+
+    if (buttonElement.dataset.adminLockBound === 'true') {
+        buttonElement.dataset.adminLockRedirect = redirectUrl;
+        return () => {};
+    }
+
+    buttonElement.dataset.adminLockBound = 'true';
+    buttonElement.dataset.adminLockRedirect = redirectUrl;
+
+    const handleLockClick = (event) => {
+        event.preventDefault();
+        const targetUrl = buttonElement.dataset.adminLockRedirect || redirectUrl;
+        lockAdminPanel(targetUrl);
+    };
+
+    buttonElement.addEventListener('click', handleLockClick);
+    return () => {
+        buttonElement.removeEventListener('click', handleLockClick);
+        delete buttonElement.dataset.adminLockBound;
+        delete buttonElement.dataset.adminLockRedirect;
+    };
+}
+
+export function enforceAdminWriteAccess(onBlocked = null) {
+    if (!isAdminAuthenticated()) {
+        if (typeof onBlocked === 'function') {
+            onBlocked('unauthenticated');
+        }
+        return false;
+    }
+    if (!isFullAdmin()) {
+        if (typeof onBlocked === 'function') {
+            onBlocked('monitor_readonly');
+        }
+        return false;
+    }
+    return true;
+}
+
+export function applyAdminReadOnlyUi(rootElement = document, options = {}) {
+    const container = rootElement && typeof rootElement.querySelectorAll === 'function'
+        ? rootElement
+        : document;
+    const readOnly = isMonitorAdmin();
+    const lockSelector = options.lockButtonSelector || '[data-admin-lock="true"]';
+
+    const actionTargets = container.querySelectorAll(
+        '[data-admin-write="true"], [data-admin-action="true"], form[data-admin-form="true"] button[type="submit"], form[data-admin-form="true"] input, form[data-admin-form="true"] select, form[data-admin-form="true"] textarea'
+    );
+
+    actionTargets.forEach((el) => {
+        if (el.matches && el.matches(lockSelector)) return;
+        if (readOnly) {
+            if (!Object.prototype.hasOwnProperty.call(el.dataset, 'prevDisabled')) {
+                el.dataset.prevDisabled = el.disabled ? '1' : '0';
+            }
+            el.disabled = true;
+            el.setAttribute('aria-disabled', 'true');
+            el.classList.add('opacity-60', 'cursor-not-allowed', 'pointer-events-none');
+        } else if (Object.prototype.hasOwnProperty.call(el.dataset, 'prevDisabled')) {
+            el.disabled = el.dataset.prevDisabled === '1';
+            delete el.dataset.prevDisabled;
+            el.removeAttribute('aria-disabled');
+            el.classList.remove('opacity-60', 'cursor-not-allowed', 'pointer-events-none');
+        }
+    });
+
+    const lockButtons = container.querySelectorAll(lockSelector);
+    lockButtons.forEach((btn) => {
+        btn.textContent = ADMIN_LOCK_BUTTON_LABEL;
+        btn.setAttribute('aria-label', ADMIN_LOCK_BUTTON_LABEL);
+    });
+
+    return readOnly;
 }
 
 export function enforceAdminPageAccess() {
