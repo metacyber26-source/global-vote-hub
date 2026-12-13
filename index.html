@@ -439,6 +439,8 @@
         let isAppBooted = false;
         let indexCountdownInterval = null;
         const inFlightPortalDeleteIds = new Set();
+        const inFlightWalkSyncKeys = new Set();
+        let activePaymentLock = null;
 
         let draftChoice = null;
         let draftStars = null;
@@ -650,95 +652,184 @@
             return false;
         }
 
-        window.executeReliablePiPayment = async function ({ amount, memo, metadata = {}, onServerApprove, onServerComplete }) {
-            const sdkReady = await initPiSdk();
-            if (!sdkReady || !window.Pi || typeof window.Pi.createPayment !== 'function') {
-                throw new Error('Pi SDK belum siap. Pastikan aplikasi dibuka di dalam Pi Browser.');
-            }
-            if (!piUser) {
-                await authenticatePiNetwork();
-            }
-
-            const numericAmount = Number(amount);
-            if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-                throw new Error('Nominal pembayaran Pi tidak valid.');
-            }
-
-            const paymentTimeoutMs = 180000;
-            const approvedPayments = new Set();
-            const completedPayments = new Set();
-
+        function runWithTimeout(promiseOrFn, timeoutMs, timeoutMessage) {
             return new Promise((resolve, reject) => {
-                let settled = false;
-                const timerId = setTimeout(() => {
-                    if (!settled) {
-                        settled = true;
-                        reject(new Error('Waktu respons pembayaran Pi habis. Silakan coba kembali.'));
+                let done = false;
+                const timer = setTimeout(() => {
+                    if (!done) {
+                        done = true;
+                        reject(new Error(timeoutMessage));
                     }
-                }, paymentTimeoutMs);
+                }, timeoutMs);
 
-                const finishResolve = (val) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timerId);
-                    resolve(val);
-                };
-
-                const finishReject = (err) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timerId);
-                    reject(err instanceof Error ? err : new Error(String(err || 'Pembayaran gagal')));
-                };
-
-                try {
-                    window.Pi.createPayment(
-                        {
-                            amount: numericAmount,
-                            memo: String(memo || 'Global Vote Hub Payment'),
-                            metadata
-                        },
-                        {
-                            onReadyForServerApproval: async (paymentId) => {
-                                if (settled || !paymentId || approvedPayments.has(paymentId)) return;
-                                approvedPayments.add(paymentId);
-                                try {
-                                    if (typeof onServerApprove === 'function') {
-                                        await onServerApprove(paymentId);
-                                    }
-                                } catch (err) {
-                                    approvedPayments.delete(paymentId);
-                                    finishReject(err);
-                                }
-                            },
-                            onReadyForServerCompletion: async (paymentId, txid) => {
-                                if (settled) return;
-                                const dedupKey = `${paymentId || ''}:${txid || ''}`;
-                                if (completedPayments.has(dedupKey)) return;
-                                completedPayments.add(dedupKey);
-                                try {
-                                    if (typeof onServerComplete === 'function') {
-                                        await onServerComplete(paymentId, txid);
-                                    }
-                                    finishResolve({ ok: true, paymentId, txid });
-                                } catch (err) {
-                                    completedPayments.delete(dedupKey);
-                                    finishReject(err);
-                                }
-                            },
-                            onCancel: (paymentId) => {
-                                finishReject(new Error(`Pembayaran dibatalkan (${paymentId || 'user_cancel'}).`));
-                            },
-                            onError: (error, payment) => {
-                                const detail = error?.message || String(error || 'Kesalahan pembayaran Pi SDK');
-                                finishReject(new Error(payment?.identifier ? `${detail} (${payment.identifier})` : detail));
-                            }
+                Promise.resolve()
+                    .then(() => (typeof promiseOrFn === 'function' ? promiseOrFn() : promiseOrFn))
+                    .then((res) => {
+                        if (!done) {
+                            done = true;
+                            clearTimeout(timer);
+                            resolve(res);
                         }
-                    );
-                } catch (err) {
-                    finishReject(err);
-                }
+                    })
+                    .catch((err) => {
+                        if (!done) {
+                            done = true;
+                            clearTimeout(timer);
+                            reject(err);
+                        }
+                    });
             });
+        }
+
+        window.executeReliablePiPayment = async function ({
+            amount,
+            memo,
+            metadata = {},
+            onServerApprove,
+            onServerComplete,
+            onIncompletePaymentFound
+        }) {
+            if (!enforcePiBrowserAccess()) {
+                throw new Error('Silakan buka aplikasi ini di dalam Pi Browser.');
+            }
+
+            if (activePaymentLock) {
+                return activePaymentLock;
+            }
+
+            const executePaymentFlow = async () => {
+                const sdkReady = await initPiSdk();
+                if (!sdkReady || !window.Pi || typeof window.Pi.createPayment !== 'function') {
+                    throw new Error('Pi SDK belum siap. Pastikan aplikasi dibuka di dalam Pi Browser.');
+                }
+
+                if (!piUser) {
+                    await authenticatePiNetwork();
+                }
+
+                const numericAmount = Number(amount);
+                if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+                    throw new Error('Nominal pembayaran Pi tidak valid.');
+                }
+
+                const normalizedAmount = Math.round(numericAmount * 1e7) / 1e7;
+                const safeMemo = String(memo || 'Global Vote Hub Payment').slice(0, 120);
+                const paymentTimeoutMs = 300000;
+                const approvedPayments = new Set();
+                const completedPayments = new Set();
+
+                return new Promise((resolve, reject) => {
+                    let settled = false;
+                    const timerId = setTimeout(() => {
+                        if (!settled) {
+                            settled = true;
+                            reject(new Error('Waktu tunggu transaksi Pi berakhir. Silakan coba kembali.'));
+                        }
+                    }, paymentTimeoutMs);
+
+                    const finishResolve = (val) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timerId);
+                        resolve(val);
+                    };
+
+                    const finishReject = (err) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timerId);
+                        reject(err instanceof Error ? err : new Error(String(err || 'Pembayaran gagal')));
+                    };
+
+                    const handleIncomplete = async (payment) => {
+                        if (!payment || !payment.identifier) return;
+                        if (typeof onIncompletePaymentFound === 'function') {
+                            await runWithTimeout(
+                                () => onIncompletePaymentFound(payment),
+                                20000,
+                                'Sinkronisasi transaksi Pi sebelumnya melebihi batas waktu.'
+                            );
+                        }
+                    };
+
+                    try {
+                        window.Pi.createPayment(
+                            {
+                                amount: normalizedAmount,
+                                memo: safeMemo,
+                                metadata: {
+                                    ...metadata,
+                                    clientTimestamp: Date.now()
+                                }
+                            },
+                            {
+                                onReadyForServerApproval: async (paymentId) => {
+                                    if (settled || !paymentId || approvedPayments.has(paymentId)) return;
+                                    approvedPayments.add(paymentId);
+                                    try {
+                                        if (typeof onServerApprove === 'function') {
+                                            await runWithTimeout(
+                                                () => onServerApprove(paymentId),
+                                                20000,
+                                                'Persetujuan server Pi melebihi batas waktu.'
+                                            );
+                                        }
+                                    } catch (err) {
+                                        approvedPayments.delete(paymentId);
+                                        finishReject(err);
+                                    }
+                                },
+                                onReadyForServerCompletion: async (paymentId, txid) => {
+                                    if (settled) return;
+                                    const dedupKey = `${paymentId || ''}:${txid || ''}`;
+                                    if (completedPayments.has(dedupKey)) return;
+                                    completedPayments.add(dedupKey);
+                                    try {
+                                        if (typeof onServerComplete === 'function') {
+                                            await runWithTimeout(
+                                                () => onServerComplete(paymentId, txid),
+                                                25000,
+                                                'Konfirmasi penyelesaian transaksi Pi melebihi batas waktu.'
+                                            );
+                                        }
+                                        finishResolve({
+                                            ok: true,
+                                            paymentId,
+                                            txid,
+                                            amount: normalizedAmount
+                                        });
+                                    } catch (err) {
+                                        completedPayments.delete(dedupKey);
+                                        finishReject(err);
+                                    }
+                                },
+                                onCancel: (paymentId) => {
+                                    finishReject(new Error(`Pembayaran dibatalkan (${paymentId || 'user_cancel'}).`));
+                                },
+                                onError: async (error, payment) => {
+                                    if (payment && payment.identifier) {
+                                        try {
+                                            await handleIncomplete(payment);
+                                        } catch {
+                                            // Surface original SDK error below
+                                        }
+                                    }
+                                    const detail = error?.message || String(error || 'Kesalahan pembayaran Pi SDK');
+                                    finishReject(new Error(payment?.identifier ? `${detail} (${payment.identifier})` : detail));
+                                }
+                            }
+                        );
+                    } catch (err) {
+                        finishReject(err);
+                    }
+                });
+            };
+
+            activePaymentLock = executePaymentFlow().finally(() => {
+                activePaymentLock = null;
+            });
+
+            return activePaymentLock;
         };
 
         function openPortalConfirmModal(message) {
@@ -1030,9 +1121,13 @@
                 throw new Error('Silakan buka aplikasi ini di dalam Pi Browser.');
             }
             await initPiSdk();
-            const authRes = await loginWithPiSdk(['username', 'payments']);
-            if (!authRes.ok || !authRes.piUser) {
-                throw new Error(authRes.reason || 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.');
+            const authRes = await runWithTimeout(
+                () => loginWithPiSdk(['username', 'payments']),
+                25000,
+                'Waktu autentikasi Pi Network habis. Silakan coba lagi.'
+            );
+            if (!authRes?.ok || !authRes?.piUser) {
+                throw new Error(authRes?.reason || 'Autentikasi Pi tidak mengembalikan data pengguna yang valid.');
             }
             piUser = authRes.piUser;
             return piUser;
@@ -1492,12 +1587,16 @@
             loginFeedback.classList.add('hidden');
 
             try {
-                const authRes = await loginWithMemberCredentials(codeInput, passInput);
-                if (!authRes.ok) {
-                    if (authRes.code === 'BLOCKED') {
+                const authRes = await runWithTimeout(
+                    () => loginWithMemberCredentials(codeInput, passInput),
+                    15000,
+                    'Waktu verifikasi login habis. Periksa koneksi jaringan lalu coba lagi.'
+                );
+                if (!authRes?.ok) {
+                    if (authRes?.code === 'BLOCKED') {
                         lockAllPanelsForBlockedUser(codeInput);
                     }
-                    throw new Error(authRes.reason || 'Gagal melakukan login.');
+                    throw new Error(authRes?.reason || 'Gagal melakukan login.');
                 }
 
                 unlockAllPanelsSurface();
@@ -1660,40 +1759,61 @@
 
         async function syncCumulativeWalkSafely(voteId, scheduleId, memberId, choice, stars, score) {
             if (!isSupabaseConfigured || !isValidUuid(scheduleId) || !isValidUuid(memberId)) return;
+            const syncKey = isValidUuid(voteId)
+                ? `vote:${voteId.trim()}`
+                : `pair:${scheduleId.trim()}:${memberId.trim()}`;
+
+            if (inFlightWalkSyncKeys.has(syncKey)) return;
+            inFlightWalkSyncKeys.add(syncKey);
+
             try {
                 if (isValidUuid(voteId)) {
                     const { data: existing, error: lookupError } = await supabase
                         .from('cumulative_walk')
                         .select('id')
-                        .eq('vote_id', voteId)
+                        .eq('vote_id', voteId.trim())
                         .maybeSingle();
                     if (lookupError || existing) return;
+                } else {
+                    const { data: existingPair, error: pairErr } = await supabase
+                        .from('cumulative_walk')
+                        .select('id')
+                        .eq('schedule_id', scheduleId.trim())
+                        .eq('member_id', memberId.trim())
+                        .maybeSingle();
+                    if (pairErr || existingPair) return;
                 }
 
                 const { data: latestRow, error: latestError } = await supabase
                     .from('cumulative_walk')
                     .select('step_index, cumulative_score')
-                    .eq('schedule_id', scheduleId)
-                    .order('step_index', { ascending: false })
+                    .eq('schedule_id', scheduleId.trim())
+                    .order('step_index', { ascending: false, nullsFirst: false })
                     .limit(1)
                     .maybeSingle();
                 if (latestError) return;
 
-                const nextStep = (Number(latestRow?.step_index) || 0) + 1;
-                const nextTotal = (Number(latestRow?.cumulative_score) || 0) + (Number(score) || 0);
+                const safeStepScore = Number.isFinite(Number(score)) ? Number(score) : 0;
+                const safePrevStep = Number.isFinite(Number(latestRow?.step_index)) ? Number(latestRow.step_index) : 0;
+                const safePrevTotal = Number.isFinite(Number(latestRow?.cumulative_score)) ? Number(latestRow.cumulative_score) : 0;
+                const nextStep = safePrevStep + 1;
+                const nextTotal = safePrevTotal + safeStepScore;
 
                 await supabase.from('cumulative_walk').insert([{
-                    schedule_id: scheduleId,
-                    member_id: memberId,
-                    vote_id: isValidUuid(voteId) ? voteId : null,
+                    schedule_id: scheduleId.trim(),
+                    member_id: memberId.trim(),
+                    vote_id: isValidUuid(voteId) ? voteId.trim() : null,
                     step_index: nextStep,
-                    step_score: Number(score) || 0,
+                    step_score: safeStepScore,
                     cumulative_score: nextTotal,
                     main_choice: choice,
-                    intensity_level: Number(stars) || 1
+                    intensity_level: Number.isFinite(Number(stars)) ? Number(stars) : 1,
+                    recorded_at: new Date().toISOString()
                 }]);
             } catch {
                 // Database trigger handles cumulative walk when available
+            } finally {
+                inFlightWalkSyncKeys.delete(syncKey);
             }
         }
 
@@ -1839,7 +1959,11 @@
             adminError.classList.add('hidden');
 
             try {
-                const ok = await verifyAdminCredentials(username, pass);
+                const ok = await runWithTimeout(
+                    () => verifyAdminCredentials(username, pass),
+                    15000,
+                    'Waktu verifikasi admin habis. Silakan coba lagi.'
+                );
                 if (!ok) {
                     adminError.classList.remove('hidden');
                     adminError.textContent = 'Username atau password admin tidak valid.';
@@ -1848,6 +1972,9 @@
 
                 closeAdminModal();
                 syncAdminUi();
+            } catch (err) {
+                adminError.classList.remove('hidden');
+                adminError.textContent = err.message || 'Gagal memverifikasi akses admin.';
             } finally {
                 isAdminLoginSubmitting = false;
                 btn.disabled = false;
