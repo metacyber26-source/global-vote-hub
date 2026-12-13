@@ -329,6 +329,11 @@
         const ACTIVE_TOPIC_BASE_LIMIT = 20;
         const ACTIVE_TOPIC_TOLERANCE = 5;
         const ENDED_TOPIC_RETENTION_LIMIT = 10;
+        const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+        function isStrictUuid(value) {
+            return typeof value === 'string' && UUID_REGEX.test(value.trim());
+        }
 
         let allSchedules = [];
         let allProposals = [];
@@ -739,7 +744,7 @@
                     );
                 }
 
-                if (proposal.id && proposal._source !== 'queue') {
+                if (proposal.id && proposal._source !== 'queue' && isStrictUuid(proposal.id)) {
                     tasks.push(
                         executeWithNetworkRetry(() =>
                             supabase.from('voting_proposals').delete().eq('id', proposal.id)
@@ -964,7 +969,7 @@
                                 }, { onConflict: 'setting_key' })
                             );
                             if (qErr) throw new Error(qErr.message);
-                        } else {
+                        } else if (isStrictUuid(targetProp.id)) {
                             const { error } = await executeWithNetworkRetry(() =>
                                 supabase
                                     .from('voting_proposals')
@@ -1037,7 +1042,7 @@
                                 mergedMap.set(codeKey, {
                                     ...val,
                                     approval_status: status,
-                                    id: val.id || item.setting_key,
+                                    id: isStrictUuid(val.id) ? val.id : null,
                                     created_at: val.created_at || item.updated_at || new Date().toISOString(),
                                     _source: 'queue',
                                     _queueKey: item.setting_key
@@ -1237,19 +1242,31 @@
                     await supabase.storage.from(MATERIAL_BUCKET).remove(storagePaths).catch(() => {});
                 }
 
-                await Promise.allSettled([
-                    supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
-                    supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
-                    supabase.from('votes').delete().eq('schedule_id', cleanId),
-                    supabase.from('reward_distributions').delete().eq('schedule_id', cleanId)
-                ]);
+                const adminUser = getAdminSession()?.username || 'admin';
+                const { data: rpcRes, error: rpcError } = await supabase.rpc('admin_delete_voting_schedule', {
+                    p_schedule_id: cleanId,
+                    p_admin_username: adminUser
+                });
 
-                const { error } = await executeWithNetworkRetry(() =>
-                    supabase.from('voting_schedules').delete().eq('id', cleanId)
-                );
+                if (rpcError) {
+                    if (/function public\.admin_delete_voting_schedule|does not exist/i.test(rpcError.message || '')) {
+                        await Promise.allSettled([
+                            supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
+                            supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
+                            supabase.from('votes').delete().eq('schedule_id', cleanId),
+                            supabase.from('reward_distributions').delete().eq('schedule_id', cleanId),
+                            supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId)
+                        ]);
 
-                if (error) {
-                    throw new Error(error.message);
+                        const { error } = await executeWithNetworkRetry(() =>
+                            supabase.from('voting_schedules').delete().eq('id', cleanId)
+                        );
+                        if (error) throw new Error(error.message);
+                    } else {
+                        throw new Error(rpcError.message);
+                    }
+                } else if (rpcRes && rpcRes.ok === false) {
+                    throw new Error(rpcRes.error || 'Gagal menghapus agenda voting.');
                 }
 
                 allSchedules = allSchedules.filter((item) => String(item.id) !== cleanId);
@@ -1485,6 +1502,10 @@
             saveScheduleBtn.textContent = 'Menyimpan & Menghubungkan...';
 
             try {
+                const validProposalUuid = isStrictUuid(activeApprovedProposal?.id)
+                    ? activeApprovedProposal.id.trim()
+                    : null;
+
                 const schedulePayload = {
                     title: title.replace(/\s+/g, ' ').trim(),
                     category,
@@ -1496,7 +1517,7 @@
                     end_time: endDate.toISOString(),
                     reward_amount: Math.round(rewardVal * 10000) / 10000,
                     document_url: docUrl,
-                    proposal_id: activeApprovedProposal?.id || null,
+                    proposal_id: validProposalUuid,
                     proposer_name: proposerName,
                     proposer_organization: proposerOrg,
                     proposer_role_title: proposerRole,
@@ -1514,8 +1535,8 @@
                     createdSchedule = fullInsertRes.data;
                 } else {
                     const errText = String(fullInsertRes.error?.message || '');
-                    const isColumnMismatch = /column .* of relation .* does not exist|schema cache|PGRST204/i.test(errText);
-                    if (!isColumnMismatch) {
+                    const isColumnOrUuidMismatch = /column .* of relation .* does not exist|schema cache|PGRST204|invalid input syntax for type uuid/i.test(errText);
+                    if (!isColumnOrUuidMismatch) {
                         throw new Error(fullInsertRes.error?.message || 'Gagal menyimpan jadwal.');
                     }
 
@@ -1657,6 +1678,7 @@
                     if (activeApprovedProposal._source === 'queue' && activeApprovedProposal._queueKey) {
                         const updatedQueueObj = {
                             ...activeApprovedProposal,
+                            id: isStrictUuid(activeApprovedProposal.id) ? activeApprovedProposal.id : null,
                             approval_status: 'APPROVED',
                             approved_by: adminUser,
                             approved_at: approvedAt,
@@ -1673,7 +1695,7 @@
                                 updated_by: adminUser,
                                 updated_at: approvedAt
                             }, { onConflict: 'setting_key' });
-                    } else {
+                    } else if (isStrictUuid(activeApprovedProposal.id)) {
                         await supabase
                             .from('voting_proposals')
                             .update({
