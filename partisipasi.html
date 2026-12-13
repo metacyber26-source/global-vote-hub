@@ -192,6 +192,8 @@
         let paidVoteIds = new Set();
         let countdownIntervalId = null;
         let isBatchPaying = false;
+        let activePaymentPromise = null;
+        let piSdkReadyFlag = false;
         const activeRowPayLocks = new Set();
 
         const scheduleSelect = document.getElementById('partScheduleSelect');
@@ -201,9 +203,11 @@
         function isPiBrowserEnvironment() {
             const ua = String(navigator.userAgent || '');
             const hasPiGlobal = Boolean(window.Pi);
-            const hasPiUa = /PiBrowser|Pi Network/i.test(ua);
+            const hasPiUa = /PiBrowser|Pi Network|MinePi/i.test(ua);
             const params = new URLSearchParams(window.location.search);
-            const allowPreview = params.get('preview') === '1' || window.location.hostname === 'localhost';
+            const allowPreview = params.get('preview') === '1' ||
+                params.get('pi_preview') === '1' ||
+                ['localhost', '127.0.0.1'].includes(window.location.hostname);
             return hasPiGlobal || hasPiUa || allowPreview;
         }
 
@@ -212,18 +216,30 @@
                 document.getElementById('piBrowserGuard').classList.add('hidden');
                 return true;
             }
-            document.getElementById('piGuardAppUrl').textContent = window.location.href;
+            document.getElementById('piGuardAppUrl').textContent = window.location.origin || window.location.href;
             document.getElementById('piBrowserGuard').classList.remove('hidden');
             return false;
         }
 
-        function initPiSdk() {
+        async function initPiSdk() {
             ensurePiSdkReady();
+            if (window.Pi && typeof window.Pi.init === 'function' && !piSdkReadyFlag) {
+                const isSandbox = ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
+                    window.location.search.includes('pi_sandbox=1');
+                try {
+                    window.Pi.init({ version: '2.0', sandbox: isSandbox });
+                    piSdkReadyFlag = true;
+                } catch {
+                    piSdkReadyFlag = true;
+                }
+            }
+            return Boolean(window.Pi && typeof window.Pi.createPayment === 'function');
         }
 
         async function authenticatePi() {
+            await initPiSdk();
             const res = await loginWithPiSdk(['username', 'payments']);
-            if (!res.ok) throw new Error(res.reason || 'Autentikasi Pi gagal.');
+            if (!res?.ok) throw new Error(res?.reason || 'Autentikasi Pi gagal.');
             return { user: res.piUser, accessToken: res.accessToken };
         }
 
@@ -271,92 +287,149 @@
             countdownIntervalId = setInterval(updateCountdownDisplay, 1000);
         }
 
-        function createPiPaymentPromise(amountPi, memo, metadata = {}) {
-            return new Promise(async (resolve, reject) => {
-                const ready = await waitForPiSdk(2500);
-                if (!ready || !window.Pi || typeof window.Pi.createPayment !== 'function') {
-                    reject(new Error('Pi SDK tidak tersedia di lingkungan ini.'));
-                    return;
-                }
+        async function recordPaymentCompletion(voteRow, sched, piResult) {
+            const txRef = piResult.txid || piResult.paymentId || `PI_${Date.now()}`;
+            const amountPi = Math.round(Number(sched?.reward_amount || 0) * 1e7) / 1e7;
 
-                let settled = false;
-                const timeout = setTimeout(() => {
-                    if (!settled) {
-                        settled = true;
-                        reject(new Error('Waktu pembayaran Pi habis (timeout).'));
-                    }
-                }, 60000);
+            if (isSupabaseConfigured && voteRow?.id) {
+                const { error: voteErr } = await supabase
+                    .from('votes')
+                    .update({ is_rewarded: true, tx_hash: txRef })
+                    .eq('id', voteRow.id);
 
-                try {
-                    window.Pi.createPayment(
-                        {
-                            amount: Number(Number(amountPi).toFixed(6)),
-                            memo,
-                            metadata
-                        },
-                        {
-                            onReadyForServerApproval: async () => {},
-                            onReadyForServerCompletion: async (paymentId, txid) => {
-                                if (!settled) {
-                                    settled = true;
-                                    clearTimeout(timeout);
-                                    resolve({ paymentId: paymentId || '', txid: txid || paymentId || `PI_${Date.now()}` });
-                                }
-                            },
-                            onCancel: () => {
-                                if (!settled) {
-                                    settled = true;
-                                    clearTimeout(timeout);
-                                    reject(new Error('Pembayaran dibatalkan.'));
-                                }
-                            },
-                            onError: (err) => {
-                                if (!settled) {
-                                    settled = true;
-                                    clearTimeout(timeout);
-                                    reject(new Error(err?.message || 'Gagal memproses pembayaran Pi.'));
-                                }
-                            }
-                        }
-                    );
-                } catch (err) {
-                    if (!settled) {
-                        settled = true;
-                        clearTimeout(timeout);
-                        reject(err);
-                    }
-                }
-            });
+                if (voteErr) throw new Error(voteErr.message);
+
+                await supabase
+                    .from('reward_distributions')
+                    .upsert([{
+                        schedule_id: voteRow.schedule_id,
+                        vote_id: voteRow.id,
+                        member_id: voteRow.member_id,
+                        amount_pi: amountPi,
+                        pi_payment_id: piResult.paymentId || null,
+                        txid: txRef,
+                        status: 'COMPLETED',
+                        paid_at: new Date().toISOString()
+                    }], { onConflict: 'vote_id' });
+            }
+
+            if (voteRow?.id) {
+                paidVoteIds.add(String(voteRow.id));
+            }
         }
 
-        async function markVoteAsPaid(voteRow, sched, piResult) {
-            const txRef = piResult.txid || piResult.paymentId || `PI_${Date.now()}`;
-            const amountPi = Number(sched?.reward_amount || 0);
+        function createPiPaymentPromise(amountPi, memo, metadata = {}, onIncompleteRecover = null) {
+            if (activePaymentPromise) {
+                return activePaymentPromise;
+            }
 
-            const { error: voteErr } = await supabase
-                .from('votes')
-                .update({ is_rewarded: true, tx_hash: txRef })
-                .eq('id', voteRow.id);
+            const runFlow = async () => {
+                await initPiSdk();
+                const ready = await waitForPiSdk(3000);
+                if (!ready || !window.Pi || typeof window.Pi.createPayment !== 'function') {
+                    throw new Error('Pi SDK belum siap. Pastikan aplikasi dibuka di dalam Pi Browser.');
+                }
 
-            if (voteErr) throw new Error(voteErr.message);
+                const normalizedAmount = Math.round(Number(amountPi) * 1e7) / 1e7;
+                if (!Number.isFinite(normalizedAmount) || normalizedAmount <= 0) {
+                    throw new Error('Nominal pembayaran Pi tidak valid.');
+                }
 
-            await supabase
-                .from('reward_distributions')
-                .upsert([{
-                    schedule_id: voteRow.schedule_id,
-                    vote_id: voteRow.id,
-                    member_id: voteRow.member_id,
-                    amount_pi: amountPi,
-                    pi_payment_id: piResult.paymentId || null,
-                    txid: txRef,
-                    status: 'COMPLETED',
-                    paid_at: new Date().toISOString()
-                }], { onConflict: 'vote_id' });
+                const safeMemo = String(memo || 'Global Vote Hub Reward').slice(0, 120);
+                const approvedSet = new Set();
+                const completedSet = new Set();
 
-            paidVoteIds.add(String(voteRow.id));
+                return new Promise((resolve, reject) => {
+                    let settled = false;
+                    let retriedIncomplete = false;
+
+                    const timeout = setTimeout(() => {
+                        if (!settled) {
+                            settled = true;
+                            reject(new Error('Waktu tunggu pembayaran Pi berakhir. Silakan coba kembali.'));
+                        }
+                    }, 300000);
+
+                    const finishOk = (payload) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timeout);
+                        resolve(payload);
+                    };
+
+                    const finishErr = (err) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timeout);
+                        reject(err instanceof Error ? err : new Error(String(err || 'Gagal memproses pembayaran Pi.')));
+                    };
+
+                    const invokePayment = () => {
+                        window.Pi.createPayment(
+                            {
+                                amount: normalizedAmount,
+                                memo: safeMemo,
+                                metadata: {
+                                    ...metadata,
+                                    clientTimestamp: Date.now()
+                                }
+                            },
+                            {
+                                onReadyForServerApproval: async (paymentId) => {
+                                    if (settled || !paymentId || approvedSet.has(paymentId)) return;
+                                    approvedSet.add(paymentId);
+                                },
+                                onReadyForServerCompletion: async (paymentId, txid) => {
+                                    if (settled) return;
+                                    const dedupKey = `${paymentId || ''}:${txid || ''}`;
+                                    if (completedSet.has(dedupKey)) return;
+                                    completedSet.add(dedupKey);
+                                    finishOk({
+                                        paymentId: paymentId || '',
+                                        txid: txid || paymentId || `PI_${Date.now()}`
+                                    });
+                                },
+                                onCancel: () => {
+                                    finishErr(new Error('Pembayaran dibatalkan.'));
+                                },
+                                onError: async (err, incompletePayment) => {
+                                    const msg = err?.message || String(err || 'Gagal memproses pembayaran Pi.');
+                                    if (incompletePayment?.identifier && !retriedIncomplete) {
+                                        retriedIncomplete = true;
+                                        try {
+                                            if (typeof onIncompleteRecover === 'function') {
+                                                await onIncompleteRecover(incompletePayment);
+                                            }
+                                            invokePayment();
+                                            return;
+                                        } catch (recErr) {
+                                            finishErr(new Error(`${msg} • ${recErr.message}`));
+                                            return;
+                                        }
+                                    }
+                                    finishErr(new Error(msg));
+                                }
+                            }
+                        );
+                    };
+
+                    try {
+                        invokePayment();
+                    } catch (err) {
+                        finishErr(err);
+                    }
+                });
+            };
+
+            activePaymentPromise = runFlow().finally(() => {
+                activePaymentPromise = null;
+            });
+
+            return activePaymentPromise;
         }
 
         async function paySingleParticipant(voteId) {
+            if (!enforcePiBrowserAccess()) return;
             const voteKey = String(voteId);
             if (activeRowPayLocks.has(voteKey) || paidVoteIds.has(voteKey)) return;
 
@@ -386,12 +459,25 @@
                 await authenticatePi();
                 const member = membersMap.get(String(voteRow.member_id));
                 const memo = `Reward Voting ${member?.member_code || ''} - ${sched.title}`.slice(0, 100);
-                const piRes = await createPiPaymentPromise(amountPi, memo, {
-                    voteId: voteRow.id,
-                    scheduleId: sched.id,
-                    memberId: voteRow.member_id
-                });
-                await markVoteAsPaid(voteRow, sched, piRes);
+                const piRes = await createPiPaymentPromise(
+                    amountPi,
+                    memo,
+                    {
+                        voteId: voteRow.id,
+                        scheduleId: sched.id,
+                        memberId: voteRow.member_id
+                    },
+                    async (incompletePayment) => {
+                        const recoveredTx = incompletePayment?.transaction?.txid || incompletePayment?.identifier;
+                        if (recoveredTx) {
+                            await recordPaymentCompletion(voteRow, sched, {
+                                paymentId: incompletePayment.identifier,
+                                txid: recoveredTx
+                            });
+                        }
+                    }
+                );
+                await recordPaymentCompletion(voteRow, sched, piRes);
                 payoutLog.className = 'text-xs text-emerald-400 font-semibold';
                 payoutLog.textContent = `Pembayaran ${amountPi} Pi berhasil! TX: ${piRes.txid}`;
                 await loadParticipationData();
@@ -405,7 +491,7 @@
         }
 
         async function runBatchPayout() {
-            if (isBatchPaying) return;
+            if (!enforcePiBrowserAccess() || isBatchPaying) return;
             const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
             if (!sched) return;
 
@@ -426,6 +512,7 @@
             isBatchPaying = true;
             const batchBtn = document.getElementById('batchPayBtn');
             batchBtn.disabled = true;
+            renderParticipationRows();
 
             try {
                 await authenticatePi();
@@ -437,9 +524,18 @@
                     const piRes = await createPiPaymentPromise(
                         amountPi,
                         `Batch Reward ${member?.member_code || ''} - ${sched.title}`.slice(0, 100),
-                        { voteId: v.id, scheduleId: sched.id, memberId: v.member_id }
+                        { voteId: v.id, scheduleId: sched.id, memberId: v.member_id },
+                        async (incompletePayment) => {
+                            const recoveredTx = incompletePayment?.transaction?.txid || incompletePayment?.identifier;
+                            if (recoveredTx) {
+                                await recordPaymentCompletion(v, sched, {
+                                    paymentId: incompletePayment.identifier,
+                                    txid: recoveredTx
+                                });
+                            }
+                        }
                     );
-                    await markVoteAsPaid(v, sched, piRes);
+                    await recordPaymentCompletion(v, sched, piRes);
                     successCount += 1;
                 }
                 payoutLog.className = 'text-xs text-emerald-400 font-bold';
@@ -451,6 +547,7 @@
             } finally {
                 isBatchPaying = false;
                 batchBtn.disabled = false;
+                renderParticipationRows();
             }
         }
 
@@ -723,14 +820,17 @@
         const unsubPartMembers = subscribeTableChanges('rt-part-members', 'members', loadParticipationData);
         const unsubPartSched = subscribeTableChanges('rt-part-sched', 'voting_schedules', () => syncParticipationSchedules(true));
 
-        window.addEventListener('focus', () => syncParticipationSchedules(true));
-        window.addEventListener('beforeunload', () => {
+        const handleWindowFocus = () => syncParticipationSchedules(true);
+        const handleCleanup = () => {
             if (countdownIntervalId) clearInterval(countdownIntervalId);
-            window.removeEventListener('focus', () => syncParticipationSchedules(true));
+            window.removeEventListener('focus', handleWindowFocus);
             unsubPartVotes();
             unsubPartMembers();
             unsubPartSched();
-        });
+        };
+
+        window.addEventListener('focus', handleWindowFocus);
+        window.addEventListener('beforeunload', handleCleanup, { once: true });
 
         setupMultiLanguageSelector();
         applyMultiTranslations(document, getMultiLang());
