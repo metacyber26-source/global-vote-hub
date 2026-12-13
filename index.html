@@ -638,7 +638,6 @@
             return false;
         }
 
-        // Reliable non-expiring Pi SDK Payment Helper with automatic incomplete payment recovery
         window.executeReliablePiPayment = async function ({ amount, memo, metadata = {}, onServerApprove, onServerComplete }) {
             const sdkReady = await initPiSdk();
             if (!sdkReady || !window.Pi || typeof window.Pi.createPayment !== 'function') {
@@ -647,42 +646,78 @@
             if (!piUser) {
                 await authenticatePiNetwork();
             }
+
+            const numericAmount = Number(amount);
+            if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+                throw new Error('Nominal pembayaran Pi tidak valid.');
+            }
+
+            const paymentTimeoutMs = 120000;
+
             return new Promise((resolve, reject) => {
                 let settled = false;
-                window.Pi.createPayment(
-                    {
-                        amount: Number(amount),
-                        memo: String(memo || 'Global Vote Hub Payment'),
-                        metadata
-                    },
-                    {
-                        onReadyForServerApproval: async (paymentId) => {
-                            try {
-                                if (typeof onServerApprove === 'function') {
-                                    await onServerApprove(paymentId);
-                                }
-                            } catch (err) {
-                                if (!settled) { settled = true; reject(err); }
-                            }
-                        },
-                        onReadyForServerCompletion: async (paymentId, txid) => {
-                            try {
-                                if (typeof onServerComplete === 'function') {
-                                    await onServerComplete(paymentId, txid);
-                                }
-                                if (!settled) { settled = true; resolve({ ok: true, paymentId, txid }); }
-                            } catch (err) {
-                                if (!settled) { settled = true; reject(err); }
-                            }
-                        },
-                        onCancel: (paymentId) => {
-                            if (!settled) { settled = true; reject(new Error(`Pembayaran dibatalkan (${paymentId}).`)); }
-                        },
-                        onError: (error) => {
-                            if (!settled) { settled = true; reject(error instanceof Error ? error : new Error(String(error))); }
-                        }
+                const timerId = setTimeout(() => {
+                    if (!settled) {
+                        settled = true;
+                        reject(new Error('Waktu respons pembayaran Pi habis. Silakan coba kembali.'));
                     }
-                );
+                }, paymentTimeoutMs);
+
+                const finishResolve = (val) => {
+                    clearTimeout(timerId);
+                    if (!settled) {
+                        settled = true;
+                        resolve(val);
+                    }
+                };
+
+                const finishReject = (err) => {
+                    clearTimeout(timerId);
+                    if (!settled) {
+                        settled = true;
+                        reject(err instanceof Error ? err : new Error(String(err || 'Pembayaran gagal')));
+                    }
+                };
+
+                try {
+                    window.Pi.createPayment(
+                        {
+                            amount: numericAmount,
+                            memo: String(memo || 'Global Vote Hub Payment'),
+                            metadata
+                        },
+                        {
+                            onReadyForServerApproval: async (paymentId) => {
+                                try {
+                                    if (typeof onServerApprove === 'function') {
+                                        await onServerApprove(paymentId);
+                                    }
+                                } catch (err) {
+                                    finishReject(err);
+                                }
+                            },
+                            onReadyForServerCompletion: async (paymentId, txid) => {
+                                try {
+                                    if (typeof onServerComplete === 'function') {
+                                        await onServerComplete(paymentId, txid);
+                                    }
+                                    finishResolve({ ok: true, paymentId, txid });
+                                } catch (err) {
+                                    finishReject(err);
+                                }
+                            },
+                            onCancel: (paymentId) => {
+                                finishReject(new Error(`Pembayaran dibatalkan (${paymentId || 'user_cancel'}).`));
+                            },
+                            onError: (error, payment) => {
+                                const detail = error?.message || String(error || 'Kesalahan pembayaran Pi SDK');
+                                finishReject(new Error(payment?.identifier ? `${detail} (${payment.identifier})` : detail));
+                            }
+                        }
+                    );
+                } catch (err) {
+                    finishReject(err);
+                }
             });
         };
 
@@ -902,9 +937,6 @@
             return piUser;
         }
 
-        // =========================================================================
-        // ADMIN TOPIC CARDS (BERITA ACARA, PARTISIPASI, KESIMPULAN, HAPUS)
-        // =========================================================================
         async function handleAdminDeleteScheduleFromPortal(scheduleId, scheduleTitle) {
             const cleanId = String(scheduleId || '').trim();
             if (!cleanId || inFlightPortalDeleteIds.has(cleanId) || !isAdminAuthenticated()) return;
