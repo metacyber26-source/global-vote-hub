@@ -107,10 +107,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-amber-300 mb-1">Biaya Jasa Pengajuan (Pi) (Dinonaktifkan Sementara)</label>
+                    <label class="block text-xs text-slate-400 mb-1">Biaya Jasa Pengajuan (Pi) — Dinonaktifkan Sementara</label>
                     <input id="propFeePi" type="number" step="0.0001" min="0" value="0" disabled
-                        class="w-full rounded-xl bg-slate-900/70 border border-slate-800 text-slate-400 cursor-not-allowed px-3.5 py-2.5 text-sm font-mono" />
-                    <p class="text-[11px] text-slate-400 mt-1">Pembayaran Pi sedang dinonaktifkan sementara (0 Pi).</p>
+                        class="w-full rounded-xl bg-slate-900/70 border border-slate-800 px-3.5 py-2.5 text-sm text-slate-400 font-mono cursor-not-allowed" />
                 </div>
 
                 <div class="sm:col-span-2">
@@ -149,34 +148,18 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white" />
                 </div>
 
-                <!-- Lampiran Gambar -->
-                <div class="sm:col-span-2">
-                    <label class="block text-xs text-cyan-300 mb-1">Unggah Lampiran Gambar / Bukti Pendukung (Opsional — Maks. 10 MB)</label>
-                    <input id="propImageFile" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"
+                <div class="sm:col-span-2 space-y-2">
+                    <label class="block text-xs text-cyan-300">Unggah Lampiran Gambar / Video / Audio Pendukung (Opsional)</label>
+                    <input id="propAttachmentFile" type="file" multiple
+                        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,audio/aac"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 text-xs text-slate-300 px-2.5 py-2" />
-                    <div id="propImagePreview" class="mt-2 space-y-1 text-xs text-slate-400"></div>
-                </div>
-
-                <!-- Lampiran Video -->
-                <div>
-                    <label class="block text-xs text-purple-300 mb-1">Unggah Lampiran Video (Opsional — Maks. 50 MB)</label>
-                    <input id="propVideoFile" type="file" multiple accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/ogg"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-500/20 file:text-purple-200 text-xs text-slate-300 px-2.5 py-2" />
-                    <div id="propVideoPreview" class="mt-2 space-y-1 text-xs text-slate-400"></div>
-                </div>
-
-                <!-- Lampiran Audio -->
-                <div>
-                    <label class="block text-xs text-emerald-300 mb-1">Unggah Lampiran Audio (Opsional — Maks. 25 MB)</label>
-                    <input id="propAudioFile" type="file" multiple accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,audio/webm"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/20 file:text-emerald-200 text-xs text-slate-300 px-2.5 py-2" />
-                    <div id="propAudioPreview" class="mt-2 space-y-1 text-xs text-slate-400"></div>
+                    <div id="attachmentStatus" class="text-[11px] text-slate-400"></div>
                 </div>
 
                 <div class="sm:col-span-2 pt-2 space-y-3">
                     <div id="propFeedback" class="text-xs min-h-[1.25rem]"></div>
                     <button type="submit" id="submitPropBtn"
-                        class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg transition">
+                        class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg transition disabled:opacity-60">
                         Kirim Pengajuan ke Admin
                     </button>
                 </div>
@@ -187,32 +170,21 @@
     <script type="module">
         import { supabase, getVoterSession, loginWithPiSdk, waitForPiSdk } from './js/config.js';
 
-        // Flag kontrol pembayaran Pi SDK: true = dinonaktifkan sementara, false = aktif kembali
-        const PAYMENT_DISABLED = true;
-
-        const MAX_SIZE_BY_TYPE = {
-            IMAGE: 10 * 1024 * 1024,  // 10 MB
-            VIDEO: 50 * 1024 * 1024,  // 50 MB
-            AUDIO: 25 * 1024 * 1024   // 25 MB
-        };
-
-        const ALLOWED_MIME_BY_TYPE = {
-            IMAGE: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-            VIDEO: ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v', 'video/ogg'],
-            AUDIO: ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/webm']
-        };
+        // Nonaktifkan pembayaran Pi sementara sesuai konfigurasi aktif
+        const IS_PI_PAYMENT_ENABLED = false;
 
         let isSubmitting = false;
+        let preparedAttachments = [];
+        let mediaSelectionToken = 0;
+
         const form = document.getElementById('proposalSubmitForm');
         const feedback = document.getElementById('propFeedback');
         const submitBtn = document.getElementById('submitPropBtn');
+        const attachmentInput = document.getElementById('propAttachmentFile');
+        const attachmentStatus = document.getElementById('attachmentStatus');
         const feeInput = document.getElementById('propFeePi');
-        const imgInput = document.getElementById('propImageFile');
-        const vidInput = document.getElementById('propVideoFile');
-        const audInput = document.getElementById('propAudioFile');
 
-        // Sinkronisasi status input biaya saat pembayaran dinonaktifkan
-        if (PAYMENT_DISABLED && feeInput) {
+        if (feeInput) {
             feeInput.value = '0';
             feeInput.disabled = true;
         }
@@ -226,131 +198,407 @@
         }
 
         function formatBytes(bytes) {
-            if (!bytes || bytes <= 0) return '0 B';
+            if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
             const units = ['B', 'KB', 'MB', 'GB'];
             const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-            return `${(bytes / Math.pow(1024, idx)).toFixed(2)} ${units[idx]}`;
+            const val = bytes / Math.pow(1024, idx);
+            return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
         }
 
-        function inferAttachmentType(file) {
-            const mime = (file?.type || '').toLowerCase();
-            const ext = (file?.name || '').split('.').pop()?.toLowerCase() || '';
+        function buildSafeBaseName(filename, fallbackExt) {
+            const cleaned = String(filename || 'attachment')
+                .replace(/\.[^/.]+$/, '')
+                .replace(/[^a-zA-Z0-9._-]/g, '_')
+                .slice(0, 60) || 'attachment';
+            return `${cleaned}${fallbackExt}`;
+        }
 
-            if (mime.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
-                return 'IMAGE';
-            }
-            if (mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)) {
-                return 'VIDEO';
-            }
-            if (mime.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'oga'].includes(ext)) {
-                return 'AUDIO';
-            }
+        function detectMediaCategory(file) {
+            const mime = (file?.type || '').toLowerCase();
+            const name = (file?.name || '').toLowerCase();
+            if (mime.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/.test(name)) return 'IMAGE';
+            if (mime.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/.test(name)) return 'VIDEO';
+            if (mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac|webm)$/.test(name)) return 'AUDIO';
             return null;
         }
 
-        function validateFile(file, expectedType) {
-            const detectedType = inferAttachmentType(file);
-            if (!detectedType || detectedType !== expectedType) {
-                throw new Error(`Format file "${file.name}" tidak sesuai untuk kategori ${expectedType}.`);
+        function pickSupportedMimeType(candidates) {
+            if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+                return '';
             }
-            const allowedMimes = ALLOWED_MIME_BY_TYPE[expectedType] || [];
-            if (file.type && allowedMimes.length > 0 && !allowedMimes.includes(file.type.toLowerCase())) {
-                // Izinkan jika ekstensi cocok tetapi MIME generik dari browser/OS tertentu
-                const hasValidExt = detectedType === expectedType;
-                if (!hasValidExt) {
-                    throw new Error(`Tipe MIME "${file.type}" pada file "${file.name}" tidak diizinkan.`);
+            for (const mime of candidates) {
+                if (MediaRecorder.isTypeSupported(mime)) return mime;
+            }
+            return '';
+        }
+
+        async function compressImageFile(file, maxDimension = 1280, quality = 0.78) {
+            const objectUrl = URL.createObjectURL(file);
+            try {
+                const img = new Image();
+                img.decoding = 'async';
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = () => reject(new Error('Gagal memuat gambar untuk kompresi.'));
+                    img.src = objectUrl;
+                });
+
+                const srcW = img.naturalWidth || img.width || 1;
+                const srcH = img.naturalHeight || img.height || 1;
+                const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
+                const dstW = Math.max(1, Math.round(srcW * scale));
+                const dstH = Math.max(1, Math.round(srcH * scale));
+
+                const canvas = document.createElement('canvas');
+                canvas.width = dstW;
+                canvas.height = dstH;
+                const ctx = canvas.getContext('2d', { alpha: false });
+                if (!ctx) return file;
+
+                ctx.fillStyle = '#070b14';
+                ctx.fillRect(0, 0, dstW, dstH);
+                ctx.drawImage(img, 0, 0, dstW, dstH);
+
+                const targetMime = file.type === 'image/png' && file.size < 350000 ? 'image/png' : 'image/jpeg';
+                const blob = await new Promise((resolve) => {
+                    canvas.toBlob(resolve, targetMime, quality);
+                });
+
+                if (!blob || blob.size >= file.size) {
+                    return file;
+                }
+
+                const ext = targetMime === 'image/png' ? '.png' : '.jpg';
+                return new File([blob], buildSafeBaseName(file.name, ext), {
+                    type: targetMime,
+                    lastModified: Date.now()
+                });
+            } catch {
+                return file;
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        }
+
+        async function compressAudioFile(file) {
+            if (typeof AudioContext === 'undefined' && typeof webkitAudioContext === 'undefined') {
+                return file;
+            }
+            const mimeType = pickSupportedMimeType([
+                'audio/webm;codecs=opus',
+                'audio/ogg;codecs=opus',
+                'audio/webm',
+                'audio/mp4'
+            ]);
+            if (!mimeType || typeof MediaRecorder === 'undefined') {
+                return file;
+            }
+
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const audioCtx = new AudioCtx();
+            const arrayBuf = await file.arrayBuffer();
+
+            try {
+                const decoded = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+                const dest = audioCtx.createMediaStreamDestination();
+                const source = audioCtx.createBufferSource();
+                source.buffer = decoded;
+                source.connect(dest);
+
+                const recorder = new MediaRecorder(dest.stream, {
+                    mimeType,
+                    audioBitsPerSecond: 64000
+                });
+                const chunks = [];
+
+                const compressedBlob = await new Promise((resolve, reject) => {
+                    const maxDurationMs = Math.min(Math.max((decoded.duration || 1) * 1000 + 800, 1500), 120000);
+                    const guardTimer = setTimeout(() => {
+                        if (recorder.state !== 'inactive') {
+                            try { recorder.stop(); } catch {}
+                        }
+                    }, maxDurationMs);
+
+                    recorder.ondataavailable = (ev) => {
+                        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+                    };
+                    recorder.onerror = (ev) => {
+                        clearTimeout(guardTimer);
+                        reject(ev?.error || new Error('Audio encoding failed'));
+                    };
+                    recorder.onstop = () => {
+                        clearTimeout(guardTimer);
+                        resolve(new Blob(chunks, { type: mimeType }));
+                    };
+
+                    recorder.start(250);
+                    source.start(0);
+                    source.onended = () => {
+                        setTimeout(() => {
+                            if (recorder.state !== 'inactive') {
+                                try { recorder.stop(); } catch {}
+                            }
+                        }, 150);
+                    };
+                });
+
+                if (!compressedBlob || compressedBlob.size === 0 || compressedBlob.size >= file.size) {
+                    return file;
+                }
+
+                const ext = mimeType.includes('ogg') ? '.ogg' : mimeType.includes('mp4') ? '.m4a' : '.webm';
+                return new File([compressedBlob], buildSafeBaseName(file.name, ext), {
+                    type: mimeType.split(';')[0],
+                    lastModified: Date.now()
+                });
+            } catch {
+                return file;
+            } finally {
+                try { await audioCtx.close(); } catch {}
+            }
+        }
+
+        async function compressVideoFile(file, maxWidth = 854, maxHeight = 480) {
+            const mimeType = pickSupportedMimeType([
+                'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus',
+                'video/webm',
+                'video/mp4'
+            ]);
+            if (!mimeType || typeof MediaRecorder === 'undefined') {
+                return file;
+            }
+
+            const videoUrl = URL.createObjectURL(file);
+            const videoEl = document.createElement('video');
+            videoEl.muted = true;
+            videoEl.playsInline = true;
+            videoEl.preload = 'auto';
+
+            try {
+                videoEl.src = videoUrl;
+                await new Promise((resolve, reject) => {
+                    videoEl.onloadedmetadata = resolve;
+                    videoEl.onerror = () => reject(new Error('Gagal memuat metadata video.'));
+                });
+
+                const srcW = videoEl.videoWidth || 640;
+                const srcH = videoEl.videoHeight || 360;
+                const ratio = Math.min(1, maxWidth / srcW, maxHeight / srcH);
+                const dstW = Math.max(2, Math.round((srcW * ratio) / 2) * 2);
+                const dstH = Math.max(2, Math.round((srcH * ratio) / 2) * 2);
+
+                const canvas = document.createElement('canvas');
+                canvas.width = dstW;
+                canvas.height = dstH;
+                const ctx = canvas.getContext('2d');
+                if (!ctx || typeof canvas.captureStream !== 'function') {
+                    return file;
+                }
+
+                const canvasStream = canvas.captureStream(24);
+                const combinedTracks = [...canvasStream.getVideoTracks()];
+
+                let audioCtx = null;
+                try {
+                    const mediaStream = typeof videoEl.captureStream === 'function'
+                        ? videoEl.captureStream()
+                        : (typeof videoEl.mozCaptureStream === 'function' ? videoEl.mozCaptureStream() : null);
+                    if (mediaStream && mediaStream.getAudioTracks().length > 0) {
+                        combinedTracks.push(...mediaStream.getAudioTracks());
+                    } else if (typeof AudioContext !== 'undefined' || typeof webkitAudioContext !== 'undefined') {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        audioCtx = new AudioCtx();
+                        const srcNode = audioCtx.createMediaElementSource(videoEl);
+                        const dstNode = audioCtx.createMediaStreamDestination();
+                        srcNode.connect(dstNode);
+                        srcNode.connect(audioCtx.destination);
+                        if (audioCtx.state === 'suspended') {
+                            await audioCtx.resume();
+                        }
+                        combinedTracks.push(...dstNode.stream.getAudioTracks());
+                    }
+                } catch {
+                    // Lanjutkan dengan track video saja jika audio stream tidak tersedia
+                }
+
+                const outStream = new MediaStream(combinedTracks);
+                const recorder = new MediaRecorder(outStream, {
+                    mimeType,
+                    videoBitsPerSecond: 750000,
+                    audioBitsPerSecond: 64000
+                });
+                const chunks = [];
+                let rafId = null;
+                let finished = false;
+
+                const compressedBlob = await new Promise((resolve, reject) => {
+                    const durationMs = Number.isFinite(videoEl.duration) && videoEl.duration > 0
+                        ? Math.min(videoEl.duration * 1000 + 1500, 120000)
+                        : 60000;
+
+                    const cleanupAndStop = () => {
+                        if (finished) return;
+                        finished = true;
+                        if (rafId) cancelAnimationFrame(rafId);
+                        if (recorder.state !== 'inactive') {
+                            try { recorder.stop(); } catch {}
+                        }
+                    };
+
+                    const guardTimer = setTimeout(cleanupAndStop, durationMs);
+
+                    const drawFrame = () => {
+                        if (finished) return;
+                        if (!videoEl.paused && !videoEl.ended) {
+                            ctx.drawImage(videoEl, 0, 0, dstW, dstH);
+                        }
+                        rafId = requestAnimationFrame(drawFrame);
+                    };
+
+                    recorder.ondataavailable = (ev) => {
+                        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+                    };
+                    recorder.onerror = (ev) => {
+                        clearTimeout(guardTimer);
+                        cleanupAndStop();
+                        reject(ev?.error || new Error('Video encoding failed'));
+                    };
+                    recorder.onstop = () => {
+                        clearTimeout(guardTimer);
+                        if (rafId) cancelAnimationFrame(rafId);
+                        resolve(new Blob(chunks, { type: mimeType }));
+                    };
+
+                    recorder.start(250);
+                    drawFrame();
+
+                    videoEl.onended = () => {
+                        setTimeout(cleanupAndStop, 150);
+                    };
+
+                    videoEl.play().catch((playErr) => {
+                        clearTimeout(guardTimer);
+                        cleanupAndStop();
+                        reject(playErr);
+                    });
+                });
+
+                if (!compressedBlob || compressedBlob.size === 0 || compressedBlob.size >= file.size) {
+                    return file;
+                }
+
+                const ext = mimeType.includes('mp4') ? '.mp4' : '.webm';
+                return new File([compressedBlob], buildSafeBaseName(file.name, ext), {
+                    type: mimeType.split(';')[0],
+                    lastModified: Date.now()
+                });
+            } catch {
+                return file;
+            } finally {
+                try { videoEl.pause(); } catch {}
+                URL.revokeObjectURL(videoUrl);
+                if (audioCtx) {
+                    try { await audioCtx.close(); } catch {}
                 }
             }
-            const maxBytes = MAX_SIZE_BY_TYPE[expectedType];
-            if (file.size > maxBytes) {
-                throw new Error(`Ukuran file "${file.name}" (${formatBytes(file.size)}) melebihi batas ${formatBytes(maxBytes)}.`);
-            }
         }
 
-        function renderFilePreview(inputEl, previewEl, expectedType) {
-            if (!inputEl || !previewEl) return;
-            const files = Array.from(inputEl.files || []);
-            if (files.length === 0) {
-                previewEl.innerHTML = '';
-                return;
+        async function compressAttachment(file, onProgressText) {
+            const category = detectMediaCategory(file);
+            if (!category) {
+                throw new Error(`Format file "${file.name}" tidak didukung. Gunakan gambar, video, atau audio.`);
             }
-            previewEl.innerHTML = files.map((f) => {
-                const maxBytes = MAX_SIZE_BY_TYPE[expectedType];
-                const isTooLarge = f.size > maxBytes;
-                const colorClass = isTooLarge ? 'text-rose-400' : 'text-slate-300';
-                return `<div class="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 ${colorClass}">
-                    <span class="truncate">[${expectedType}] ${f.name}</span>
-                    <span class="shrink-0 font-mono text-[11px]">${formatBytes(f.size)}${isTooLarge ? ' (Melebihi batas)' : ''}</span>
-                </div>`;
-            }).join('');
+
+            if (onProgressText) {
+                onProgressText(`Mengompres ${category.toLowerCase()} (${file.name})...`);
+            }
+
+            let compressed = file;
+            if (category === 'IMAGE') {
+                compressed = await compressImageFile(file);
+            } else if (category === 'AUDIO') {
+                compressed = await compressAudioFile(file);
+            } else if (category === 'VIDEO') {
+                compressed = await compressVideoFile(file);
+            }
+
+            const savedPercent = file.size > 0
+                ? Math.max(0, Math.round(((file.size - compressed.size) / file.size) * 100))
+                : 0;
+
+            return {
+                category,
+                originalFile: file,
+                compressedFile: compressed,
+                originalSize: file.size,
+                compressedSize: compressed.size,
+                savedPercent
+            };
         }
 
-        imgInput?.addEventListener('change', () => {
-            renderFilePreview(imgInput, document.getElementById('propImagePreview'), 'IMAGE');
-        });
-        vidInput?.addEventListener('change', () => {
-            renderFilePreview(vidInput, document.getElementById('propVideoPreview'), 'VIDEO');
-        });
-        audInput?.addEventListener('change', () => {
-            renderFilePreview(audInput, document.getElementById('propAudioPreview'), 'AUDIO');
-        });
+        async function prepareSelectedAttachments(files) {
+            const token = ++mediaSelectionToken;
+            preparedAttachments = [];
 
-        async function uploadAttachmentsForProposal(proposalCode) {
-            const attachments = [];
-            const sources = [
-                { input: imgInput, type: 'IMAGE', folder: 'proposals/images' },
-                { input: vidInput, type: 'VIDEO', folder: 'proposals/videos' },
-                { input: audInput, type: 'AUDIO', folder: 'proposals/audios' }
-            ];
+            if (!files || files.length === 0) {
+                attachmentStatus.className = 'text-[11px] text-slate-400';
+                attachmentStatus.textContent = 'Mendukung gambar (JPG/PNG/WebP), video (MP4/WebM), dan audio (MP3/WAV/OGG/M4A) dengan kompresi otomatis.';
+                return [];
+            }
 
-            for (const src of sources) {
-                const files = Array.from(src.input?.files || []);
+            submitBtn.disabled = true;
+            const results = [];
+
+            try {
                 for (let i = 0; i < files.length; i++) {
+                    if (token !== mediaSelectionToken) return [];
                     const file = files[i];
-                    validateFile(file, src.type);
+                    const item = await compressAttachment(file, (msg) => {
+                        if (token === mediaSelectionToken) {
+                            attachmentStatus.className = 'text-[11px] text-cyan-300';
+                            attachmentStatus.textContent = `[${i + 1}/${files.length}] ${msg}`;
+                        }
+                    });
+                    results.push(item);
+                }
 
-                    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-                    const path = `${src.folder}/${proposalCode}-${Date.now()}-${i}-${safeName}`;
-                    const resolvedMime = file.type || (
-                        src.type === 'VIDEO' ? 'video/mp4' :
-                        src.type === 'AUDIO' ? 'audio/mpeg' : 'image/jpeg'
-                    );
+                if (token !== mediaSelectionToken) return [];
+                preparedAttachments = results;
 
-                    const { error: upErr } = await supabase.storage
-                        .from('voting-materials')
-                        .upload(path, file, {
-                            contentType: resolvedMime,
-                            upsert: false
-                        });
+                const totalOrig = results.reduce((acc, r) => acc + r.originalSize, 0);
+                const totalComp = results.reduce((acc, r) => acc + r.compressedSize, 0);
+                const totalSaved = totalOrig > 0 ? Math.max(0, Math.round(((totalOrig - totalComp) / totalOrig) * 100)) : 0;
 
-                    if (upErr) {
-                        throw new Error(`Gagal mengunggah ${src.type.toLowerCase()} "${file.name}": ${upErr.message}`);
-                    }
+                const summaryList = results
+                    .map((r) => `${r.compressedFile.name} (${r.category}: ${formatBytes(r.originalSize)} → ${formatBytes(r.compressedSize)})`)
+                    .join(' • ');
 
-                    const { data: pub } = supabase.storage
-                        .from('voting-materials')
-                        .getPublicUrl(path);
-
-                    if (pub?.publicUrl) {
-                        attachments.push({
-                            material_type: src.type,
-                            title: file.name,
-                            media_url: pub.publicUrl,
-                            storage_path: path,
-                            mime_type: resolvedMime,
-                            file_size: file.size
-                        });
-                    }
+                attachmentStatus.className = 'text-[11px] text-emerald-300';
+                attachmentStatus.textContent = `Siap diunggah (${formatBytes(totalOrig)} → ${formatBytes(totalComp)}, hemat ${totalSaved}%): ${summaryList}`;
+                return preparedAttachments;
+            } catch (err) {
+                if (token === mediaSelectionToken) {
+                    preparedAttachments = [];
+                    attachmentStatus.className = 'text-[11px] text-rose-400';
+                    attachmentStatus.textContent = err.message || 'Gagal memproses lampiran.';
+                }
+                return [];
+            } finally {
+                if (token === mediaSelectionToken && !isSubmitting) {
+                    submitBtn.disabled = false;
                 }
             }
-
-            return attachments;
         }
 
-        // Fungsi pembayaran Pi SDK dipertahankan; akan aktif otomatis jika PAYMENT_DISABLED = false
+        attachmentInput.addEventListener('change', async (e) => {
+            await prepareSelectedAttachments(e.target.files);
+        });
+
+        // Logika pembayaran Pi SDK dipertahankan namun dinonaktifkan sementara
         function processPiServiceFee(amountPi, memo) {
             return new Promise(async (resolve, reject) => {
-                if (PAYMENT_DISABLED) {
+                if (!IS_PI_PAYMENT_ENABLED) {
                     resolve(null);
                     return;
                 }
@@ -409,30 +657,56 @@
             if (isSubmitting) return;
 
             const proposalCode = `PROP-${Date.now().toString(36).toUpperCase()}`;
-            const rawFeePi = PAYMENT_DISABLED ? 0 : (parseFloat(feeInput?.value) || 0);
-            const feePi = Number.isFinite(rawFeePi) && rawFeePi > 0 ? rawFeePi : 0;
+            const feePi = IS_PI_PAYMENT_ENABLED ? (parseFloat(feeInput.value) || 0) : 0;
 
             isSubmitting = true;
             submitBtn.disabled = true;
             submitBtn.textContent = 'Mengirim Pengajuan...';
 
             try {
-                // Validasi awal semua file sebelum proses unggah dimulai
-                Array.from(imgInput?.files || []).forEach((f) => validateFile(f, 'IMAGE'));
-                Array.from(vidInput?.files || []).forEach((f) => validateFile(f, 'VIDEO'));
-                Array.from(audInput?.files || []).forEach((f) => validateFile(f, 'AUDIO'));
-
                 let paymentTxid = null;
-                if (!PAYMENT_DISABLED && feePi > 0) {
+                if (IS_PI_PAYMENT_ENABLED && feePi > 0) {
                     feedback.className = 'text-xs text-amber-300';
                     feedback.textContent = `Memproses pembayaran biaya jasa ${feePi} Pi melalui Pi SDK...`;
                     paymentTxid = await processPiServiceFee(feePi, `Biaya Pengajuan ${proposalCode}`);
                 }
 
-                feedback.className = 'text-xs text-cyan-300';
-                feedback.textContent = 'Mengunggah lampiran dan menyimpan pengajuan...';
+                let mediaItems = preparedAttachments;
+                if (attachmentInput.files && attachmentInput.files.length > 0 && mediaItems.length === 0) {
+                    mediaItems = await prepareSelectedAttachments(attachmentInput.files);
+                }
 
-                const attachments = await uploadAttachmentsForProposal(proposalCode);
+                const attachments = [];
+                for (let i = 0; i < mediaItems.length; i++) {
+                    const item = mediaItems[i];
+                    const uploadFile = item.compressedFile || item.originalFile;
+                    const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                    const path = `proposals/${proposalCode}-${Date.now()}-${i}-${safeName}`;
+
+                    const { error: upErr } = await supabase.storage
+                        .from('voting-materials')
+                        .upload(path, uploadFile, {
+                            contentType: uploadFile.type || item.originalFile.type || 'application/octet-stream',
+                            upsert: false
+                        });
+
+                    if (upErr) {
+                        throw new Error(`Gagal mengunggah ${uploadFile.name}: ${upErr.message}`);
+                    }
+
+                    const { data: pub } = supabase.storage.from('voting-materials').getPublicUrl(path);
+                    if (pub?.publicUrl) {
+                        attachments.push({
+                            material_type: item.category,
+                            title: uploadFile.name,
+                            media_url: pub.publicUrl,
+                            storage_path: path,
+                            mime_type: uploadFile.type || item.originalFile.type,
+                            file_size: uploadFile.size,
+                            original_size: item.originalSize
+                        });
+                    }
+                }
 
                 const payload = {
                     proposal_code: proposalCode,
@@ -449,7 +723,7 @@
                     voting_subject_detail: document.getElementById('propSubject').value.trim(),
                     voting_description: document.getElementById('propDesc').value.trim(),
                     voting_fee_pi: feePi,
-                    payment_status: PAYMENT_DISABLED ? 'DISABLED' : (feePi > 0 ? 'PAID' : 'FREE'),
+                    payment_status: IS_PI_PAYMENT_ENABLED ? (feePi > 0 ? 'PAID' : 'FREE') : 'DISABLED',
                     payment_txid: paymentTxid,
                     reference_link: document.getElementById('propLink').value.trim() || null,
                     reference_link_title: document.getElementById('propLinkTitle').value.trim() || null,
@@ -468,20 +742,27 @@
                     updated_at: new Date().toISOString()
                 }, { onConflict: 'setting_key' });
 
+                preparedAttachments = [];
+                attachmentInput.value = '';
+                attachmentStatus.className = 'text-[11px] text-slate-400';
+                attachmentStatus.textContent = 'Mendukung gambar (JPG/PNG/WebP), video (MP4/WebM), dan audio (MP3/WAV/OGG/M4A) dengan kompresi otomatis.';
+
                 form.reset();
-                if (PAYMENT_DISABLED && feeInput) {
+                if (feeInput) {
                     feeInput.value = '0';
                     feeInput.disabled = true;
                 }
-                document.getElementById('propImagePreview').innerHTML = '';
-                document.getElementById('propVideoPreview').innerHTML = '';
-                document.getElementById('propAudioPreview').innerHTML = '';
+                if (activeVoter) {
+                    document.getElementById('propName').value = activeVoter.fullName || '';
+                    document.getElementById('propUsername').value = activeVoter.username || activeVoter.piUsername || '';
+                    document.getElementById('propWallet').value = activeVoter.walletAddress || '';
+                }
 
                 feedback.className = 'text-xs text-emerald-400 font-bold';
                 feedback.textContent = `Pengajuan ${proposalCode} berhasil dikirim! Admin akan meninjau dan menjadwalkan voting Anda.`;
             } catch (err) {
                 feedback.className = 'text-xs text-rose-400 font-semibold';
-                feedback.textContent = `Gagal mengirim pengajuan: ${err?.message || 'Terjadi kesalahan tidak terduga.'}`;
+                feedback.textContent = `Gagal mengirim pengajuan: ${err.message}`;
             } finally {
                 isSubmitting = false;
                 submitBtn.disabled = false;
