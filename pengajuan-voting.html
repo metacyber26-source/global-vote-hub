@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pengajuan Voting - Global Vote Hub</title>
+    <title>Pengajuan Jasa Voting - Global Vote Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -27,169 +28,296 @@
         <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
                 <span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
-                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300">PENGAJUAN VOTING</span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-emerald-300">PENGAJUAN JASA VOTING</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI DAPP</span>
             </div>
             <div class="flex items-center gap-2 text-xs">
-                <a href="jadwal.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-200 font-semibold">Lihat Jadwal</a>
+                <a href="jadwal.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-200 font-semibold">Jadwal Voting</a>
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200">Portal Utama</a>
             </div>
         </div>
     </header>
 
-    <main class="max-w-4xl mx-auto px-4 py-6">
-        <form id="proposalForm" class="bg-cybercard border border-cyberborder rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl">
-            <div class="border-b border-slate-800 pb-3">
+    <main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl">
+            <div class="border-b border-slate-800 pb-4">
                 <h1 class="text-lg sm:text-xl font-extrabold text-white">Formulir Pengajuan Agenda Voting</h1>
                 <p class="text-xs text-slate-400 mt-1">
-                    Data yang Anda kirim akan ditinjau Admin. Setelah disetujui (<em>Approved</em>), seluruh materi otomatis masuk ke <strong>Jadwal Voting</strong> dan <strong>Berita Acara</strong>.
+                    Pengajuan Anda akan dikirim ke antrean tinjauan Administrator. Setelah disetujui (Approve), materi otomatis masuk ke Jadwal Voting dan Berita Acara.
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Judul / Tema Voting *</label>
-                    <input id="votingTitle" type="text" required placeholder="Contoh: Proposal #105 - Pengembangan Ekosistem"
+            <form id="proposalSubmitForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Identitas Pemrakarsa / Pengaju -->
+                <div class="sm:col-span-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+                    I. Identitas Pemrakarsa / Pengguna Jasa Voting
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Nama Lengkap Pengaju *</label>
+                    <input id="propName" type="text" required placeholder="Nama lengkap pemrakarsa"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Kategori</label>
-                    <input id="votingCategory" type="text" value="Tata Kelola Global"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white" />
+                    <label class="block text-xs text-slate-300 mb-1">Username Pi (Opsional)</label>
+                    <input id="propUsername" type="text" placeholder="Contoh: pioneer_proposer"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-amber-300 mb-1">Biaya Pengajuan (Pi)</label>
-                    <input id="votingFee" type="number" step="0.0001" min="0" value="0"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white font-mono" />
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Tujuan Voting</label>
-                    <textarea id="votingObjective" rows="2" placeholder="Tujuan keputusan voting..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white"></textarea>
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-purple-300 mb-1">Objek yang Divoting</label>
-                    <textarea id="votingSubject" rows="2" placeholder="Spesifikasi objek/usulan..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white"></textarea>
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-cyan-300 mb-1">Deskripsi Lengkap Materi *</label>
-                    <textarea id="votingDescription" rows="4" required placeholder="Latar belakang dan pokok bahasan voting..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white"></textarea>
+                    <label class="block text-xs text-slate-300 mb-1">Organisasi / Komunitas / Proyek *</label>
+                    <input id="propOrg" type="text" required placeholder="Nama instansi atau proyek"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-purple-300 mb-1">Link Referensi / Dokumen (Opsional)</label>
-                    <input id="refLink" type="url" placeholder="https://..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white" />
+                    <label class="block text-xs text-slate-300 mb-1">Jabatan / Peran *</label>
+                    <input id="propRole" type="text" required placeholder="Contoh: Founder / Koordinator"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-purple-300 mb-1">Judul Link Referensi</label>
-                    <input id="refLinkTitle" type="text" placeholder="Whitepaper / Proposal PDF"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white" />
+                    <label class="block text-xs text-slate-300 mb-1">Negara / Wilayah *</label>
+                    <input id="propRegion" type="text" required value="Indonesia"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
-            </div>
 
-            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
-                <div class="text-xs font-bold uppercase tracking-wider text-amber-300">Identitas Pemrakarsa / Pengaju Voting</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input id="proposerName" type="text" required placeholder="Nama Lengkap Pengaju *"
-                        class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
-                    <input id="proposerUsername" type="text" placeholder="Username Pi (tanpa @)"
-                        class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-mono" />
-                    <input id="proposerOrg" type="text" placeholder="Organisasi / Komunitas"
-                        class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
-                    <input id="proposerRole" type="text" placeholder="Jabatan / Peran"
-                        class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
-                    <input id="proposerRegion" type="text" placeholder="Negara / Wilayah / Chapter"
-                        class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
-                    <input id="proposerContact" type="text" placeholder="Kontak Aktif (WA / Email / Telegram)"
-                        class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
-                    <input id="proposerWallet" type="text" placeholder="Pi Wallet Address (G...)"
-                        class="sm:col-span-2 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-mono uppercase" />
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Kontak Aktif (Telegram / Email / WA) *</label>
+                    <input id="propContact" type="text" required placeholder="@username_tg atau email@domain.com"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
                 </div>
-            </div>
 
-            <div id="proposalFeedback" class="hidden rounded-xl p-3 text-xs font-semibold"></div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-purple-300 mb-1">Pi Wallet Address Pengaju (Opsional)</label>
+                    <input id="propWallet" type="text" placeholder="G..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono uppercase" />
+                </div>
 
-            <button type="submit" id="submitProposalBtn"
-                class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg transition">
-                Kirim Pengajuan Voting ke Admin
-            </button>
-        </form>
+                <!-- Detail Materi Voting -->
+                <div class="sm:col-span-2 pt-2 border-t border-slate-800 text-xs font-bold uppercase tracking-wider text-cyan-300">
+                    II. Materi & Substansi Voting
+                </div>
+
+                <div>
+                    <label class="block text-xs text-cyan-300 mb-1">Kategori Voting *</label>
+                    <input id="propCategory" type="text" required value="Tata Kelola Global"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label class="block text-xs text-amber-300 mb-1">Biaya Jasa Pengajuan (Pi) (0 = Gratis)</label>
+                    <input id="propFeePi" type="number" step="0.0001" min="0" value="0"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-cyan-300 mb-1">Judul / Tema Agenda Voting *</label>
+                    <input id="propTitle" type="text" required placeholder="Judul resmi agenda yang diajukan untuk divoting"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-cyan-300 mb-1">Tujuan Divoting *</label>
+                    <textarea id="propObjective" rows="2" required placeholder="Apa keputusan akhir yang diharapkan dari voting ini?"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white"></textarea>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-purple-300 mb-1">Spesifikasi Objek yang Divoting *</label>
+                    <textarea id="propSubject" rows="2" required placeholder="Detail objek, parameter, atau pihak yang menjadi subjek pemungutan suara"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2 text-sm text-white"></textarea>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-cyan-300 mb-1">Deskripsi Lengkap Pokok Materi *</label>
+                    <textarea id="propDesc" rows="4" required placeholder="Latar belakang, alasan pengajuan, dan rincian proposal..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Tautan Dokumen Pendukung (Opsional)</label>
+                    <input id="propLink" type="url" placeholder="https://..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Judul Tautan Dokumen</label>
+                    <input id="propLinkTitle" type="text" placeholder="Contoh: Whitepaper / Dokumen Teknis"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white" />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs text-cyan-300 mb-1">Unggah Lampiran Gambar / Bukti Pendukung (Opsional)</label>
+                    <input id="propImageFile" type="file" accept="image/jpeg,image/png,image/webp"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 text-xs text-slate-300 px-2.5 py-2" />
+                </div>
+
+                <div class="sm:col-span-2 pt-2 space-y-3">
+                    <div id="propFeedback" class="text-xs min-h-[1.25rem]"></div>
+                    <button type="submit" id="submitPropBtn"
+                        class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg transition">
+                        Kirim Pengajuan ke Admin
+                    </button>
+                </div>
+            </form>
+        </section>
     </main>
 
     <script type="module">
-        import { supabase } from './js/config.js';
+        import { supabase, getVoterSession, loginWithPiSdk, waitForPiSdk } from './js/config.js';
 
-        const form = document.getElementById('proposalForm');
-        const btn = document.getElementById('submitProposalBtn');
-        const feedback = document.getElementById('proposalFeedback');
         let isSubmitting = false;
+        const form = document.getElementById('proposalSubmitForm');
+        const feedback = document.getElementById('propFeedback');
+        const submitBtn = document.getElementById('submitPropBtn');
 
-        function showMsg(ok, text) {
-            feedback.classList.remove('hidden');
-            feedback.className = ok
-                ? 'rounded-xl p-3 text-xs font-semibold bg-emerald-500/15 border border-emerald-500/40 text-emerald-200'
-                : 'rounded-xl p-3 text-xs font-semibold bg-rose-500/15 border border-rose-500/40 text-rose-200';
-            feedback.textContent = text;
+        // Autofill jika pemilih sudah login
+        const activeVoter = getVoterSession();
+        if (activeVoter) {
+            document.getElementById('propName').value = activeVoter.fullName || '';
+            document.getElementById('propUsername').value = activeVoter.username || activeVoter.piUsername || '';
+            document.getElementById('propWallet').value = activeVoter.walletAddress || '';
+        }
+
+        function processPiServiceFee(amountPi, memo) {
+            return new Promise(async (resolve, reject) => {
+                const sdkOk = await waitForPiSdk(2500);
+                if (!sdkOk || !window.Pi || typeof window.Pi.createPayment !== 'function') {
+                    reject(new Error('Pi SDK tidak tersedia. Gunakan Pi Browser untuk pembayaran biaya jasa voting.'));
+                    return;
+                }
+                const auth = await loginWithPiSdk(['username', 'payments']);
+                if (!auth.ok) {
+                    reject(new Error(auth.reason || 'Autentikasi Pi gagal.'));
+                    return;
+                }
+
+                let settled = false;
+                const timer = setTimeout(() => {
+                    if (!settled) {
+                        settled = true;
+                        reject(new Error('Timeout pembayaran Pi SDK.'));
+                    }
+                }, 60000);
+
+                window.Pi.createPayment(
+                    { amount: Number(amountPi.toFixed(6)), memo, metadata: { type: 'VOTING_PROPOSAL_FEE' } },
+                    {
+                        onReadyForServerApproval: async () => {},
+                        onReadyForServerCompletion: async (paymentId, txid) => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                resolve(txid || paymentId || `PI_FEE_${Date.now()}`);
+                            }
+                        },
+                        onCancel: () => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                reject(new Error('Pembayaran Pi dibatalkan oleh pengguna.'));
+                            }
+                        },
+                        onError: (err) => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                reject(new Error(err?.message || 'Kesalahan Pi SDK Payment.'));
+                            }
+                        }
+                    }
+                );
+            });
         }
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isSubmitting) return;
-            isSubmitting = true;
-            btn.disabled = true;
-            btn.textContent = 'Mengirim...';
 
             const proposalCode = `PROP-${Date.now().toString(36).toUpperCase()}`;
-            const payload = {
-                proposal_code: proposalCode,
-                voting_title: document.getElementById('votingTitle').value.trim(),
-                voting_category: document.getElementById('votingCategory').value.trim() || 'Tata Kelola Global',
-                voting_fee_pi: parseFloat(document.getElementById('votingFee').value) || 0,
-                voting_objective: document.getElementById('votingObjective').value.trim() || null,
-                voting_subject_detail: document.getElementById('votingSubject').value.trim() || null,
-                voting_description: document.getElementById('votingDescription').value.trim(),
-                reference_link: document.getElementById('refLink').value.trim() || null,
-                reference_link_title: document.getElementById('refLinkTitle').value.trim() || null,
-                proposer_name: document.getElementById('proposerName').value.trim(),
-                proposer_username: document.getElementById('proposerUsername').value.replace(/^@/, '').trim() || null,
-                proposer_organization: document.getElementById('proposerOrg').value.trim() || null,
-                proposer_role_title: document.getElementById('proposerRole').value.trim() || null,
-                proposer_country_region: document.getElementById('proposerRegion').value.trim() || null,
-                proposer_contact: document.getElementById('proposerContact').value.trim() || null,
-                proposer_wallet_address: document.getElementById('proposerWallet').value.trim().toUpperCase() || null,
-                approval_status: 'PENDING',
-                attachments_json: []
-            };
+            const feePi = parseFloat(document.getElementById('propFeePi').value) || 0;
+
+            isSubmitting = true;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Mengirim Pengajuan...';
 
             try {
-                let { error } = await supabase.from('voting_proposals').insert([payload]);
-                if (error) {
-                    // Fallback aman ke app_settings queue agar jadwal.html tetap menerima real-time
-                    const { error: qErr } = await supabase.from('app_settings').upsert({
-                        setting_key: `proposal_queue_${proposalCode}`,
-                        setting_value: { ...payload, created_at: new Date().toISOString() },
-                        updated_by: payload.proposer_username || payload.proposer_name,
-                        updated_at: new Date().toISOString()
-                    }, { onConflict: 'setting_key' });
-                    if (qErr) throw new Error(qErr.message);
+                let paymentTxid = null;
+                if (feePi > 0) {
+                    feedback.className = 'text-xs text-amber-300';
+                    feedback.textContent = `Memproses pembayaran biaya jasa ${feePi} Pi melalui Pi SDK...`;
+                    paymentTxid = await processPiServiceFee(feePi, `Biaya Pengajuan ${proposalCode}`);
                 }
 
+                const attachments = [];
+                const imgInput = document.getElementById('propImageFile');
+                if (imgInput.files && imgInput.files[0]) {
+                    const file = imgInput.files[0];
+                    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                    const path = `proposals/${proposalCode}-${Date.now()}-${safeName}`;
+                    const { error: upErr } = await supabase.storage
+                        .from('voting-materials')
+                        .upload(path, file, { contentType: file.type, upsert: false });
+
+                    if (!upErr) {
+                        const { data: pub } = supabase.storage.from('voting-materials').getPublicUrl(path);
+                        if (pub?.publicUrl) {
+                            attachments.push({
+                                material_type: 'IMAGE',
+                                title: file.name,
+                                media_url: pub.publicUrl,
+                                storage_path: path,
+                                mime_type: file.type
+                            });
+                        }
+                    }
+                }
+
+                const payload = {
+                    proposal_code: proposalCode,
+                    proposer_name: document.getElementById('propName').value.trim(),
+                    proposer_username: document.getElementById('propUsername').value.replace(/^@/, '').trim() || null,
+                    proposer_organization: document.getElementById('propOrg').value.trim(),
+                    proposer_role_title: document.getElementById('propRole').value.trim(),
+                    proposer_country_region: document.getElementById('propRegion').value.trim(),
+                    proposer_contact: document.getElementById('propContact').value.trim(),
+                    proposer_wallet_address: document.getElementById('propWallet').value.trim().toUpperCase() || null,
+                    voting_category: document.getElementById('propCategory').value.trim(),
+                    voting_title: document.getElementById('propTitle').value.trim(),
+                    voting_objective: document.getElementById('propObjective').value.trim(),
+                    voting_subject_detail: document.getElementById('propSubject').value.trim(),
+                    voting_description: document.getElementById('propDesc').value.trim(),
+                    voting_fee_pi: feePi,
+                    payment_txid: paymentTxid,
+                    reference_link: document.getElementById('propLink').value.trim() || null,
+                    reference_link_title: document.getElementById('propLinkTitle').value.trim() || null,
+                    attachments_json: attachments,
+                    approval_status: 'PENDING'
+                };
+
+                const { error } = await supabase.from('voting_proposals').insert([payload]);
+                if (error) throw new Error(error.message);
+
+                // Sinkronisasi cadangan ke antrean app_settings
+                await supabase.from('app_settings').upsert({
+                    setting_key: `proposal_queue_${proposalCode}`,
+                    setting_value: { ...payload, created_at: new Date().toISOString() },
+                    updated_by: payload.proposer_username || payload.proposer_name,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'setting_key' });
+
                 form.reset();
-                showMsg(true, `Pengajuan berhasil dikirim dengan kode ${proposalCode}. Menunggu peninjauan Admin di halaman Jadwal.`);
+                feedback.className = 'text-xs text-emerald-400 font-bold';
+                feedback.textContent = `Pengajuan ${proposalCode} berhasil dikirim! Admin akan meninjau dan menjadwalkan voting Anda.`;
             } catch (err) {
-                showMsg(false, 'Gagal mengirim pengajuan: ' + err.message);
+                feedback.className = 'text-xs text-rose-400 font-semibold';
+                feedback.textContent = `Gagal mengirim pengajuan: ${err.message}`;
             } finally {
                 isSubmitting = false;
-                btn.disabled = false;
-                btn.textContent = 'Kirim Pengajuan Voting ke Admin';
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Kirim Pengajuan ke Admin';
             }
         });
     </script>
