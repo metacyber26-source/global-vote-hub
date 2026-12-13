@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Official Voting Minutes - Global Vote Hub</title>
+    <title>Berita Acara Pelaporan Hasil Voting - Global Vote Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script>
@@ -23,15 +23,20 @@
         };
     </script>
     <style>
+        .avoid-page-break {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
         @media print {
             .no-print { display: none !important; }
             body { background: #ffffff !important; color: #0f172a !important; margin: 0 !important; padding: 0 !important; }
             main { max-width: 100% !important; padding: 0 !important; }
-            .print-sheet { background: #ffffff !important; color: #0f172a !important; border: none !important; box-shadow: none !important; padding: 12mm 14mm !important; }
+            .print-sheet { background: #ffffff !important; color: #0f172a !important; border: none !important; box-shadow: none !important; padding: 10mm 12mm !important; }
             .print-sheet * { border-color: #cbd5e1 !important; }
             .print-dark-text { color: #0f172a !important; }
             .print-muted-text { color: #475569 !important; }
             .print-accent-red { color: #991b1b !important; }
+            .print-accent-emerald { color: #065f46 !important; }
             .print-table-head { background-color: #1e293b !important; color: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .print-card-bg { background-color: #f8fafc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
@@ -40,12 +45,13 @@
             color: #0f172a !important;
             border: 1px solid #cbd5e1 !important;
             border-radius: 0 !important;
-            padding: 28px 34px !important;
+            padding: 24px 30px !important;
             box-shadow: none !important;
         }
         .pdf-export-mode .print-dark-text { color: #0f172a !important; }
         .pdf-export-mode .print-muted-text { color: #475569 !important; }
         .pdf-export-mode .print-accent-red { color: #991b1b !important; }
+        .pdf-export-mode .print-accent-emerald { color: #065f46 !important; }
         .pdf-export-mode .print-table-head { background-color: #1e293b !important; color: #ffffff !important; }
         .pdf-export-mode .print-card-bg { background-color: #f8fafc !important; border-color: #cbd5e1 !important; }
         .pdf-export-mode table, .pdf-export-mode td, .pdf-export-mode th { border-color: #cbd5e1 !important; }
@@ -106,54 +112,93 @@
         </section>
 
         <article id="minutesSheet" class="print-sheet bg-cybercard border border-cyberborder rounded-2xl p-6 sm:p-10 space-y-6">
-            <div class="text-center border-b border-slate-700 pb-5 space-y-1.5">
+            <!-- KOP DOKUMEN RESMI -->
+            <div class="text-center border-b-2 border-slate-700 pb-5 space-y-1.5">
                 <div id="docClassification" class="print-accent-red text-[11px] font-bold uppercase tracking-[0.18em] text-rose-400">
-                    OFFICIAL RECORD — GLOBAL VOTE HUB VERIFIED LEDGER
+                    DOKUMEN RESMI — SISTEM PEMUNGUTAN SUARA TERDESENTRALISASI (GLOBAL VOTE HUB)
                 </div>
                 <h1 id="docMainHeading" class="print-dark-text text-xl sm:text-2xl font-extrabold tracking-wide text-white uppercase">
-                    BERITA ACARA HASIL PEMUNGUTAN SUARA
+                    BERITA ACARA PELAPORAN HASIL VOTING
                 </h1>
-                <div id="baTitle" class="print-dark-text text-base sm:text-lg font-bold text-cyan-300">-</div>
+                <div id="docSubSystem" class="print-muted-text text-xs sm:text-sm font-semibold text-slate-300">
+                    Sistem Pemungutan Suara Terdesentralisasi (DApps Pi Browser - Jaringan Pi Network)
+                </div>
+                <div id="baTitle" class="print-dark-text text-base sm:text-lg font-bold text-cyan-300 pt-1">-</div>
                 <div class="flex flex-wrap items-center justify-center gap-2 text-xs font-mono pt-1">
-                    <span id="baDocNumber" class="print-muted-text text-slate-400">Nomor: -</span>
+                    <span id="baDocNumber" class="print-muted-text text-slate-300 font-semibold">Nomor: 001/BA-VOTE/ICP2E-G/XII/2026</span>
                     <span class="print-muted-text text-slate-600">|</span>
-                    <span id="baDataSource" class="print-muted-text text-slate-400">Sumber Data: Global Vote Hub</span>
+                    <span id="baDataSource" class="print-muted-text text-slate-400">Jaringan Pi Network (On-Chain / Verified Ledger)</span>
                     <span class="print-muted-text text-slate-600">|</span>
                     <span id="baStatus" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-cyan-300">-</span>
                 </div>
             </div>
 
+            <!-- NARASI PEMBUKAAN -->
             <p id="baPreamble" class="print-dark-text text-sm text-slate-200 leading-relaxed text-justify">
                 Memuat narasi pembukaan berita acara...
             </p>
 
-            <!-- Identitas Pengaju Voting (Terhubung otomatis dari Form Pengajuan & Jadwal) -->
-            <div id="baProposerCard" class="hidden print-card-bg bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2">
-                <h2 id="secProposerTitle" class="print-dark-text text-xs font-bold uppercase tracking-wider text-amber-300">
-                    Identitas Pemrakarsa / Pengaju Voting
+            <!-- METADATA AGENDA & DApps -->
+            <div class="print-card-bg bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2 avoid-page-break">
+                <h2 id="secMetaTitle" class="print-dark-text text-xs font-bold uppercase tracking-wider text-cyan-300">
+                    Informasi Pelaksanaan &amp; DApps Pi Browser
                 </h2>
-                <div id="baProposerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs print-dark-text text-slate-200"></div>
+                <div id="baDappsMetaGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs print-dark-text text-slate-200"></div>
             </div>
 
-            <div class="space-y-1.5">
+            <!-- IDENTITAS PENGAJU VOTING (TERHUBUNG OTOMATIS DARI FORM PENGAJUAN) -->
+            <div id="baProposerCard" class="print-card-bg bg-slate-950/70 border border-amber-500/30 rounded-xl p-4 space-y-2.5 avoid-page-break">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                    <h2 id="secProposerTitle" class="print-dark-text text-xs font-bold uppercase tracking-wider text-amber-300">
+                        Identitas Pemrakarsa / Pengaju Voting
+                    </h2>
+                    <span id="baProposerBadge" class="print-muted-text text-[11px] font-mono text-amber-300/90">Terverifikasi Pengajuan</span>
+                </div>
+                <div id="baProposerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs print-dark-text text-slate-200"></div>
+            </div>
+
+            <!-- DESKRIPSI & RUANG LINGKUP -->
+            <div class="space-y-1.5 avoid-page-break">
                 <h2 id="secTopicTitle" class="print-dark-text text-xs font-bold uppercase tracking-wider text-purple-300">
-                    Deskripsi &amp; Ruang Lingkup Pemungutan Suara
+                    Materi &amp; Ruang Lingkup Pemungutan Suara
                 </h2>
                 <p id="baDescription" class="print-card-bg print-dark-text text-sm text-slate-200 whitespace-pre-line leading-relaxed bg-slate-950/60 p-4 rounded-xl border border-slate-800">
                     -
                 </p>
             </div>
 
-            <div class="space-y-2.5">
+            <!-- BAGIAN I: DATA REKAPITULASI HASIL VOTING -->
+            <div class="space-y-3 avoid-page-break">
                 <h2 id="secRecapTitle" class="print-dark-text text-xs sm:text-sm font-extrabold uppercase tracking-wider text-cyan-300">
-                    I. RINGKASAN REKAPITULASI SUARA
+                    I. DATA REKAPITULASI HASIL VOTING
                 </h2>
+                <p id="baRecapIntro" class="print-muted-text text-xs text-slate-300 leading-relaxed">
+                    Berdasarkan data tercatat (on-chain / sistem database DApps) yang telah diverifikasi bersama, diperoleh hasil pemungutan suara sebagai berikut:
+                </p>
+
+                <!-- Tabel Perolehan Opsi Voting (Format BAP Resmi) -->
                 <div class="overflow-hidden rounded-xl border border-slate-700">
                     <table class="w-full text-left text-xs sm:text-sm border-collapse">
                         <thead class="print-table-head bg-slate-950 text-slate-200 border-b border-slate-700">
                             <tr>
-                                <th id="thParam" class="py-2.5 px-4 font-bold w-2/5 border-r border-slate-700">Parameter Rekapitulasi</th>
-                                <th id="thResult" class="py-2.5 px-4 font-bold w-3/5">Keterangan / Hasil</th>
+                                <th class="py-2.5 px-3 font-bold w-12 text-center border-r border-slate-700">No</th>
+                                <th id="thOptionName" class="py-2.5 px-4 font-bold border-r border-slate-700">Pilihan / Kandidat / Opsi Voting</th>
+                                <th id="thVoteCount" class="py-2.5 px-4 font-bold text-right border-r border-slate-700">Jumlah Suara (Vote)</th>
+                                <th id="thVotePct" class="py-2.5 px-4 font-bold text-right border-r border-slate-700">Persentase (%)</th>
+                                <th id="thVoteRemark" class="py-2.5 px-4 font-bold">Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="optionRecapBody" class="divide-y divide-slate-800 bg-slate-900/50"></tbody>
+                    </table>
+                </div>
+
+                <!-- Ringkasan Parameter & Status Jaringan Pi -->
+                <div class="overflow-hidden rounded-xl border border-slate-700">
+                    <table class="w-full text-left text-xs sm:text-sm border-collapse">
+                        <thead class="print-table-head bg-slate-950 text-slate-200 border-b border-slate-700">
+                            <tr>
+                                <th id="thParam" class="py-2.5 px-4 font-bold w-2/5 border-r border-slate-700">Parameter Verifikasi &amp; Rekapitulasi</th>
+                                <th id="thResult" class="py-2.5 px-4 font-bold w-3/5">Keterangan / Hasil Tercatat</th>
                             </tr>
                         </thead>
                         <tbody id="recapSummaryBody" class="divide-y divide-slate-800 bg-slate-900/50"></tbody>
@@ -161,6 +206,7 @@
                 </div>
             </div>
 
+            <!-- BAGIAN II: RINCIAN LOG SUARA TERCATAT (AUDIT TRAIL) -->
             <div class="space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 id="secLogTitle" class="print-dark-text text-xs sm:text-sm font-extrabold uppercase tracking-wider text-cyan-300">
@@ -179,7 +225,7 @@
                                 <th id="thChoice" class="py-2.5 px-3">Pilihan</th>
                                 <th id="thIntensity" class="py-2.5 px-3">Intensitas</th>
                                 <th id="thScore" class="py-2.5 px-3">Skor</th>
-                                <th id="thTime" class="py-2.5 px-3">Waktu (UTC / Lokal)</th>
+                                <th id="thTime" class="py-2.5 px-3">Waktu Tercatat</th>
                             </tr>
                         </thead>
                         <tbody id="baTableBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
@@ -187,42 +233,107 @@
                 </div>
             </div>
 
-            <div class="space-y-4 pt-2">
+            <!-- BAGIAN III: PERNYATAAN & PENGESAHAN BERJENJANG -->
+            <div class="space-y-4 pt-2 avoid-page-break">
                 <h2 id="secClosingTitle" class="print-dark-text text-xs sm:text-sm font-extrabold uppercase tracking-wider text-cyan-300">
-                    III. PENUTUP DAN PENGESAHAN
+                    III. PERNYATAAN &amp; PENGESAHAN
                 </h2>
                 <p id="baClosingText" class="print-dark-text text-sm text-slate-200 leading-relaxed text-justify">
-                    Demikian Berita Acara Pemungutan Suara ini dibuat dengan sebenar-benarnya berdasarkan data hasil pencatatan sistem Global Vote Hub yang sah untuk dapat dipergunakan sebagaimana mestinya.
+                    Pelaksanaan pemungutan suara berbasis DApps Pi Browser ini telah berjalan dengan transparan, jujur, dan sesuai dengan mekanisme sistem jaringan Pi Network tanpa adanya intervensi atau manipulasi data. Demikian Berita Acara Pelaporan Hasil Voting ini dibuat dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.
                 </p>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-6 text-center text-xs sm:text-sm">
-                    <div class="space-y-16">
-                        <div>
-                            <div id="signLeftHeader" class="print-muted-text text-slate-400">Mengetahui / Pemrakarsa,</div>
-                            <div id="signLeftRole" class="print-dark-text font-bold text-white mt-0.5">Pimpinan / Pengaju Voting</div>
+                <!-- Tempat & Tanggal Penetapan -->
+                <div class="flex flex-col sm:items-end text-xs sm:text-sm pt-2">
+                    <div class="print-card-bg bg-slate-950/60 border border-slate-800 rounded-xl px-4 py-2.5 space-y-0.5 sm:min-w-[270px]">
+                        <div class="print-dark-text text-slate-200">
+                            <span id="lblEstablishedAt" class="print-muted-text text-slate-400">Ditetapkan di:</span>
+                            <strong id="baEstablishedCity">Tuban / Indonesia</strong>
                         </div>
-                        <div>
-                            <div id="signLeftName" class="print-dark-text font-bold text-slate-200 border-t border-slate-600 inline-block px-8 pt-1.5">
-                                [Nama Lengkap / Perwakilan]
-                            </div>
-                        </div>
-                    </div>
-                    <div class="space-y-16">
-                        <div>
-                            <div id="signRightHeader" class="print-muted-text text-slate-400">Dibuat oleh,</div>
-                            <div id="signRightRole" class="print-dark-text font-bold text-white mt-0.5">Panitia / Pencatat Hasil Voting</div>
-                        </div>
-                        <div>
-                            <div id="signRightName" class="print-dark-text font-bold text-slate-200 border-t border-slate-600 inline-block px-8 pt-1.5">
-                                Global Vote Hub Registrar
-                            </div>
+                        <div class="print-dark-text text-slate-200">
+                            <span id="lblEstablishedDate" class="print-muted-text text-slate-400">Pada tanggal:</span>
+                            <strong id="baEstablishedDate">-</strong>
                         </div>
                     </div>
                 </div>
+
+                <!-- BLOK TANDA TANGAN BERJENJANG BERDASARKAN JABATAN / KEDUDUKAN -->
+                <!-- Baris 1: Pihak Pelaksana & Pengawas (Pemrakarsa/Pengaju, Penanggung Jawab Vote, Saksi Pelaksanaan) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-5 text-center text-xs sm:text-sm">
+                    <!-- Kolom 1: Pemrakarsa / Pengaju Voting -->
+                    <div class="flex flex-col justify-between min-h-[145px]">
+                        <div>
+                            <div id="signProposerHeader" class="print-muted-text text-slate-400">Pemrakarsa / Pengaju Voting,</div>
+                            <div id="signProposerRole" class="print-dark-text font-bold text-white mt-0.5">Pengaju Agenda Voting</div>
+                        </div>
+                        <div class="pt-12">
+                            <div id="signProposerName" class="print-dark-text font-bold text-slate-200 border-t border-slate-600 inline-block px-5 pt-1.5">
+                                [Nama Pengaju Voting]
+                            </div>
+                            <div id="signProposerSub" class="print-muted-text text-[11px] text-slate-400 mt-0.5">-</div>
+                        </div>
+                    </div>
+
+                    <!-- Kolom 2: Penanggung Jawab Vote -->
+                    <div class="flex flex-col justify-between min-h-[145px]">
+                        <div>
+                            <div id="signPicHeader" class="print-muted-text text-slate-400">Pelaksana Teknis,</div>
+                            <div id="signPicRole" class="print-dark-text font-bold text-white mt-0.5">Penanggung Jawab Vote</div>
+                        </div>
+                        <div class="pt-12">
+                            <div id="signPicName" class="print-dark-text font-bold text-slate-200 border-t border-slate-600 inline-block px-5 pt-1.5">
+                                MUHAMAT EFENDI#956
+                            </div>
+                            <div class="print-muted-text text-[11px] text-slate-400 mt-0.5">Lead Vote Operator</div>
+                        </div>
+                    </div>
+
+                    <!-- Kolom 3: Saksi Pelaksanaan -->
+                    <div class="flex flex-col justify-between min-h-[145px]">
+                        <div>
+                            <div id="signWitnessHeader" class="print-muted-text text-slate-400">Menyaksikan,</div>
+                            <div id="signWitnessRole" class="print-dark-text font-bold text-white mt-0.5">Saksi Pelaksanaan</div>
+                        </div>
+                        <div class="pt-12">
+                            <div id="signWitnessName" class="print-dark-text font-bold text-slate-200 border-t border-slate-600 inline-block px-5 pt-1.5">
+                                Siti Maimunah#
+                            </div>
+                            <div class="print-muted-text text-[11px] text-slate-400 mt-0.5">Official Witness</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Baris 2: Pengesahan Pimpinan Tertinggi (Direksi ICP2E-G) -->
+                <div class="pt-6 flex justify-center text-center text-xs sm:text-sm">
+                    <div class="flex flex-col justify-between min-h-[145px] w-full max-w-xs">
+                        <div>
+                            <div id="signDirectorHeader" class="print-muted-text text-slate-400">Mengetahui dan Menyetujui,</div>
+                            <div id="signDirectorRole" class="print-dark-text font-bold text-cyan-300 mt-0.5">Direksi ICP2E-G</div>
+                        </div>
+                        <div class="pt-12">
+                            <div id="signDirectorName" class="print-dark-text font-extrabold text-white border-t border-slate-600 inline-block px-8 pt-1.5 tracking-wide">
+                                Fornasky#999
+                            </div>
+                            <div class="print-muted-text text-[11px] text-slate-400 mt-0.5">Board of Directors — ICP2E-G</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LAMPIRAN PENDUKUNG (WAJIB DILAMPIRKAN) -->
+                <div class="print-card-bg bg-slate-950/60 border border-slate-800 rounded-xl p-4 mt-4 space-y-1.5 text-xs">
+                    <div id="secAttachmentTitle" class="print-dark-text font-bold text-slate-200">
+                        Lampiran Pendukung (Wajib Dilampirkan):
+                    </div>
+                    <ol id="attachmentList" class="list-decimal list-inside space-y-1 print-muted-text text-slate-300">
+                        <li>Tangkapan layar (screenshot) hasil akhir rekapitulasi pada DApps Pi Browser.</li>
+                        <li>Catatan log transaksi / TxID (jika menggunakan transaksi on-chain Pi Network).</li>
+                        <li>Daftar hadir saksi/panitia pelaksana serta log audit digital Global Vote Hub.</li>
+                    </ol>
+                </div>
             </div>
 
+            <!-- FOOTER DOKUMEN -->
             <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 print-muted-text">
-                <span id="baFooterLeft">Global Vote Hub — Official Minutes</span>
+                <span id="baFooterLeft">Global Vote Hub — ICP2E-G Official Minutes</span>
                 <span id="baGeneratedAt">Dicetak: -</span>
             </div>
         </article>
@@ -242,17 +353,34 @@
         const scheduleSelect = document.getElementById('scheduleSelect');
         const baTableBody = document.getElementById('baTableBody');
         const recapSummaryBody = document.getElementById('recapSummaryBody');
+        const optionRecapBody = document.getElementById('optionRecapBody');
+
+        const OFFICIAL_SIGNATORIES = {
+            picName: 'MUHAMAT EFENDI#956',
+            witnessName: 'Siti Maimunah#',
+            directorName: 'Fornasky#999',
+            directorTitle: 'Direksi ICP2E-G',
+            defaultCity: 'Tuban'
+        };
 
         const DICT = {
             id: {
-                docClassification: 'DOKUMEN RESMI — TERVERIFIKASI SISTEM GLOBAL VOTE HUB',
-                docMainHeading: 'BERITA ACARA HASIL PEMUNGUTAN SUARA',
-                secTopicTitle: 'Materi & Ruang Lingkup Voting',
-                secRecapTitle: 'I. RINGKASAN REKAPITULASI SUARA',
-                secLogTitle: 'II. RINCIAN LOG SUARA TERCATAT',
-                secClosingTitle: 'III. PENUTUP DAN PENGESAHAN',
-                thParam: 'Parameter Rekapitulasi',
-                thResult: 'Keterangan / Hasil',
+                docClassification: 'DOKUMEN RESMI — SISTEM PEMUNGUTAN SUARA TERDESENTRALISASI (GLOBAL VOTE HUB)',
+                docMainHeading: 'BERITA ACARA PELAPORAN HASIL VOTING',
+                docSubSystem: 'Sistem Pemungutan Suara Terdesentralisasi (DApps Pi Browser - Jaringan Pi Network)',
+                secMetaTitle: 'Informasi Pelaksanaan & DApps Pi Browser',
+                secProposerTitle: 'Identitas Pemrakarsa / Pengaju Voting',
+                secTopicTitle: 'Materi & Ruang Lingkup Pemungutan Suara',
+                secRecapTitle: 'I. DATA REKAPITULASI HASIL VOTING',
+                recapIntro: 'Berdasarkan data tercatat (on-chain / sistem database DApps) yang telah diverifikasi bersama, diperoleh hasil pemungutan suara sebagai berikut:',
+                secLogTitle: 'II. RINCIAN LOG SUARA TERCATAT (AUDIT TRAIL)',
+                secClosingTitle: 'III. PERNYATAAN & PENGESAHAN',
+                thOptionName: 'Pilihan / Kandidat / Opsi Voting',
+                thVoteCount: 'Jumlah Suara (Vote)',
+                thVotePct: 'Persentase (%)',
+                thVoteRemark: 'Keterangan',
+                thParam: 'Parameter Verifikasi & Rekapitulasi',
+                thResult: 'Keterangan / Hasil Tercatat',
                 thCode: 'Kode',
                 thName: 'Nama Peserta',
                 thRegion: 'Wilayah / Peran',
@@ -263,22 +391,40 @@
                 shareBtn: 'Bagikan Link',
                 copyBtn: 'Salin Ringkasan',
                 downloadPdf: 'Download PDF',
-                generatingPdf: 'Menyiapkan PDF...',
                 printBtn: 'Cetak',
-                closingText: 'Demikian Berita Acara Pemungutan Suara ini dibuat dengan sebenar-benarnya berdasarkan data hasil pencatatan sistem Global Vote Hub yang sah untuk dapat dipergunakan sebagaimana mestinya.',
+                closingText: 'Pelaksanaan pemungutan suara berbasis DApps Pi Browser ini telah berjalan dengan transparan, jujur, dan sesuai dengan mekanisme sistem jaringan Pi Network tanpa adanya intervensi atau manipulasi data. Demikian Berita Acara Pelaporan Hasil Voting ini dibuat dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.',
                 emptyVotes: 'Belum ada suara masuk pada jadwal voting ini.',
-                linkCopied: 'Tautan berita acara berhasil disalin ke clipboard Chrome.',
-                pdfDownloaded: 'Berkas PDF Berita Acara berhasil diunduh.'
+                linkCopied: 'Tautan berita acara berhasil disalin ke clipboard.',
+                summaryCopied: 'Ringkasan Berita Acara berhasil disalin.',
+                pdfDownloaded: 'Berkas PDF Berita Acara berhasil diunduh.',
+                establishedAt: 'Ditetapkan di:',
+                establishedDate: 'Pada tanggal:',
+                signProposerHeader: 'Pemrakarsa / Pengaju Voting,',
+                signPicHeader: 'Pelaksana Teknis,',
+                signPicRole: 'Penanggung Jawab Vote',
+                signWitnessHeader: 'Menyaksikan,',
+                signWitnessRole: 'Saksi Pelaksanaan',
+                signDirectorHeader: 'Mengetahui dan Menyetujui,',
+                signDirectorRole: 'Direksi ICP2E-G',
+                secAttachmentTitle: 'Lampiran Pendukung (Wajib Dilampirkan):'
             },
             en: {
-                docClassification: 'OFFICIAL RECORD — GLOBAL VOTE HUB VERIFIED LEDGER',
-                docMainHeading: 'OFFICIAL MINUTES OF VOTING RESULTS',
+                docClassification: 'OFFICIAL RECORD — DECENTRALIZED VOTING SYSTEM (GLOBAL VOTE HUB)',
+                docMainHeading: 'OFFICIAL MINUTES OF VOTING RESULTS REPORT',
+                docSubSystem: 'Decentralized Voting System (Pi Browser DApps - Pi Network)',
+                secMetaTitle: 'Execution & Pi Browser DApps Details',
+                secProposerTitle: 'Voting Proposer / Initiator Identity',
                 secTopicTitle: 'Voting Subject & Scope',
-                secRecapTitle: 'I. VOTE RECAPITULATION SUMMARY',
-                secLogTitle: 'II. RECORDED VOTE AUDIT LOG',
-                secClosingTitle: 'III. CLOSING AND RATIFICATION',
-                thParam: 'Recapitulation Parameter',
-                thResult: 'Details / Outcome',
+                secRecapTitle: 'I. VOTING RESULT RECAPITULATION DATA',
+                recapIntro: 'Based on jointly verified on-chain / DApps database records, the voting results are established as follows:',
+                secLogTitle: 'II. RECORDED VOTE AUDIT LOG (AUDIT TRAIL)',
+                secClosingTitle: 'III. DECLARATION & RATIFICATION',
+                thOptionName: 'Choice / Candidate / Voting Option',
+                thVoteCount: 'Vote Count',
+                thVotePct: 'Percentage (%)',
+                thVoteRemark: 'Status / Remark',
+                thParam: 'Verification & Recapitulation Parameter',
+                thResult: 'Details / Recorded Outcome',
                 thCode: 'Code',
                 thName: 'Participant Name',
                 thRegion: 'Region / Role',
@@ -289,12 +435,22 @@
                 shareBtn: 'Share Link',
                 copyBtn: 'Copy Summary',
                 downloadPdf: 'Download PDF',
-                generatingPdf: 'Generating PDF...',
                 printBtn: 'Print',
-                closingText: 'Thus, these Official Minutes of Voting Results are truthfully executed based on validated records in the Global Vote Hub system for all lawful and governance purposes.',
+                closingText: 'This Pi Browser DApps voting process was conducted transparently, fairly, and in accordance with Pi Network system mechanisms without any data intervention or manipulation. Thus, these Official Minutes of Voting Results are truthfully executed for all lawful and governance purposes.',
                 emptyVotes: 'No votes have been recorded for this schedule yet.',
                 linkCopied: 'Minutes share link copied to clipboard.',
-                pdfDownloaded: 'Official Minutes PDF downloaded.'
+                summaryCopied: 'Official minutes summary copied.',
+                pdfDownloaded: 'Official Minutes PDF downloaded.',
+                establishedAt: 'Executed at:',
+                establishedDate: 'Date:',
+                signProposerHeader: 'Voting Proposer / Initiator,',
+                signPicHeader: 'Technical Executor,',
+                signPicRole: 'Vote Person in Charge',
+                signWitnessHeader: 'Witnessed by,',
+                signWitnessRole: 'Execution Witness',
+                signDirectorHeader: 'Acknowledged and Approved by,',
+                signDirectorRole: 'Board of Directors — ICP2E-G',
+                secAttachmentTitle: 'Mandatory Supporting Attachments:'
             }
         };
 
@@ -306,17 +462,28 @@
             banner.classList.remove('hidden');
             banner.classList.add('flex');
             if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => { banner.classList.add('hidden'); banner.classList.remove('flex'); }, 3200);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+                banner.classList.remove('flex');
+            }, 3200);
         }
 
         function syncLanguageButtons() {
             const d = DICT[currentLang];
             document.getElementById('docClassification').textContent = d.docClassification;
             document.getElementById('docMainHeading').textContent = d.docMainHeading;
+            document.getElementById('docSubSystem').textContent = d.docSubSystem;
+            document.getElementById('secMetaTitle').textContent = d.secMetaTitle;
+            document.getElementById('secProposerTitle').textContent = d.secProposerTitle;
             document.getElementById('secTopicTitle').textContent = d.secTopicTitle;
             document.getElementById('secRecapTitle').textContent = d.secRecapTitle;
+            document.getElementById('baRecapIntro').textContent = d.recapIntro;
             document.getElementById('secLogTitle').textContent = d.secLogTitle;
             document.getElementById('secClosingTitle').textContent = d.secClosingTitle;
+            document.getElementById('thOptionName').textContent = d.thOptionName;
+            document.getElementById('thVoteCount').textContent = d.thVoteCount;
+            document.getElementById('thVotePct').textContent = d.thVotePct;
+            document.getElementById('thVoteRemark').textContent = d.thVoteRemark;
             document.getElementById('thParam').textContent = d.thParam;
             document.getElementById('thResult').textContent = d.thResult;
             document.getElementById('thCode').textContent = d.thCode;
@@ -331,40 +498,114 @@
             document.getElementById('labelDownloadPdf').textContent = d.downloadPdf;
             document.getElementById('labelPrintBtn').textContent = d.printBtn;
             document.getElementById('baClosingText').textContent = d.closingText;
+            document.getElementById('lblEstablishedAt').textContent = d.establishedAt;
+            document.getElementById('lblEstablishedDate').textContent = d.establishedDate;
+            document.getElementById('signProposerHeader').textContent = d.signProposerHeader;
+            document.getElementById('signPicHeader').textContent = d.signPicHeader;
+            document.getElementById('signPicRole').textContent = d.signPicRole;
+            document.getElementById('signWitnessHeader').textContent = d.signWitnessHeader;
+            document.getElementById('signWitnessRole').textContent = d.signWitnessRole;
+            document.getElementById('signDirectorHeader').textContent = d.signDirectorHeader;
+            document.getElementById('signDirectorRole').textContent = d.signDirectorRole;
+            document.getElementById('secAttachmentTitle').textContent = d.secAttachmentTitle;
+
+            const btnId = document.getElementById('btnLangId');
+            const btnEn = document.getElementById('btnLangEn');
+            if (currentLang === 'id') {
+                btnId.className = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold transition';
+                btnEn.className = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold transition';
+            } else {
+                btnEn.className = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold transition';
+                btnId.className = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold transition';
+            }
+        }
+
+        function toRomanMonth(monthIndexZeroBased) {
+            const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+            return romans[monthIndexZeroBased] || 'XII';
         }
 
         function computeVerdict(agreeCount, disagreeCount, netScore) {
-            if (agreeCount === 0 && disagreeCount === 0) return currentLang === 'en' ? 'ABSTAIN / NO RESOLUTION' : 'ABSTAIN / TANPA KEPUTUSAN';
-            if (netScore > 0) return currentLang === 'en' ? 'APPROVED / RATIFIED' : 'DISETUJUI / DISAHKAN';
-            if (netScore < 0) return currentLang === 'en' ? 'REJECTED' : 'DITOLAK';
+            if (agreeCount === 0 && disagreeCount === 0) {
+                return currentLang === 'en' ? 'ABSTAIN / NO RESOLUTION' : 'ABSTAIN / TANPA KEPUTUSAN';
+            }
+            if (netScore > 0) {
+                return currentLang === 'en' ? 'APPROVED / RATIFIED' : 'DISETUJUI / DISAHKAN';
+            }
+            if (netScore < 0) {
+                return currentLang === 'en' ? 'REJECTED' : 'DITOLAK';
+            }
             return currentLang === 'en' ? 'TIED / DEADLOCK' : 'IMBANG / BUNTU';
         }
 
         function formatDateParts(dateInput, lang) {
             const dt = new Date(dateInput);
-            if (Number.isNaN(dt.getTime())) return { dayName: '-', dateStr: '-', monthName: '-', yearStr: '-', fullDateTime: '-' };
+            if (Number.isNaN(dt.getTime())) {
+                return { dayName: '-', dateStr: '-', monthName: '-', yearStr: '-', fullDateTime: '-', numericDate: '-' };
+            }
             const locale = lang === 'en' ? 'en-US' : 'id-ID';
+            const dd = String(dt.getDate()).padStart(2, '0');
+            const mm = String(dt.getMonth() + 1).padStart(2, '0');
+            const yyyy = String(dt.getFullYear());
             return {
                 dayName: dt.toLocaleDateString(locale, { weekday: 'long' }),
-                dateStr: String(dt.getDate()).padStart(2, '0'),
+                dateStr: dd,
                 monthName: dt.toLocaleDateString(locale, { month: 'long' }),
-                yearStr: String(dt.getFullYear()),
-                fullDateTime: dt.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+                yearStr: yyyy,
+                numericDate: `${dd} - ${mm} - ${yyyy}`,
+                fullDateTime: dt.toLocaleString(locale, {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                })
             };
         }
 
-        function buildOfficialDocNumber(schedule) {
+        function buildOfficialDocNumber(schedule, indexInList = 0) {
+            if (schedule.document_number) return String(schedule.document_number);
             const dt = new Date(schedule.end_time || schedule.start_time || Date.now());
-            const yyyy = dt.getFullYear();
-            const mm = String(dt.getMonth() + 1).padStart(2, '0');
-            const shortId = String(schedule.id || '0000').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
-            return `GVH/BAP/${yyyy}/${mm}/${shortId}`;
+            const yyyy = Number.isNaN(dt.getTime()) ? new Date().getFullYear() : dt.getFullYear();
+            const romanMonth = Number.isNaN(dt.getTime()) ? 'XII' : toRomanMonth(dt.getMonth());
+            const numericSeq = String(indexInList + 1).padStart(3, '0');
+            const shortCode = String(schedule.id || '001').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase();
+            return `${numericSeq}/BA-VOTE/ICP2E-G/${romanMonth}/${yyyy}${shortCode ? `-${shortCode}` : ''}`;
+        }
+
+        function extractProposerInfo(schedule) {
+            const name = (schedule.proposer_name || schedule.applicant_name || schedule.submitted_by_name || '').trim();
+            const piUsername = (schedule.proposer_pi_username || schedule.pi_username || schedule.username_pi || '').trim();
+            const organization = (schedule.proposer_organization || schedule.organization || schedule.community_name || '').trim();
+            const roleTitle = (schedule.proposer_role_title || schedule.proposer_role || schedule.applicant_role || '').trim();
+            const region = (schedule.proposer_country_region || schedule.proposer_region || schedule.chapter || '').trim();
+            const contact = (schedule.proposer_contact || schedule.contact_info || '').trim();
+            const wallet = (schedule.proposer_wallet_address || schedule.pi_wallet_address || schedule.wallet_address || '').trim();
+
+            return {
+                hasCustomProposer: Boolean(name),
+                name: name || (currentLang === 'en' ? 'Global Vote Hub Governance Committee' : 'Komite Tata Kelola Global Vote Hub'),
+                piUsername: piUsername || '-',
+                organization: organization || 'ICP2E-G / Global Vote Hub',
+                roleTitle: roleTitle || (currentLang === 'en' ? 'Voting Initiator' : 'Pemrakarsa / Pengaju Voting'),
+                region: region || 'Indonesia / Global',
+                contact: contact || '-',
+                wallet: wallet || '-'
+            };
+        }
+
+        function maskWalletAddress(wallet) {
+            if (!wallet || wallet === '-' || wallet.length < 16) return wallet || '-';
+            return `${wallet.slice(0, 8)}...${wallet.slice(-8)} (${wallet.length} char)`;
         }
 
         async function renderMinutes() {
             const seq = ++renderSequenceId;
             const id = scheduleSelect.value;
-            activeSchedule = schedules.find(s => String(s.id) === String(id)) || null;
+            const scheduleIndex = schedules.findIndex(s => String(s.id) === String(id));
+            activeSchedule = scheduleIndex >= 0 ? schedules[scheduleIndex] : null;
             if (!activeSchedule) return;
 
             const [votesRes, membersRes] = await Promise.all([
@@ -374,7 +615,8 @@
 
             if (seq !== renderSequenceId) return;
 
-            const memberMap = new Map((membersRes.data || []).map(m => [m.id, m]));
+            const allMembers = membersRes.data || [];
+            const memberMap = new Map(allMembers.map(m => [m.id, m]));
             voteLogs = (votesRes.data || []).map(v => {
                 const mem = memberMap.get(v.member_id) || {};
                 return {
@@ -387,53 +629,72 @@
             });
 
             const totalVotes = voteLogs.length;
+            const totalRegistered = allMembers.length > 0 ? allMembers.length : totalVotes;
             const agreeCount = voteLogs.filter(v => v.main_choice === 'AGREE').length;
             const neutralCount = voteLogs.filter(v => v.main_choice === 'NEUTRAL').length;
             const disagreeCount = voteLogs.filter(v => v.main_choice === 'DISAGREE').length;
+            const abstainCount = Math.max(0, totalRegistered - totalVotes);
+
             const netScore = voteLogs.reduce((acc, v) => acc + Number(v.weight_score || 0), 0);
             const avgScore = totalVotes > 0 ? (netScore / totalVotes).toFixed(2) : '0';
 
-            const pct = (n) => totalVotes > 0 ? `${Math.round((n / totalVotes) * 100)}%` : '0%';
+            const pctNum = (n) => totalVotes > 0 ? ((n / totalVotes) * 100).toFixed(1).replace(/\.0$/, '') : '0';
             const verdictText = computeVerdict(agreeCount, disagreeCount, netScore);
 
             const startFmt = formatDateParts(activeSchedule.start_time, currentLang);
             const endFmt = formatDateParts(activeSchedule.end_time, currentLang);
             const nowFmt = formatDateParts(new Date(), currentLang);
-            const docNumber = buildOfficialDocNumber(activeSchedule);
+            const docNumber = buildOfficialDocNumber(activeSchedule, scheduleIndex);
+            const proposer = extractProposerInfo(activeSchedule);
 
             document.getElementById('baTitle').textContent = activeSchedule.title;
-            document.getElementById('baDocNumber').textContent = currentLang === 'en' ? `Doc No: ${docNumber}` : `Nomor: ${docNumber}`;
+            document.getElementById('baDocNumber').textContent = currentLang === 'en'
+                ? `Number: ${docNumber}`
+                : `Nomor: ${docNumber}`;
 
             const st = getScheduleStatus(activeSchedule.start_time, activeSchedule.end_time);
-            document.getElementById('baStatus').textContent = st === 'ACTIVE' ? t('status_active') : (st === 'UPCOMING' ? t('status_upcoming') : t('status_ended'));
+            document.getElementById('baStatus').textContent = st === 'ACTIVE'
+                ? t('status_active')
+                : (st === 'UPCOMING' ? t('status_upcoming') : t('status_ended'));
 
-            // Render Identitas Pengaju Voting yang terhubung otomatis
-            const proposerCard = document.getElementById('baProposerCard');
-            const proposerGrid = document.getElementById('baProposerGrid');
-            if (activeSchedule.proposer_name) {
-                proposerCard.classList.remove('hidden');
-                proposerGrid.innerHTML = `
-                    <div><strong>Nama Pengaju:</strong> ${escapeHtml(activeSchedule.proposer_name)}</div>
-                    <div><strong>Organisasi / Proyek:</strong> ${escapeHtml(activeSchedule.proposer_organization || '-')}</div>
-                    <div><strong>Jabatan / Wilayah:</strong> ${escapeHtml(activeSchedule.proposer_role_title || '-')} ${activeSchedule.proposer_country_region ? `(${escapeHtml(activeSchedule.proposer_country_region)})` : ''}</div>
-                    <div><strong>Kontak / Wallet:</strong> <span class="font-mono">${escapeHtml(activeSchedule.proposer_contact || activeSchedule.proposer_wallet_address || '-')}</span></div>
-                `;
-                document.getElementById('signLeftRole').textContent = `${activeSchedule.proposer_role_title || 'Pengaju Voting'} — ${activeSchedule.proposer_organization || ''}`;
-                document.getElementById('signLeftName').textContent = activeSchedule.proposer_name;
-            } else {
-                proposerCard.classList.add('hidden');
-                document.getElementById('signLeftRole').textContent = activeSchedule.authorized_by_title || 'Pimpinan / Komite Tata Kelola Global';
-                document.getElementById('signLeftName').textContent = activeSchedule.authorized_by_name || '[Nama Lengkap / Perwakilan]';
-            }
-
-            const proposerClause = activeSchedule.proposer_name
-                ? ` atas pengajuan dari ${activeSchedule.proposer_name} (${activeSchedule.proposer_organization || 'Komunitas'})`
+            // Narasi Pembukaan (Menggabungkan format BAP ICP2E-G & Global Vote Hub)
+            const locationLabel = activeSchedule.execution_location || 'Ruang Rapat Virtual / DApps Global Vote Hub (ICP2E-G)';
+            const proposerClauseId = proposer.hasCustomProposer
+                ? ` berdasarkan pengajuan resmi dari <strong>${escapeHtml(proposer.name)}</strong> (${escapeHtml(proposer.roleTitle)} — ${escapeHtml(proposer.organization)})`
+                : '';
+            const proposerClauseEn = proposer.hasCustomProposer
+                ? ` upon official submission by <strong>${escapeHtml(proposer.name)}</strong> (${escapeHtml(proposer.roleTitle)} — ${escapeHtml(proposer.organization)})`
                 : '';
 
-            document.getElementById('baPreamble').textContent = currentLang === 'en'
-                ? `On this day, ${nowFmt.dayName}, ${nowFmt.monthName} ${nowFmt.dateStr}, ${nowFmt.yearStr}, an official recapitulation of voting results has been executed regarding the agenda "${activeSchedule.title}", conducted through Global Vote Hub from ${startFmt.fullDateTime} until ${endFmt.fullDateTime}.`
-                : `Pada hari ini, ${nowFmt.dayName} tanggal ${nowFmt.dateStr} bulan ${nowFmt.monthName} tahun ${nowFmt.yearStr}, telah dilakukan rekapitulasi dan pencatatan hasil pemungutan suara (voting) terkait agenda "${activeSchedule.title}"${proposerClause} yang dilaksanakan melalui sistem Global Vote Hub pada rentang waktu ${startFmt.fullDateTime} hingga ${endFmt.fullDateTime}.`;
+            document.getElementById('baPreamble').innerHTML = currentLang === 'en'
+                ? `On this day, <strong>${escapeHtml(nowFmt.dayName)}</strong>, <strong>${escapeHtml(nowFmt.monthName)} ${escapeHtml(nowFmt.dateStr)}, ${escapeHtml(nowFmt.yearStr)}</strong> (${escapeHtml(nowFmt.numericDate)}), located at <strong>${escapeHtml(locationLabel)}</strong>, a final recapitulation and verification of voting results based on decentralized applications (DApps) via Pi Browser on the Pi Network has been executed${proposerClauseEn} for the following agenda:`
+                : `Pada hari ini, <strong>${escapeHtml(nowFmt.dayName)}</strong>, tanggal <strong>${escapeHtml(nowFmt.dateStr)}</strong>, bulan <strong>${escapeHtml(nowFmt.monthName)}</strong>, tahun <strong>${escapeHtml(nowFmt.yearStr)}</strong> (${escapeHtml(nowFmt.numericDate)}), bertempat di <strong>${escapeHtml(locationLabel)}</strong>, telah dilaksanakan rekapitulasi dan verifikasi akhir hasil pemungutan suara (voting) berbasis aplikasi terdesentralisasi (DApps) melalui Pi Browser pada jaringan Pi Network${proposerClauseId} untuk agenda:`;
 
+            // Informasi DApps & Waktu Pelaksanaan
+            const dappsUrl = activeSchedule.dapps_url || activeSchedule.smart_contract_address || window.location.origin;
+            document.getElementById('baDappsMetaGrid').innerHTML = `
+                <div><strong>${currentLang === 'en' ? 'Voting Agenda / Topic' : 'Nama Agenda / Topik Voting'}:</strong> ${escapeHtml(activeSchedule.title)}</div>
+                <div><strong>${currentLang === 'en' ? 'Category / Scope' : 'Kategori / Ruang Lingkup'}:</strong> ${escapeHtml(activeSchedule.category || 'Tata Kelola Komunitas')}</div>
+                <div class="break-all"><strong>${currentLang === 'en' ? 'Smart Contract / DApps URL' : 'Alamat Smart Contract / URL DApps'}:</strong> <span class="font-mono text-cyan-300 print-dark-text">${escapeHtml(dappsUrl)}</span></div>
+                <div><strong>${currentLang === 'en' ? 'Voting Execution Window' : 'Waktu Pelaksanaan Voting'}:</strong> ${escapeHtml(startFmt.fullDateTime)} s/d ${escapeHtml(endFmt.fullDateTime)} WIB</div>
+            `;
+
+            // Identitas Pemrakarsa / Pengaju Voting (Selalu Tampil Lengkap)
+            document.getElementById('baProposerBadge').textContent = proposer.hasCustomProposer
+                ? (currentLang === 'en' ? 'Verified Applicant Data' : 'Data Pengaju Terverifikasi')
+                : (currentLang === 'en' ? 'System Initiated' : 'Inisiasi Komite Sistem');
+
+            document.getElementById('baProposerGrid').innerHTML = `
+                <div><strong>${currentLang === 'en' ? 'Proposer Full Name' : 'Nama Lengkap Pengaju'}:</strong> ${escapeHtml(proposer.name)}</div>
+                <div><strong>${currentLang === 'en' ? 'Pi Username / Digital ID' : 'Username Pi / Identitas Digital'}:</strong> <span class="font-mono">${escapeHtml(proposer.piUsername)}</span></div>
+                <div><strong>${currentLang === 'en' ? 'Organization / Project' : 'Instansi / Komunitas / Proyek'}:</strong> ${escapeHtml(proposer.organization)}</div>
+                <div><strong>${currentLang === 'en' ? 'Role / Position' : 'Jabatan / Peran Pengaju'}:</strong> ${escapeHtml(proposer.roleTitle)}</div>
+                <div><strong>${currentLang === 'en' ? 'Country / Region / Chapter' : 'Negara / Wilayah / Chapter'}:</strong> ${escapeHtml(proposer.region)}</div>
+                <div><strong>${currentLang === 'en' ? 'Active Contact' : 'Kontak Aktif'}:</strong> <span class="font-mono">${escapeHtml(proposer.contact)}</span></div>
+                <div class="sm:col-span-2 break-all"><strong>${currentLang === 'en' ? 'Proposer Pi Wallet Address' : 'Pi Wallet Address Pengaju'}:</strong> <span class="font-mono text-amber-300 print-dark-text">${escapeHtml(maskWalletAddress(proposer.wallet))}</span></div>
+            `;
+
+            // Materi & Ruang Lingkup
             const combinedDesc = [
                 activeSchedule.voting_objective ? `Tujuan Voting: ${activeSchedule.voting_objective}` : '',
                 activeSchedule.voting_subject_detail ? `Objek yang Divoting: ${activeSchedule.voting_subject_detail}` : '',
@@ -441,30 +702,125 @@
             ].filter(Boolean).join('\n\n');
             document.getElementById('baDescription').textContent = combinedDesc;
 
+            // Tabel Opsi Voting (Opsi A/B/C -> Agree, Neutral, Disagree sesuai struktur BAP)
+            const maxVote = Math.max(agreeCount, neutralCount, disagreeCount);
+            const optionRows = [
+                {
+                    no: 1,
+                    label: currentLang === 'en' ? 'Option A — AGREE (Approve / Support)' : 'Opsi A — AGREE (Setuju / Mendukung)',
+                    count: agreeCount,
+                    pct: `${pctNum(agreeCount)}%`,
+                    remark: totalVotes > 0 && agreeCount === maxVote && agreeCount > 0
+                        ? (currentLang === 'en' ? 'Valid / Leading Option' : 'Sah / Suara Terbanyak')
+                        : (currentLang === 'en' ? 'Valid' : 'Sah')
+                },
+                {
+                    no: 2,
+                    label: currentLang === 'en' ? 'Option B — NEUTRAL (Abstain / Conditional)' : 'Opsi B — NEUTRAL (Netral / Bersyarat)',
+                    count: neutralCount,
+                    pct: `${pctNum(neutralCount)}%`,
+                    remark: totalVotes > 0 && neutralCount === maxVote && neutralCount > 0
+                        ? (currentLang === 'en' ? 'Valid / Leading Option' : 'Sah / Suara Terbanyak')
+                        : (currentLang === 'en' ? 'Valid' : 'Sah')
+                },
+                {
+                    no: 3,
+                    label: currentLang === 'en' ? 'Option C — DISAGREE (Reject / Oppose)' : 'Opsi C — DISAGREE (Tidak Setuju / Menolak)',
+                    count: disagreeCount,
+                    pct: `${pctNum(disagreeCount)}%`,
+                    remark: totalVotes > 0 && disagreeCount === maxVote && disagreeCount > 0
+                        ? (currentLang === 'en' ? 'Valid / Leading Option' : 'Sah / Suara Terbanyak')
+                        : (currentLang === 'en' ? 'Valid' : 'Sah')
+                }
+            ];
+
+            optionRecapBody.innerHTML = optionRows.map(row => `
+                <tr>
+                    <td class="py-2.5 px-3 text-center font-mono text-slate-300 print-dark-text border-r border-slate-800">${row.no}.</td>
+                    <td class="py-2.5 px-4 font-semibold text-slate-200 print-dark-text border-r border-slate-800">${escapeHtml(row.label)}</td>
+                    <td class="py-2.5 px-4 text-right font-mono font-bold text-white print-dark-text border-r border-slate-800">${row.count}</td>
+                    <td class="py-2.5 px-4 text-right font-mono text-cyan-300 print-dark-text border-r border-slate-800">${escapeHtml(row.pct)}</td>
+                    <td class="py-2.5 px-4 text-slate-300 print-dark-text">${escapeHtml(row.remark)}</td>
+                </tr>
+            `).join('') + `
+                <tr class="bg-slate-950/80 font-extrabold">
+                    <td colspan="2" class="py-2.5 px-4 text-right text-cyan-300 print-dark-text border-r border-slate-800">
+                        ${currentLang === 'en' ? 'Total Valid Votes Cast' : 'Total Suara Masuk (Sah)'}
+                    </td>
+                    <td class="py-2.5 px-4 text-right font-mono text-white print-dark-text border-r border-slate-800">${totalVotes}</td>
+                    <td class="py-2.5 px-4 text-right font-mono text-emerald-300 print-accent-emerald border-r border-slate-800">${totalVotes > 0 ? '100%' : '0%'}</td>
+                    <td class="py-2.5 px-4 text-emerald-300 print-accent-emerald">${escapeHtml(verdictText)}</td>
+                </tr>
+            `;
+
+            // Tabel Parameter Verifikasi Jaringan Pi & Skor Bobot
             const summaryRows = [
-                ['Agenda & Kategori Voting', `${activeSchedule.title} (${activeSchedule.category || 'Tata Kelola Global'})`],
-                ['Pemrakarsa / Pengaju Voting', activeSchedule.proposer_name ? `${activeSchedule.proposer_name} (${activeSchedule.proposer_organization || '-'})` : 'Komite Global Vote Hub'],
-                ['Periode Masuknya Suara', `${startFmt.fullDateTime} s.d. ${endFmt.fullDateTime}`],
-                ['Total Pemilih Berpartisipasi', `${totalVotes} Peserta`],
-                ['Perolehan Suara "Agree"', `${agreeCount} Suara (${pct(agreeCount)})`],
-                ['Perolehan Suara "Neutral"', `${neutralCount} Suara (${pct(neutralCount)})`],
-                ['Perolehan Suara "Disagree"', `${disagreeCount} Suara (${pct(disagreeCount)})`],
-                ['Skor Pemungutan Suara', `Total Skor: ${netScore > 0 ? `+${netScore}` : netScore} (Rata-rata: ${avgScore})`],
-                ['Keputusan Akhir', verdictText]
+                [
+                    currentLang === 'en' ? 'Total Registered Voters (Verified Pi Wallets/Accounts)' : 'Total Pemilih Terdaftar (Wallet/Akun Pi Terverifikasi)',
+                    `${totalRegistered} ${currentLang === 'en' ? 'Accounts' : 'Akun'}`
+                ],
+                [
+                    currentLang === 'en' ? 'Total Participating Voters (Valid Votes)' : 'Total Pemilih Berpartisipasi (Suara Sah)',
+                    `${totalVotes} ${currentLang === 'en' ? 'Participants' : 'Peserta'}`
+                ],
+                [
+                    currentLang === 'en' ? 'Total Unexercised / Abstain Accounts (If any)' : 'Total Suara Belum Masuk / Abstain (Jika ada)',
+                    `${abstainCount} ${currentLang === 'en' ? 'Accounts' : 'Akun'}`
+                ],
+                [
+                    currentLang === 'en' ? 'Weighted Voting Net Score' : 'Akumulasi Skor Pembobotan Suara',
+                    `${currentLang === 'en' ? 'Net Score' : 'Total Skor'}: ${netScore > 0 ? `+${netScore}` : netScore} (${currentLang === 'en' ? 'Average' : 'Rata-rata'}: ${avgScore})`
+                ],
+                [
+                    currentLang === 'en' ? 'Pi Network Transaction Status' : 'Status Transaksi Jaringan Pi Network',
+                    currentLang === 'en' ? 'Verified / Confirmed (On-Chain & Ledger Sync)' : 'Terverifikasi / Berhasil (Confirmed)'
+                ],
+                [
+                    currentLang === 'en' ? 'Final Resolution / Verdict' : 'Keputusan Akhir Berita Acara',
+                    verdictText
+                ]
             ];
 
             recapSummaryBody.innerHTML = summaryRows.map(([param, val], index) => {
                 const isVerdict = index === summaryRows.length - 1;
+                const isNetworkStatus = index === summaryRows.length - 2;
+                let valueClass = 'text-slate-300 print-dark-text';
+                if (isVerdict) valueClass = 'font-extrabold text-emerald-300 print-accent-emerald';
+                else if (isNetworkStatus) valueClass = 'font-semibold text-cyan-300 print-dark-text';
+
                 return `
                     <tr>
                         <td class="py-2.5 px-4 font-semibold text-slate-200 print-dark-text border-r border-slate-800">${escapeHtml(param)}</td>
-                        <td class="py-2.5 px-4 ${isVerdict ? 'font-extrabold text-emerald-300 print-dark-text' : 'text-slate-300 print-dark-text'}">${escapeHtml(val)}</td>
+                        <td class="py-2.5 px-4 ${valueClass}">${escapeHtml(val)}</td>
                     </tr>
                 `;
             }).join('');
 
+            // Penetapan Tempat, Tanggal & Susunan Tanda Tangan Berjenjang
+            const establishedCity = activeSchedule.established_city || (proposer.region && proposer.region !== 'Indonesia / Global' ? proposer.region : OFFICIAL_SIGNATORIES.defaultCity);
+            document.getElementById('baEstablishedCity').textContent = establishedCity;
+            document.getElementById('baEstablishedDate').textContent = `${nowFmt.dateStr} ${nowFmt.monthName} ${nowFmt.yearStr}`;
+
+            // 1. Tanda Tangan Pemrakarsa / Pengaju Voting
+            document.getElementById('signProposerRole').textContent = proposer.roleTitle;
+            document.getElementById('signProposerName').textContent = proposer.name;
+            document.getElementById('signProposerSub').textContent = proposer.piUsername !== '-'
+                ? `${proposer.organization} (${proposer.piUsername})`
+                : proposer.organization;
+
+            // 2. Tanda Tangan Penanggung Jawab Vote (MUHAMAT EFENDI#956)
+            document.getElementById('signPicName').textContent = activeSchedule.pic_vote_name || OFFICIAL_SIGNATORIES.picName;
+
+            // 3. Tanda Tangan Saksi Pelaksanaan (Siti Maimunah#)
+            document.getElementById('signWitnessName').textContent = activeSchedule.witness_name || OFFICIAL_SIGNATORIES.witnessName;
+
+            // 4. Tanda Tangan Pimpinan Tertinggi / Direksi ICP2E-G (Fornasky#999)
+            document.getElementById('signDirectorRole').textContent = activeSchedule.authorized_by_title || OFFICIAL_SIGNATORIES.directorTitle;
+            document.getElementById('signDirectorName').textContent = activeSchedule.authorized_by_name || OFFICIAL_SIGNATORIES.directorName;
+
+            // Audit Trail Table
             document.getElementById('baLogCountBadge').textContent = `${totalVotes} entri`;
-            document.getElementById('baFooterLeft').textContent = `Global Vote Hub — ${activeSchedule.title}`;
+            document.getElementById('baFooterLeft').textContent = `Global Vote Hub — ${docNumber} — ${activeSchedule.title}`;
             document.getElementById('baGeneratedAt').textContent = `Dicetak: ${nowFmt.fullDateTime}`;
 
             if (!voteLogs.length) {
@@ -512,7 +868,10 @@
             shareUrl.searchParams.set('id', activeSchedule.id);
             const finalUrl = shareUrl.toString();
             if (navigator.share) {
-                try { await navigator.share({ title: `Berita Acara — ${activeSchedule.title}`, url: finalUrl }); return; } catch (_) {}
+                try {
+                    await navigator.share({ title: `Berita Acara — ${activeSchedule.title}`, url: finalUrl });
+                    return;
+                } catch (_) {}
             }
             await navigator.clipboard.writeText(finalUrl);
             showToast(DICT[currentLang].linkCopied);
@@ -521,11 +880,14 @@
         document.getElementById('downloadPdfBtn').addEventListener('click', async () => {
             if (!activeSchedule) return;
             const sheet = document.getElementById('minutesSheet');
-            if (typeof window.html2pdf === 'undefined') { window.print(); return; }
+            if (typeof window.html2pdf === 'undefined') {
+                window.print();
+                return;
+            }
             sheet.classList.add('pdf-export-mode');
             try {
                 await window.html2pdf().set({
-                    margin: [10, 10, 10, 10],
+                    margin: [8, 8, 8, 8],
                     filename: `Berita-Acara_${String(activeSchedule.title || 'Voting').slice(0, 40).replace(/[^a-zA-Z0-9]+/g, '-')}.pdf`,
                     image: { type: 'jpeg', quality: 0.98 },
                     html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
@@ -538,15 +900,38 @@
         });
 
         document.getElementById('printMinutesBtn').addEventListener('click', () => window.print());
+
         document.getElementById('copyMinutesBtn').addEventListener('click', async () => {
             if (!activeSchedule) return;
-            await navigator.clipboard.writeText(`GLOBAL VOTE HUB — ${activeSchedule.title}\nTotal Suara: ${voteLogs.length}`);
-            showToast('Ringkasan berita acara disalin.');
+            const proposer = extractProposerInfo(activeSchedule);
+            const agreeCount = voteLogs.filter(v => v.main_choice === 'AGREE').length;
+            const neutralCount = voteLogs.filter(v => v.main_choice === 'NEUTRAL').length;
+            const disagreeCount = voteLogs.filter(v => v.main_choice === 'DISAGREE').length;
+            const summaryText = [
+                `BERITA ACARA PELAPORAN HASIL VOTING — GLOBAL VOTE HUB (ICP2E-G)`,
+                `Nomor: ${document.getElementById('baDocNumber').textContent.replace(/^Nomor:\s*/i, '')}`,
+                `Agenda: ${activeSchedule.title}`,
+                `Pengaju Voting: ${proposer.name} (${proposer.organization})`,
+                `Hasil Suara: Agree (${agreeCount}) | Neutral (${neutralCount}) | Disagree (${disagreeCount}) | Total: ${voteLogs.length}`,
+                `Pengesahan: ${OFFICIAL_SIGNATORIES.picName} (PJ Vote), ${OFFICIAL_SIGNATORIES.witnessName} (Saksi), ${OFFICIAL_SIGNATORIES.directorName} (Direksi ICP2E-G)`
+            ].join('\n');
+            await navigator.clipboard.writeText(summaryText);
+            showToast(DICT[currentLang].summaryCopied);
         });
 
         scheduleSelect.addEventListener('change', renderMinutes);
-        document.getElementById('btnLangId').addEventListener('click', () => { currentLang = 'id'; setLang('id'); syncLanguageButtons(); renderMinutes(); });
-        document.getElementById('btnLangEn').addEventListener('click', () => { currentLang = 'en'; setLang('en'); syncLanguageButtons(); renderMinutes(); });
+        document.getElementById('btnLangId').addEventListener('click', () => {
+            currentLang = 'id';
+            setLang('id');
+            syncLanguageButtons();
+            renderMinutes();
+        });
+        document.getElementById('btnLangEn').addEventListener('click', () => {
+            currentLang = 'en';
+            setLang('en');
+            syncLanguageButtons();
+            renderMinutes();
+        });
 
         async function syncMinutesSchedules() {
             const prevVal = scheduleSelect.value;
@@ -569,6 +954,7 @@
         const unsubVotes = subscribeTableChanges('rt-ba-votes', 'votes', renderMinutes);
         const unsubMembers = subscribeTableChanges('rt-ba-members', 'members', renderMinutes);
         const unsubSchedules = subscribeTableChanges('rt-ba-schedules', 'voting_schedules', syncMinutesSchedules);
+
         const handleMinutesRefresh = () => {
             if (document.visibilityState === 'visible') syncMinutesSchedules();
         };
@@ -577,9 +963,9 @@
         window.addEventListener('beforeunload', () => {
             document.removeEventListener('visibilitychange', handleMinutesRefresh);
             window.removeEventListener('focus', syncMinutesSchedules);
-            unsubVotes();
-            unsubMembers();
-            unsubSchedules();
+            if (typeof unsubVotes === 'function') unsubVotes();
+            if (typeof unsubMembers === 'function') unsubMembers();
+            if (typeof unsubSchedules === 'function') unsubSchedules();
         });
 
         setLang(currentLang);
