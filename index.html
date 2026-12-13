@@ -248,7 +248,6 @@
             </div>
 
             <div id="materialContentBox" class="hidden space-y-4">
-                <!-- Header Metadata & Proposer Card -->
                 <div class="space-y-2.5">
                     <div class="flex flex-wrap items-center gap-2">
                         <span id="voteScheduleCategoryBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
@@ -260,7 +259,6 @@
                     <h1 id="voteScheduleTitle" class="font-extrabold text-base sm:text-xl text-white leading-snug"></h1>
                 </div>
 
-                <!-- Structured Narrative Cards: Objective, Subject Specification, Core Description -->
                 <div class="space-y-3">
                     <div id="voteScheduleObjectiveBox" class="hidden bg-slate-950/90 border border-cyan-500/30 rounded-xl p-3.5 space-y-1">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Tujuan Divoting</div>
@@ -277,11 +275,9 @@
                         <p id="voteScheduleDesc" class="text-xs sm:text-sm text-slate-100 whitespace-pre-line leading-relaxed"></p>
                     </div>
 
-                    <!-- Additional Narrative Blocks from schedule_materials (if multiple narratives exist) -->
                     <div id="materialNarrativesList" class="hidden space-y-2.5"></div>
                 </div>
 
-                <!-- Multi-Format Attachments Preview Grid (Links, Photos, Videos, Audios) -->
                 <div id="materialAttachmentsWrapper" class="hidden space-y-2.5 pt-1">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">
@@ -853,14 +849,14 @@
                     if (typeof onIncompletePaymentFound === 'function') {
                         await runWithTimeout(
                             () => onIncompletePaymentFound(payment),
-                            20000,
+                            25000,
                             'Sinkronisasi pembayaran Pi sebelumnya melebihi batas waktu.'
                         );
                     } else if (typeof onServerComplete === 'function') {
                         const txid = payment.transaction?.txid || payment.identifier;
                         await runWithTimeout(
                             () => onServerComplete(payment.identifier, txid),
-                            20000,
+                            25000,
                             'Penyelesaian pembayaran Pi sebelumnya melebihi batas waktu.'
                         );
                     }
@@ -909,7 +905,7 @@
                                         if (typeof onServerApprove === 'function') {
                                             await runWithTimeout(
                                                 () => onServerApprove(paymentId),
-                                                20000,
+                                                25000,
                                                 'Persetujuan pembayaran Pi melebihi batas waktu.'
                                             );
                                         }
@@ -927,7 +923,7 @@
                                         if (typeof onServerComplete === 'function') {
                                             await runWithTimeout(
                                                 () => onServerComplete(paymentId, txid),
-                                                25000,
+                                                30000,
                                                 'Konfirmasi penyelesaian transaksi Pi melebihi batas waktu.'
                                             );
                                         }
@@ -1161,20 +1157,35 @@
             if (!record && !fallbackSession) return null;
             const rawId = record?.id || record?.member_id || fallbackSession?.memberId || '';
             return {
-                memberId: rawId,
+                memberId: isValidUuid(rawId) ? String(rawId).trim() : '',
                 memberCode: String(record?.member_code || fallbackSession?.memberCode || '').trim().toUpperCase(),
                 fullName: record?.full_name || fallbackSession?.fullName || '',
                 walletAddress: record?.wallet_address || fallbackSession?.walletAddress || '',
-                piUsername: record?.pi_username || fallbackSession?.piUsername || '',
+                piUsername: String(record?.pi_username || fallbackSession?.piUsername || '').replace(/^@/, '').trim(),
                 status: String(record?.status || fallbackSession?.status || 'ACTIVE').toUpperCase()
             };
         }
 
+        // Resolves a verified UUID from the public.members table to satisfy votes_member_id_fkey.
         async function resolveValidMemberUuid() {
             if (!currentVoter) return null;
 
             if (isValidUuid(currentVoter.memberId)) {
-                return currentVoter.memberId.trim();
+                if (!isSupabaseConfigured) return currentVoter.memberId.trim();
+                const { data: existsRow } = await supabase
+                    .from('members')
+                    .select('id, member_code, full_name, wallet_address, status, pi_username')
+                    .eq('id', currentVoter.memberId.trim())
+                    .maybeSingle();
+
+                if (existsRow && isValidUuid(existsRow.id)) {
+                    if (String(existsRow.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+                        lockAllPanelsForBlockedUser(existsRow.member_code || currentVoter.memberCode);
+                        return null;
+                    }
+                    return existsRow.id.trim();
+                }
+                // Stale or non-existent memberId: fall through to lookup by member_code or pi_username.
             }
 
             if (!isSupabaseConfigured) {
@@ -1193,7 +1204,7 @@
                         .ilike('member_code', cleanCode)
                         .limit(1)
                         .maybeSingle();
-                    if (data) matchedMember = data;
+                    if (data && isValidUuid(data.id)) matchedMember = data;
                 }
 
                 if (!matchedMember && cleanPiUser) {
@@ -1203,17 +1214,21 @@
                         .or(`pi_username.ilike.${cleanPiUser},username.ilike.${cleanPiUser}`)
                         .limit(1)
                         .maybeSingle();
-                    if (data) matchedMember = data;
+                    if (data && isValidUuid(data.id)) matchedMember = data;
                 }
 
                 if (matchedMember && isValidUuid(matchedMember.id)) {
+                    if (String(matchedMember.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+                        lockAllPanelsForBlockedUser(matchedMember.member_code || cleanCode);
+                        return null;
+                    }
                     const updatedSession = setVoterSession(matchedMember, piUser);
                     currentVoter = normalizeVoterRecord(matchedMember, updatedSession);
                     syncVoterUi();
                     return matchedMember.id.trim();
                 }
             } catch {
-                // Handled below when UUID remains invalid
+                // Handled below when UUID remains unresolved
             }
 
             return null;
@@ -1234,11 +1249,24 @@
                         .eq('id', currentVoter.memberId.trim())
                         .maybeSingle();
                     if (!error && data) liveMember = data;
-                } else if (currentVoter.memberCode) {
+                }
+
+                if (!liveMember && currentVoter.memberCode) {
                     const { data, error } = await supabase
                         .from('members')
                         .select('id, member_code, full_name, wallet_address, status, pi_username')
                         .ilike('member_code', currentVoter.memberCode.trim())
+                        .limit(1)
+                        .maybeSingle();
+                    if (!error && data) liveMember = data;
+                }
+
+                if (!liveMember && currentVoter.piUsername) {
+                    const cleanPi = currentVoter.piUsername.replace(/^@/, '').trim();
+                    const { data, error } = await supabase
+                        .from('members')
+                        .select('id, member_code, full_name, wallet_address, status, pi_username')
+                        .or(`pi_username.ilike.${cleanPi},username.ilike.${cleanPi}`)
                         .limit(1)
                         .maybeSingle();
                     if (!error && data) liveMember = data;
@@ -1249,7 +1277,7 @@
                         lockAllPanelsForBlockedUser(liveMember.member_code || currentVoter.memberCode);
                         return false;
                     }
-                    if (!isValidUuid(currentVoter.memberId) && isValidUuid(liveMember.id)) {
+                    if (isValidUuid(liveMember.id) && currentVoter.memberId !== liveMember.id.trim()) {
                         const synced = setVoterSession(liveMember, piUser);
                         currentVoter = normalizeVoterRecord(liveMember, synced);
                         syncVoterUi();
@@ -1282,6 +1310,9 @@
 
         function formatDatabaseError(error, fallbackMessage) {
             const rawMsg = String(error?.message || fallbackMessage || '');
+            if (/votes_member_id_fkey/i.test(rawMsg)) {
+                return 'ID anggota belum terdaftar atau belum tersinkronkan dengan tabel anggota (votes_member_id_fkey). Silakan login ulang dengan Kode Anggota & Password atau selesaikan pendaftaran anggota.';
+            }
             if (/cw\.seq_no|cumulative_walk\.seq_no|\mseq_no\M/i.test(rawMsg)) {
                 return 'Referensi kolom seq_no pada cumulative_walk belum dibersihkan (gunakan step_index). Jalankan skrip SQL Supabase terbaru.';
             }
@@ -1485,7 +1516,7 @@
             if (currentVoter) {
                 loginForm.classList.add('hidden');
                 authCard.classList.remove('hidden');
-                document.getElementById('authMemberCodeBadge').textContent = currentVoter.memberCode || '-';
+                document.getElementById('authMemberCodeBadge').textContent = currentVoter.memberCode || (currentVoter.piUsername ? `@${currentVoter.piUsername}` : '-');
                 document.getElementById('authMemberNameText').textContent = currentVoter.fullName || '-';
 
                 const piTag = document.getElementById('authPiUserTag');
@@ -1496,10 +1527,10 @@
                     piTag.classList.add('hidden');
                 }
 
-                const uuidNotice = isValidUuid(currentVoter.memberId) ? '' : ' • Sinkronisasi ID database aktif';
+                const uuidNotice = isValidUuid(currentVoter.memberId) ? '' : ' • ID database belum tertaut (silakan login Kode Anggota atau daftar)';
                 document.getElementById('authWalletInfo').textContent = currentVoter.walletAddress
                     ? `Status: AKTIF • Wallet: ${currentVoter.walletAddress}${uuidNotice}`
-                    : `Sesi pemilih berstatus AKTIF terverifikasi${uuidNotice}.`;
+                    : `Sesi pemilih berstatus AKTIF${uuidNotice}.`;
             } else {
                 loginForm.classList.remove('hidden');
                 authCard.classList.add('hidden');
@@ -1905,7 +1936,13 @@
             if (!isSupabaseConfigured || !isValidUuid(selectedSchedule.id)) return;
 
             const resolvedMemberId = await resolveValidMemberUuid();
-            if (!isValidUuid(resolvedMemberId)) return;
+            if (!isValidUuid(resolvedMemberId)) {
+                voterLockBanner.classList.remove('hidden');
+                voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-amber-500/15 border-amber-500/45 text-amber-200';
+                voterLockBanner.textContent = 'Akun Anda belum tertaut dengan UUID anggota di database. Silakan login menggunakan Kode Anggota & Password atau daftar melalui menu Pendaftaran.';
+                boothSection.classList.add('opacity-50', 'pointer-events-none');
+                return;
+            }
 
             const { data, error } = await supabase
                 .from('votes')
@@ -1957,8 +1994,9 @@
                 const mergedSession = authRes.session || setVoterSession(authRes.member, piUser);
                 currentVoter = normalizeVoterRecord(authRes.member, mergedSession);
 
-                if (!isValidUuid(currentVoter?.memberId) && isSupabaseConfigured) {
-                    await resolveValidMemberUuid();
+                const resolvedUuid = await resolveValidMemberUuid();
+                if (!isValidUuid(resolvedUuid) && isSupabaseConfigured) {
+                    throw new Error('Akun terverifikasi namun UUID anggota tidak ditemukan di database.');
                 }
 
                 document.getElementById('voterLoginForm').reset();
@@ -1999,7 +2037,6 @@
                 if (!isSupabaseConfigured) {
                     unlockAllPanelsSurface();
                     const localSession = setVoterSession({
-                        id: user.uid,
                         member_code: user.username,
                         full_name: user.username,
                         status: 'ACTIVE',
@@ -2017,7 +2054,7 @@
                     .limit(1)
                     .maybeSingle();
 
-                if (linkedMember) {
+                if (linkedMember && isValidUuid(linkedMember.id)) {
                     if (String(linkedMember.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
                         lockAllPanelsForBlockedUser(linkedMember.member_code);
                         throw new Error(`Akun @${user.username} (${linkedMember.member_code}) berstatus BLOKIR dan tidak dapat mengakses semua panel.`);
@@ -2038,25 +2075,40 @@
                             .from('members')
                             .update({ pi_username: user.username, username: user.username })
                             .eq('id', resolvedId);
+                        const updatedSession = setVoterSession({
+                            id: resolvedId,
+                            member_code: currentVoter.memberCode,
+                            full_name: currentVoter.fullName,
+                            wallet_address: currentVoter.walletAddress,
+                            pi_username: user.username,
+                            status: 'ACTIVE'
+                        }, user);
+                        currentVoter = normalizeVoterRecord(null, updatedSession);
+                        syncVoterUi();
+                        await evaluateBoothAccess();
+                        loginFeedback.classList.remove('hidden');
+                        loginFeedback.className = 'text-xs text-emerald-400';
+                        loginFeedback.textContent = `Akun Pi @${user.username} berhasil disinkronkan.`;
+                    } else {
+                        document.getElementById('loginMemberCode').focus();
+                        loginFeedback.classList.remove('hidden');
+                        loginFeedback.className = 'text-xs text-amber-300';
+                        loginFeedback.textContent = `Akun Pi @${user.username} belum tertaut ke anggota terdaftar. Masukkan Kode Anggota & Password atau klik Pendaftaran.`;
                     }
-                    const updatedSession = setVoterSession({
-                        id: isValidUuid(resolvedId) ? resolvedId : currentVoter.memberId,
-                        member_code: currentVoter.memberCode,
-                        full_name: currentVoter.fullName,
-                        wallet_address: currentVoter.walletAddress,
+                } else {
+                    const tempSession = setVoterSession({
+                        member_code: '',
+                        full_name: user.username,
                         pi_username: user.username,
                         status: 'ACTIVE'
                     }, user);
-                    currentVoter = normalizeVoterRecord(null, updatedSession);
+                    currentVoter = normalizeVoterRecord(null, tempSession);
                     syncVoterUi();
-                    loginFeedback.classList.remove('hidden');
-                    loginFeedback.className = 'text-xs text-emerald-400';
-                    loginFeedback.textContent = `Akun Pi @${user.username} berhasil disinkronkan.`;
-                } else {
+                    await evaluateBoothAccess();
                     document.getElementById('loginMemberCode').focus();
                     loginFeedback.classList.remove('hidden');
                     loginFeedback.className = 'text-xs text-amber-300';
-                    loginFeedback.textContent = `Akun Pi @${user.username} belum terdaftar. Klik tombol Pendaftaran atau masukkan Kode Anggota & Password.`;
+                    loginFeedback.textContent = `Akun Pi @${user.username} terdeteksi. Silakan masuk dengan Kode Anggota & Password atau daftar melalui menu Pendaftaran untuk mengaktifkan hak suara.`;
                 }
             } catch (err) {
                 loginFeedback.classList.remove('hidden');
@@ -2131,8 +2183,8 @@
 
             const resolvedMemberUuid = await resolveValidMemberUuid();
             if (!isValidUuid(resolvedMemberUuid)) {
-                submitVoteStatus.className = 'text-xs text-rose-400';
-                submitVoteStatus.textContent = 'ID anggota belum tersinkronkan dengan UUID database. Silakan login ulang dengan Kode Anggota & Password.';
+                submitVoteStatus.className = 'text-xs text-rose-400 font-semibold';
+                submitVoteStatus.textContent = 'Gagal menyimpan: ID anggota belum terdaftar/tersinkronkan di tabel anggota (votes_member_id_fkey). Silakan login dengan Kode Anggota & Password atau daftar terlebih dahulu.';
                 return;
             }
 
@@ -2422,7 +2474,7 @@
             applyTranslations(document, getLang());
             await initPiSdk();
             currentVoter = normalizeVoterRecord(null, getVoterSession());
-            if (currentVoter && !isValidUuid(currentVoter.memberId)) {
+            if (currentVoter) {
                 await resolveValidMemberUuid();
             }
             syncVoterUi();
