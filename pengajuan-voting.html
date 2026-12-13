@@ -54,43 +54,43 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Nama Lengkap Pengaju *</label>
+                    <label for="propName" class="block text-xs text-slate-300 mb-1">Nama Lengkap Pengaju *</label>
                     <input id="propName" type="text" required placeholder="Nama lengkap pemrakarsa"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Username Pi (Opsional)</label>
+                    <label for="propUsername" class="block text-xs text-slate-300 mb-1">Username Pi (Opsional)</label>
                     <input id="propUsername" type="text" placeholder="Contoh: pioneer_proposer"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Organisasi / Komunitas / Proyek *</label>
+                    <label for="propOrg" class="block text-xs text-slate-300 mb-1">Organisasi / Komunitas / Proyek *</label>
                     <input id="propOrg" type="text" required placeholder="Nama instansi atau proyek"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Jabatan / Peran *</label>
+                    <label for="propRole" class="block text-xs text-slate-300 mb-1">Jabatan / Peran *</label>
                     <input id="propRole" type="text" required placeholder="Contoh: Founder / Koordinator"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Negara / Wilayah *</label>
+                    <label for="propRegion" class="block text-xs text-slate-300 mb-1">Negara / Wilayah *</label>
                     <input id="propRegion" type="text" required value="Indonesia"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Kontak Aktif (Telegram / Email / WA) *</label>
+                    <label for="propContact" class="block text-xs text-slate-300 mb-1">Kontak Aktif (Telegram / Email / WA) *</label>
                     <input id="propContact" type="text" required placeholder="@username_tg atau email@domain.com"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs text-purple-300 mb-1">Pi Wallet Address Pengaju (Opsional)</label>
+                    <label for="propWallet" class="block text-xs text-purple-300 mb-1">Pi Wallet Address Pengaju (Opsional)</label>
                     <input id="propWallet" type="text" placeholder="G..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono uppercase" />
                 </div>
@@ -101,59 +101,101 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-cyan-300 mb-1">Kategori Voting *</label>
+                    <label for="propCategory" class="block text-xs text-cyan-300 mb-1">Kategori Voting *</label>
                     <input id="propCategory" type="text" required value="Tata Kelola Global"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div>
-                    <label class="block text-xs text-slate-400 mb-1">Biaya Jasa Pengajuan (Pi) — Dinonaktifkan Sementara</label>
+                    <label for="propFeePi" class="block text-xs text-slate-400 mb-1">Biaya Jasa Pengajuan (Pi) — Dinonaktifkan Sementara</label>
                     <input id="propFeePi" type="number" step="0.0001" min="0" value="0" disabled
                         class="w-full rounded-xl bg-slate-900/70 border border-slate-800 px-3.5 py-2.5 text-sm text-slate-400 font-mono cursor-not-allowed" />
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs text-cyan-300 mb-1">Judul / Tema Agenda Voting *</label>
+                    <label for="propTitle" class="block text-xs text-cyan-300 mb-1">Judul / Tema Agenda Voting *</label>
                     <input id="propTitle" type="text" required placeholder="Judul resmi agenda yang diajukan untuk divoting"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs text-cyan-300 mb-1">Tujuan Divoting *</label>
+                    <label for="propObjective" class="block text-xs text-cyan-300 mb-1">Tujuan Divoting *</label>
                     <textarea id="propObjective" rows="2" required placeholder="Apa keputusan akhir yang diharapkan dari voting ini?"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white"></textarea>
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs text-purple-300 mb-1">Spesifikasi Objek yang Divoting *</label>
+                    <label for="propSubject" class="block text-xs text-purple-300 mb-1">Spesifikasi Objek yang Divoting *</label>
                     <textarea id="propSubject" rows="2" required placeholder="Detail objek, parameter, atau pihak yang menjadi subjek pemungutan suara"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2 text-sm text-white"></textarea>
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs text-cyan-300 mb-1">Deskripsi Lengkap Pokok Materi *</label>
+                    <label for="propDesc" class="block text-xs text-cyan-300 mb-1">Deskripsi Lengkap Pokok Materi *</label>
                     <textarea id="propDesc" rows="4" required placeholder="Latar belakang, alasan pengajuan, dan rincian proposal..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
                 </div>
 
-                <div>
-                    <label class="block text-xs text-slate-300 mb-1">Tautan Dokumen Pendukung (Opsional)</label>
-                    <input id="propLink" type="url" placeholder="https://..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white" />
-                </div>
+                <!-- Lampiran Materi Penunjang (Sesuai Panel Jadwal & Materi) -->
+                <div class="sm:col-span-2 pt-3 border-t border-slate-800 bg-slate-950/60 border rounded-2xl p-4 space-y-4">
+                    <div class="space-y-1.5">
+                        <div class="text-sm font-bold text-white">Lampiran Materi Penunjang (Opsional)</div>
+                        <p class="text-xs text-slate-400">
+                            Dukung tautan eksternal serta file Gambar, Video, dan Audio (maks. 50 MB sebelum kompresi).
+                        </p>
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">LINK</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">IMG</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">VIDEO</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">AUDIO</span>
+                        </div>
+                    </div>
 
-                <div>
-                    <label class="block text-xs text-slate-300 mb-1">Judul Tautan Dokumen</label>
-                    <input id="propLinkTitle" type="text" placeholder="Contoh: Whitepaper / Dokumen Teknis"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white" />
-                </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="propLink" class="block text-xs font-semibold text-slate-200 mb-1">Link Materi Tambahan (URL)</label>
+                            <input id="propLink" type="url" placeholder="https://drive.google.com/... atau https://..."
+                                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                        </div>
 
-                <div class="sm:col-span-2 space-y-2">
-                    <label class="block text-xs text-cyan-300">Unggah Lampiran Gambar / Video / Audio Pendukung (Opsional)</label>
-                    <input id="propAttachmentFile" type="file" multiple
-                        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,audio/aac"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 text-xs text-slate-300 px-2.5 py-2" />
-                    <div id="attachmentStatus" class="text-[11px] text-slate-400"></div>
+                        <div>
+                            <label for="propLinkTitle" class="block text-xs font-semibold text-slate-200 mb-1">Label / Judul Link Materi</label>
+                            <input id="propLinkTitle" type="text" placeholder="Contoh: Proposal Lengkap / Whitepaper"
+                                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="propImageFile" class="block text-xs font-semibold text-cyan-300 mb-1">
+                            Upload Gambar / Foto (JPG, PNG, WEBP, GIF)
+                        </label>
+                        <input id="propImageFile" type="file" multiple
+                            accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-900/60 file:text-cyan-200 hover:file:bg-cyan-800/60 text-xs text-slate-300 px-2.5 py-2" />
+                    </div>
+
+                    <div>
+                        <label for="propVideoFile" class="block text-xs font-semibold text-purple-300 mb-1">
+                            Upload Video (MP4, WEBM, OGG)
+                        </label>
+                        <input id="propVideoFile" type="file" multiple
+                            accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogg,.mov"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-900/60 file:text-purple-200 hover:file:bg-purple-800/60 text-xs text-slate-300 px-2.5 py-2" />
+                    </div>
+
+                    <div>
+                        <label for="propAudioFile" class="block text-xs font-semibold text-emerald-300 mb-1">
+                            Upload Audio / Rekaman Suara (MP3, WAV, OGG, WEBM, M4A)
+                        </label>
+                        <input id="propAudioFile" type="file" multiple
+                            accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/m4a,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-900/60 file:text-emerald-200 hover:file:bg-emerald-800/60 text-xs text-slate-300 px-2.5 py-2" />
+                    </div>
+
+                    <div id="attachmentStatus" class="text-[11px] text-slate-400 leading-relaxed">
+                        Belum ada file lampiran dipilih. File akan dikompres otomatis sebelum diunggah.
+                    </div>
+                    <div id="attachmentPreviewList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
                 </div>
 
                 <div class="sm:col-span-2 pt-2 space-y-3">
@@ -168,20 +210,25 @@
     </main>
 
     <script type="module">
-        import { supabase, getVoterSession, loginWithPiSdk, waitForPiSdk } from './js/config.js';
+        import { supabase, getVoterSession, loginWithPiSdk, waitForPiSdk, escapeHtml } from './js/config.js';
 
-        // Nonaktifkan pembayaran Pi sementara sesuai konfigurasi aktif
+        // Keep Pi payment flag compatible with existing configuration
         const IS_PI_PAYMENT_ENABLED = false;
+        const MAX_RAW_FILE_BYTES = 50 * 1024 * 1024; // 50 MB limit before compression
 
         let isSubmitting = false;
         let preparedAttachments = [];
         let mediaSelectionToken = 0;
+        let activePaymentPromise = null;
 
         const form = document.getElementById('proposalSubmitForm');
         const feedback = document.getElementById('propFeedback');
         const submitBtn = document.getElementById('submitPropBtn');
-        const attachmentInput = document.getElementById('propAttachmentFile');
+        const imageInput = document.getElementById('propImageFile');
+        const videoInput = document.getElementById('propVideoFile');
+        const audioInput = document.getElementById('propAudioFile');
         const attachmentStatus = document.getElementById('attachmentStatus');
+        const attachmentPreviewList = document.getElementById('attachmentPreviewList');
         const feeInput = document.getElementById('propFeePi');
 
         if (feeInput) {
@@ -226,11 +273,12 @@
             return `${cleaned}${fallbackExt}`;
         }
 
-        function detectMediaCategory(file) {
+        function inferCategoryFromFile(file, forcedCategory) {
+            if (forcedCategory) return forcedCategory;
             const mime = (file?.type || '').toLowerCase();
             const name = (file?.name || '').toLowerCase();
             if (mime.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/.test(name)) return 'IMAGE';
-            if (mime.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/.test(name)) return 'VIDEO';
+            if (mime.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v)$/.test(name)) return 'VIDEO';
             if (mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac|webm)$/.test(name)) return 'AUDIO';
             return null;
         }
@@ -272,7 +320,11 @@
                 ctx.fillRect(0, 0, dstW, dstH);
                 ctx.drawImage(img, 0, 0, dstW, dstH);
 
-                const targetMime = file.type === 'image/png' && file.size < 350000 ? 'image/png' : 'image/jpeg';
+                const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
+                const targetMime = (file.type === 'image/png' || isGif) && file.size < 300000
+                    ? 'image/png'
+                    : 'image/jpeg';
+
                 const blob = await new Promise((resolve) => {
                     canvas.toBlob(resolve, targetMime, quality);
                 });
@@ -432,7 +484,7 @@
                         combinedTracks.push(...dstNode.stream.getAudioTracks());
                     }
                 } catch {
-                    // Lanjutkan dengan track video saja jika audio stream tidak tersedia
+                    // Proceed with video track only if audio capture is unavailable
                 }
 
                 const outStream = new MediaStream(combinedTracks);
@@ -517,8 +569,12 @@
             }
         }
 
-        async function compressAttachment(file, onProgressText) {
-            const category = detectMediaCategory(file);
+        async function compressAttachment(file, forcedCategory, onProgressText) {
+            if (file.size > MAX_RAW_FILE_BYTES) {
+                throw new Error(`Ukuran file "${file.name}" (${formatBytes(file.size)}) melebihi batas maks. 50 MB sebelum kompresi.`);
+            }
+
+            const category = inferCategoryFromFile(file, forcedCategory);
             if (!category) {
                 throw new Error(`Format file "${file.name}" tidak didukung. Gunakan gambar, video, atau audio.`);
             }
@@ -550,13 +606,55 @@
             };
         }
 
-        async function prepareSelectedAttachments(files) {
+        function collectQueuedFiles() {
+            const entries = [];
+            for (const f of Array.from(imageInput?.files || [])) {
+                entries.push({ file: f, category: 'IMAGE' });
+            }
+            for (const f of Array.from(videoInput?.files || [])) {
+                entries.push({ file: f, category: 'VIDEO' });
+            }
+            for (const f of Array.from(audioInput?.files || [])) {
+                entries.push({ file: f, category: 'AUDIO' });
+            }
+            return entries;
+        }
+
+        function renderAttachmentPreviews(items) {
+            if (!attachmentPreviewList) return;
+            if (!Array.isArray(items) || items.length === 0) {
+                attachmentPreviewList.innerHTML = '';
+                return;
+            }
+
+            attachmentPreviewList.innerHTML = items.map((item) => {
+                const badgeClass = item.category === 'IMAGE'
+                    ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                    : (item.category === 'VIDEO'
+                        ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+                        : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30');
+
+                return `
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                        <div class="min-w-0">
+                            <div class="font-semibold text-slate-100 truncate">${escapeHtml(item.compressedFile.name)}</div>
+                            <div class="text-slate-400 font-mono">${formatBytes(item.originalSize)} → ${formatBytes(item.compressedSize)} (-${item.savedPercent}%)</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded font-mono font-bold border shrink-0 ${badgeClass}">${escapeHtml(item.category)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function prepareSelectedAttachments() {
             const token = ++mediaSelectionToken;
             preparedAttachments = [];
+            const queued = collectQueuedFiles();
 
-            if (!files || files.length === 0) {
-                attachmentStatus.className = 'text-[11px] text-slate-400';
-                attachmentStatus.textContent = 'Mendukung gambar (JPG/PNG/WebP), video (MP4/WebM), dan audio (MP3/WAV/OGG/M4A) dengan kompresi otomatis.';
+            if (queued.length === 0) {
+                renderAttachmentPreviews([]);
+                attachmentStatus.className = 'text-[11px] text-slate-400 leading-relaxed';
+                attachmentStatus.textContent = 'Belum ada file lampiran dipilih. File akan dikompres otomatis sebelum diunggah.';
                 return [];
             }
 
@@ -564,13 +662,13 @@
             const results = [];
 
             try {
-                for (let i = 0; i < files.length; i++) {
+                for (let i = 0; i < queued.length; i++) {
                     if (token !== mediaSelectionToken) return [];
-                    const file = files[i];
-                    const item = await compressAttachment(file, (msg) => {
+                    const entry = queued[i];
+                    const item = await compressAttachment(entry.file, entry.category, (msg) => {
                         if (token === mediaSelectionToken) {
                             attachmentStatus.className = 'text-[11px] text-cyan-300';
-                            attachmentStatus.textContent = `[${i + 1}/${files.length}] ${msg}`;
+                            attachmentStatus.textContent = `[${i + 1}/${queued.length}] ${msg}`;
                         }
                     });
                     results.push(item);
@@ -578,22 +676,20 @@
 
                 if (token !== mediaSelectionToken) return [];
                 preparedAttachments = results;
+                renderAttachmentPreviews(results);
 
                 const totalOrig = results.reduce((acc, r) => acc + r.originalSize, 0);
                 const totalComp = results.reduce((acc, r) => acc + r.compressedSize, 0);
                 const totalSaved = totalOrig > 0 ? Math.max(0, Math.round(((totalOrig - totalComp) / totalOrig) * 100)) : 0;
 
-                const summaryList = results
-                    .map((r) => `${r.compressedFile.name} (${r.category}: ${formatBytes(r.originalSize)} → ${formatBytes(r.compressedSize)})`)
-                    .join(' • ');
-
-                attachmentStatus.className = 'text-[11px] text-emerald-300';
-                attachmentStatus.textContent = `Siap diunggah (${formatBytes(totalOrig)} → ${formatBytes(totalComp)}, hemat ${totalSaved}%): ${summaryList}`;
+                attachmentStatus.className = 'text-[11px] text-emerald-300 leading-relaxed';
+                attachmentStatus.textContent = `Siap diunggah (${results.length} file • ${formatBytes(totalOrig)} → ${formatBytes(totalComp)}, hemat ${totalSaved}%).`;
                 return preparedAttachments;
             } catch (err) {
                 if (token === mediaSelectionToken) {
                     preparedAttachments = [];
-                    attachmentStatus.className = 'text-[11px] text-rose-400';
+                    renderAttachmentPreviews([]);
+                    attachmentStatus.className = 'text-[11px] text-rose-400 leading-relaxed';
                     attachmentStatus.textContent = err.message || 'Gagal memproses lampiran.';
                 }
                 return [];
@@ -604,68 +700,87 @@
             }
         }
 
-        attachmentInput.addEventListener('change', async (e) => {
-            await prepareSelectedAttachments(e.target.files);
-        });
+        imageInput.addEventListener('change', prepareSelectedAttachments);
+        videoInput.addEventListener('change', prepareSelectedAttachments);
+        audioInput.addEventListener('change', prepareSelectedAttachments);
 
-        // Logika pembayaran Pi SDK dipertahankan namun dinonaktifkan sementara
+        // Preserve Pi SDK payment logic with timeout & duplicate-submission guards
         function processPiServiceFee(amountPi, memo) {
-            return new Promise(async (resolve, reject) => {
-                if (!IS_PI_PAYMENT_ENABLED) {
-                    resolve(null);
-                    return;
-                }
+            if (!IS_PI_PAYMENT_ENABLED) {
+                return Promise.resolve(null);
+            }
+            if (activePaymentPromise) {
+                return activePaymentPromise;
+            }
 
-                const sdkOk = await waitForPiSdk(2500);
-                if (!sdkOk || !window.Pi || typeof window.Pi.createPayment !== 'function') {
-                    reject(new Error('Pi SDK tidak tersedia. Gunakan Pi Browser untuk pembayaran biaya jasa voting.'));
-                    return;
-                }
-                const auth = await loginWithPiSdk(['username', 'payments']);
-                if (!auth.ok) {
-                    reject(new Error(auth.reason || 'Autentikasi Pi gagal.'));
-                    return;
-                }
-
+            const runPayment = () => new Promise(async (resolve, reject) => {
                 let settled = false;
                 const timer = setTimeout(() => {
                     if (!settled) {
                         settled = true;
-                        reject(new Error('Timeout pembayaran Pi SDK.'));
+                        reject(new Error('Timeout pembayaran Pi SDK. Silakan coba lagi.'));
                     }
-                }, 60000);
+                }, 120000);
 
-                window.Pi.createPayment(
-                    { amount: Number(amountPi.toFixed(6)), memo, metadata: { type: 'VOTING_PROPOSAL_FEE' } },
-                    {
-                        onReadyForServerApproval: async () => {},
-                        onReadyForServerCompletion: async (paymentId, txid) => {
-                            if (!settled) {
-                                settled = true;
-                                clearTimeout(timer);
-                                resolve(txid || paymentId || `PI_FEE_${Date.now()}`);
-                            }
+                const finishResolve = (val) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    resolve(val);
+                };
+
+                const finishReject = (err) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    reject(err instanceof Error ? err : new Error(String(err || 'Kesalahan Pi SDK Payment.')));
+                };
+
+                try {
+                    const sdkOk = await waitForPiSdk(3000);
+                    if (!sdkOk || !window.Pi || typeof window.Pi.createPayment !== 'function') {
+                        finishReject(new Error('Pi SDK tidak tersedia. Gunakan Pi Browser untuk pembayaran biaya jasa voting.'));
+                        return;
+                    }
+                    const auth = await loginWithPiSdk(['username', 'payments']);
+                    if (!auth?.ok) {
+                        finishReject(new Error(auth?.reason || 'Autentikasi Pi gagal.'));
+                        return;
+                    }
+
+                    const safeAmount = Math.round(Number(amountPi) * 1e7) / 1e7;
+                    window.Pi.createPayment(
+                        {
+                            amount: safeAmount,
+                            memo: String(memo || 'Biaya Jasa Voting').slice(0, 120),
+                            metadata: { type: 'VOTING_PROPOSAL_FEE', ts: Date.now() }
                         },
-                        onCancel: () => {
-                            if (!settled) {
-                                settled = true;
-                                clearTimeout(timer);
-                                reject(new Error('Pembayaran Pi dibatalkan oleh pengguna.'));
-                            }
-                        },
-                        onError: (err) => {
-                            if (!settled) {
-                                settled = true;
-                                clearTimeout(timer);
-                                reject(new Error(err?.message || 'Kesalahan Pi SDK Payment.'));
+                        {
+                            onReadyForServerApproval: async () => {},
+                            onReadyForServerCompletion: async (paymentId, txid) => {
+                                finishResolve(txid || paymentId || `PI_FEE_${Date.now()}`);
+                            },
+                            onCancel: () => {
+                                finishReject(new Error('Pembayaran Pi dibatalkan oleh pengguna.'));
+                            },
+                            onError: (err) => {
+                                finishReject(new Error(err?.message || 'Kesalahan Pi SDK Payment.'));
                             }
                         }
-                    }
-                );
+                    );
+                } catch (err) {
+                    finishReject(err);
+                }
             });
+
+            activePaymentPromise = runPayment().finally(() => {
+                activePaymentPromise = null;
+            });
+
+            return activePaymentPromise;
         }
 
-        // Insert dengan fallback otomatis jika ada kolom opsional yang belum ada di schema cache
+        // Insert with automatic fallback if optional schema columns are absent
         async function insertProposalWithSchemaFallback(rawPayload) {
             const candidatePayload = { ...rawPayload };
             const optionalColumns = [
@@ -714,9 +829,13 @@
                     paymentTxid = await processPiServiceFee(feePi, `Biaya Pengajuan ${proposalCode}`);
                 }
 
+                const hasQueuedFiles = collectQueuedFiles().length > 0;
                 let mediaItems = preparedAttachments;
-                if (attachmentInput.files && attachmentInput.files.length > 0 && mediaItems.length === 0) {
-                    mediaItems = await prepareSelectedAttachments(attachmentInput.files);
+                if (hasQueuedFiles && mediaItems.length === 0) {
+                    mediaItems = await prepareSelectedAttachments();
+                    if (hasQueuedFiles && mediaItems.length === 0) {
+                        throw new Error('Lampiran file gagal diproses atau melebihi batas ukuran 50 MB.');
+                    }
                 }
 
                 const attachments = [];
@@ -776,7 +895,7 @@
 
                 await insertProposalWithSchemaFallback(payload);
 
-                // Sinkronisasi cadangan ke antrean app_settings
+                // Backup sync to app_settings queue
                 await supabase.from('app_settings').upsert({
                     setting_key: `proposal_queue_${proposalCode}`,
                     setting_value: { ...payload, created_at: new Date().toISOString() },
@@ -785,9 +904,12 @@
                 }, { onConflict: 'setting_key' });
 
                 preparedAttachments = [];
-                attachmentInput.value = '';
-                attachmentStatus.className = 'text-[11px] text-slate-400';
-                attachmentStatus.textContent = 'Mendukung gambar (JPG/PNG/WebP), video (MP4/WebM), dan audio (MP3/WAV/OGG/M4A) dengan kompresi otomatis.';
+                imageInput.value = '';
+                videoInput.value = '';
+                audioInput.value = '';
+                renderAttachmentPreviews([]);
+                attachmentStatus.className = 'text-[11px] text-slate-400 leading-relaxed';
+                attachmentStatus.textContent = 'Belum ada file lampiran dipilih. File akan dikompres otomatis sebelum diunggah.';
 
                 form.reset();
                 if (feeInput) {
@@ -810,3 +932,4 @@
     </script>
 </body>
 </html>
+
