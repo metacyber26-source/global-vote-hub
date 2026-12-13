@@ -443,6 +443,18 @@
         let draftChoice = null;
         let draftStars = null;
 
+        const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+        function isValidUuid(value) {
+            return typeof value === 'string' && UUID_REGEX.test(value.trim());
+        }
+
+        function hasActiveFormInput() {
+            const active = document.activeElement;
+            if (!active) return false;
+            return active.closest('#voterLoginForm, #adminLoginForm') !== null;
+        }
+
         const CHOICE_LABELS_EN = {
             AGREE: 'AGREE',
             NEUTRAL: 'NEUTRAL',
@@ -652,7 +664,9 @@
                 throw new Error('Nominal pembayaran Pi tidak valid.');
             }
 
-            const paymentTimeoutMs = 120000;
+            const paymentTimeoutMs = 180000;
+            const approvedPayments = new Set();
+            const completedPayments = new Set();
 
             return new Promise((resolve, reject) => {
                 let settled = false;
@@ -664,19 +678,17 @@
                 }, paymentTimeoutMs);
 
                 const finishResolve = (val) => {
+                    if (settled) return;
+                    settled = true;
                     clearTimeout(timerId);
-                    if (!settled) {
-                        settled = true;
-                        resolve(val);
-                    }
+                    resolve(val);
                 };
 
                 const finishReject = (err) => {
+                    if (settled) return;
+                    settled = true;
                     clearTimeout(timerId);
-                    if (!settled) {
-                        settled = true;
-                        reject(err instanceof Error ? err : new Error(String(err || 'Pembayaran gagal')));
-                    }
+                    reject(err instanceof Error ? err : new Error(String(err || 'Pembayaran gagal')));
                 };
 
                 try {
@@ -688,21 +700,29 @@
                         },
                         {
                             onReadyForServerApproval: async (paymentId) => {
+                                if (settled || !paymentId || approvedPayments.has(paymentId)) return;
+                                approvedPayments.add(paymentId);
                                 try {
                                     if (typeof onServerApprove === 'function') {
                                         await onServerApprove(paymentId);
                                     }
                                 } catch (err) {
+                                    approvedPayments.delete(paymentId);
                                     finishReject(err);
                                 }
                             },
                             onReadyForServerCompletion: async (paymentId, txid) => {
+                                if (settled) return;
+                                const dedupKey = `${paymentId || ''}:${txid || ''}`;
+                                if (completedPayments.has(dedupKey)) return;
+                                completedPayments.add(dedupKey);
                                 try {
                                     if (typeof onServerComplete === 'function') {
                                         await onServerComplete(paymentId, txid);
                                     }
                                     finishResolve({ ok: true, paymentId, txid });
                                 } catch (err) {
+                                    completedPayments.delete(dedupKey);
                                     finishReject(err);
                                 }
                             },
@@ -899,22 +919,103 @@
             materialSection.classList.remove('opacity-40', 'pointer-events-none');
         }
 
+        function normalizeVoterRecord(record, fallbackSession = null) {
+            if (!record && !fallbackSession) return null;
+            const rawId = record?.id || record?.member_id || fallbackSession?.memberId || '';
+            return {
+                memberId: rawId,
+                memberCode: String(record?.member_code || fallbackSession?.memberCode || '').trim().toUpperCase(),
+                fullName: record?.full_name || fallbackSession?.fullName || '',
+                walletAddress: record?.wallet_address || fallbackSession?.walletAddress || '',
+                piUsername: record?.pi_username || fallbackSession?.piUsername || '',
+                status: String(record?.status || fallbackSession?.status || 'ACTIVE').toUpperCase()
+            };
+        }
+
+        async function resolveValidMemberUuid() {
+            if (!currentVoter) return null;
+
+            if (isValidUuid(currentVoter.memberId)) {
+                return currentVoter.memberId.trim();
+            }
+
+            if (!isSupabaseConfigured) {
+                return null;
+            }
+
+            try {
+                let matchedMember = null;
+                const cleanCode = String(currentVoter.memberCode || '').trim();
+                const cleanPiUser = String(currentVoter.piUsername || '').replace(/^@/, '').trim();
+
+                if (cleanCode) {
+                    const { data } = await supabase
+                        .from('members')
+                        .select('id, member_code, full_name, wallet_address, status, pi_username')
+                        .ilike('member_code', cleanCode)
+                        .limit(1)
+                        .maybeSingle();
+                    if (data) matchedMember = data;
+                }
+
+                if (!matchedMember && cleanPiUser) {
+                    const { data } = await supabase
+                        .from('members')
+                        .select('id, member_code, full_name, wallet_address, status, pi_username')
+                        .or(`pi_username.ilike.${cleanPiUser},username.ilike.${cleanPiUser}`)
+                        .limit(1)
+                        .maybeSingle();
+                    if (data) matchedMember = data;
+                }
+
+                if (matchedMember && isValidUuid(matchedMember.id)) {
+                    const updatedSession = setVoterSession(matchedMember, piUser);
+                    currentVoter = normalizeVoterRecord(matchedMember, updatedSession);
+                    syncVoterUi();
+                    return matchedMember.id.trim();
+                }
+            } catch {
+                // Handled below when UUID remains invalid
+            }
+
+            return null;
+        }
+
         async function verifyCurrentVoterLiveStatus() {
-            if (!currentVoter || !currentVoter.memberId || !isSupabaseConfigured) {
+            if (!currentVoter || !isSupabaseConfigured) {
                 unlockAllPanelsSurface();
                 return true;
             }
 
             try {
-                const { data: liveMember, error } = await supabase
-                    .from('members')
-                    .select('id, member_code, full_name, wallet_address, status, pi_username')
-                    .eq('id', currentVoter.memberId)
-                    .maybeSingle();
+                let liveMember = null;
+                if (isValidUuid(currentVoter.memberId)) {
+                    const { data, error } = await supabase
+                        .from('members')
+                        .select('id, member_code, full_name, wallet_address, status, pi_username')
+                        .eq('id', currentVoter.memberId.trim())
+                        .maybeSingle();
+                    if (!error && data) liveMember = data;
+                } else if (currentVoter.memberCode) {
+                    const { data, error } = await supabase
+                        .from('members')
+                        .select('id, member_code, full_name, wallet_address, status, pi_username')
+                        .ilike('member_code', currentVoter.memberCode.trim())
+                        .limit(1)
+                        .maybeSingle();
+                    if (!error && data) liveMember = data;
+                }
 
-                if (!error && liveMember && String(liveMember.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
-                    lockAllPanelsForBlockedUser(currentVoter.memberCode);
-                    return false;
+                if (liveMember) {
+                    if (String(liveMember.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+                        lockAllPanelsForBlockedUser(liveMember.member_code || currentVoter.memberCode);
+                        return false;
+                    }
+                    if (!isValidUuid(currentVoter.memberId) && isValidUuid(liveMember.id)) {
+                        const synced = setVoterSession(liveMember, piUser);
+                        currentVoter = normalizeVoterRecord(liveMember, synced);
+                        syncVoterUi();
+                    }
                 }
             } catch {
                 // Keep cached active session during transient network hiccups
@@ -963,7 +1064,6 @@
                 await Promise.allSettled([
                     supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
                     supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
-                    supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId),
                     supabase.from('votes').delete().eq('schedule_id', cleanId),
                     supabase.from('reward_distributions').delete().eq('schedule_id', cleanId)
                 ]);
@@ -1092,8 +1192,8 @@
             if (currentVoter) {
                 loginForm.classList.add('hidden');
                 authCard.classList.remove('hidden');
-                document.getElementById('authMemberCodeBadge').textContent = currentVoter.memberCode;
-                document.getElementById('authMemberNameText').textContent = currentVoter.fullName;
+                document.getElementById('authMemberCodeBadge').textContent = currentVoter.memberCode || '-';
+                document.getElementById('authMemberNameText').textContent = currentVoter.fullName || '-';
 
                 const piTag = document.getElementById('authPiUserTag');
                 if (currentVoter.piUsername) {
@@ -1103,9 +1203,10 @@
                     piTag.classList.add('hidden');
                 }
 
+                const uuidNotice = isValidUuid(currentVoter.memberId) ? '' : ' • Sinkronisasi ID database aktif';
                 document.getElementById('authWalletInfo').textContent = currentVoter.walletAddress
-                    ? `Status: AKTIF • Wallet: ${currentVoter.walletAddress}`
-                    : 'Sesi pemilih berstatus AKTIF terverifikasi.';
+                    ? `Status: AKTIF • Wallet: ${currentVoter.walletAddress}${uuidNotice}`
+                    : `Sesi pemilih berstatus AKTIF terverifikasi${uuidNotice}.`;
             } else {
                 loginForm.classList.remove('hidden');
                 authCard.classList.add('hidden');
@@ -1351,13 +1452,16 @@
                 return;
             }
 
-            if (!isSupabaseConfigured || !currentVoter.memberId) return;
+            if (!isSupabaseConfigured || !isValidUuid(selectedSchedule.id)) return;
+
+            const resolvedMemberId = await resolveValidMemberUuid();
+            if (!isValidUuid(resolvedMemberId)) return;
 
             const { data, error } = await supabase
                 .from('votes')
                 .select('id, main_choice, intensity_level, weight_score, voted_at')
                 .eq('schedule_id', selectedSchedule.id)
-                .eq('member_id', currentVoter.memberId)
+                .eq('member_id', resolvedMemberId)
                 .maybeSingle();
 
             if (!error && data) {
@@ -1396,7 +1500,13 @@
                 }
 
                 unlockAllPanelsSurface();
-                currentVoter = authRes.session || setVoterSession(authRes.member, piUser);
+                const mergedSession = authRes.session || setVoterSession(authRes.member, piUser);
+                currentVoter = normalizeVoterRecord(authRes.member, mergedSession);
+
+                if (!isValidUuid(currentVoter?.memberId) && isSupabaseConfigured) {
+                    await resolveValidMemberUuid();
+                }
+
                 document.getElementById('voterLoginForm').reset();
                 syncVoterUi();
                 await evaluateBoothAccess();
@@ -1434,13 +1544,14 @@
 
                 if (!isSupabaseConfigured) {
                     unlockAllPanelsSurface();
-                    currentVoter = setVoterSession({
+                    const localSession = setVoterSession({
                         id: user.uid,
                         member_code: user.username,
                         full_name: user.username,
                         status: 'ACTIVE',
                         pi_username: user.username
                     }, user);
+                    currentVoter = normalizeVoterRecord(null, localSession);
                     syncVoterUi();
                     return;
                 }
@@ -1459,25 +1570,30 @@
                     }
 
                     unlockAllPanelsSurface();
-                    currentVoter = setVoterSession(linkedMember, user);
+                    const syncedSession = setVoterSession(linkedMember, user);
+                    currentVoter = normalizeVoterRecord(linkedMember, syncedSession);
                     syncVoterUi();
                     await evaluateBoothAccess();
                     loginFeedback.classList.remove('hidden');
                     loginFeedback.className = 'text-xs text-emerald-400';
                     loginFeedback.textContent = `Terhubung otomatis dengan Pi Network (@${user.username} • ${linkedMember.member_code}).`;
                 } else if (currentVoter) {
-                    await supabase
-                        .from('members')
-                        .update({ pi_username: user.username, username: user.username })
-                        .eq('id', currentVoter.memberId);
-                    currentVoter = setVoterSession({
-                        id: currentVoter.memberId,
+                    const resolvedId = await resolveValidMemberUuid();
+                    if (isValidUuid(resolvedId)) {
+                        await supabase
+                            .from('members')
+                            .update({ pi_username: user.username, username: user.username })
+                            .eq('id', resolvedId);
+                    }
+                    const updatedSession = setVoterSession({
+                        id: isValidUuid(resolvedId) ? resolvedId : currentVoter.memberId,
                         member_code: currentVoter.memberCode,
                         full_name: currentVoter.fullName,
                         wallet_address: currentVoter.walletAddress,
                         pi_username: user.username,
                         status: 'ACTIVE'
                     }, user);
+                    currentVoter = normalizeVoterRecord(null, updatedSession);
                     syncVoterUi();
                     loginFeedback.classList.remove('hidden');
                     loginFeedback.className = 'text-xs text-emerald-400';
@@ -1541,44 +1657,6 @@
             renderLevels();
         });
 
-        async function recordCumulativeWalkEntry(voteRow, scheduleId, memberId, choice, stars, score) {
-            if (!isSupabaseConfigured || !scheduleId) return;
-
-            try {
-                const { data: existingEntry } = await supabase
-                    .from('cumulative_walk')
-                    .select('id')
-                    .eq('vote_id', voteRow.id)
-                    .maybeSingle();
-
-                if (existingEntry) return;
-
-                const { data: latestRow } = await supabase
-                    .from('cumulative_walk')
-                    .select('step_index, cumulative_score')
-                    .eq('schedule_id', scheduleId)
-                    .order('step_index', { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
-
-                const nextStep = (Number(latestRow?.step_index) || 0) + 1;
-                const nextCumulative = (Number(latestRow?.cumulative_score) || 0) + (Number(score) || 0);
-
-                await supabase.from('cumulative_walk').insert([{
-                    schedule_id: scheduleId,
-                    member_id: memberId,
-                    vote_id: voteRow.id,
-                    step_index: nextStep,
-                    step_score: Number(score) || 0,
-                    cumulative_score: nextCumulative,
-                    main_choice: choice,
-                    intensity_level: Number(stars) || 1
-                }]);
-            } catch {
-                // Trigger database menangani pencatatan utama bila tersedia
-            }
-        }
-
         document.getElementById('confirmFinalVoteBtn').addEventListener('click', async () => {
             if (isVoteSubmitting || !enforcePiBrowserAccess()) return;
 
@@ -1588,6 +1666,19 @@
             if (alreadyVoted || !currentVoter || !selectedSchedule || !draftChoice || !draftStars) {
                 submitVoteStatus.className = 'text-xs text-rose-400';
                 submitVoteStatus.textContent = 'Pastikan Anda sudah login, memilih jadwal aktif, dan menentukan tingkatan bintang.';
+                return;
+            }
+
+            if (!isValidUuid(selectedSchedule.id)) {
+                submitVoteStatus.className = 'text-xs text-rose-400';
+                submitVoteStatus.textContent = 'ID jadwal voting tidak valid (bukan UUID). Silakan muat ulang jadwal.';
+                return;
+            }
+
+            const resolvedMemberUuid = await resolveValidMemberUuid();
+            if (!isValidUuid(resolvedMemberUuid)) {
+                submitVoteStatus.className = 'text-xs text-rose-400';
+                submitVoteStatus.textContent = 'ID anggota belum tersinkronkan dengan UUID database. Silakan login ulang dengan Kode Anggota & Password.';
                 return;
             }
 
@@ -1609,39 +1700,26 @@
                     ? `PI_USER:@${currentVoter.piUsername}`
                     : (currentVoter.walletAddress || null);
 
-                const { data: insertedVote, error } = await supabase
-                    .from('votes')
-                    .insert([{
-                        schedule_id: selectedSchedule.id,
-                        member_id: currentVoter.memberId,
-                        main_choice: draftChoice,
-                        intensity_level: draftStars,
-                        weight_score: weightScore,
-                        tx_hash: txProof
-                    }])
-                    .select('id, schedule_id, member_id, main_choice, intensity_level, weight_score')
-                    .maybeSingle();
+                const { error } = await supabase.from('votes').insert([{
+                    schedule_id: String(selectedSchedule.id).trim(),
+                    member_id: resolvedMemberUuid.trim(),
+                    main_choice: draftChoice,
+                    intensity_level: draftStars,
+                    weight_score: weightScore,
+                    tx_hash: txProof
+                }]);
 
                 if (error) {
                     submitVoteStatus.className = 'text-xs text-rose-400';
                     if (error.code === '23505') {
                         submitVoteStatus.textContent = 'Gagal: Anggota ini sudah mengunci suara pada jadwal ini (1x saja).';
                         await evaluateBoothAccess();
+                    } else if (error.code === '22P02') {
+                        submitVoteStatus.textContent = 'Gagal: Format UUID tidak valid pada data suara. Silakan login ulang.';
                     } else {
                         submitVoteStatus.textContent = 'Gagal menyimpan suara: ' + error.message;
                     }
                     return;
-                }
-
-                if (insertedVote?.id) {
-                    await recordCumulativeWalkEntry(
-                        insertedVote,
-                        selectedSchedule.id,
-                        currentVoter.memberId,
-                        draftChoice,
-                        draftStars,
-                        weightScore
-                    );
                 }
 
                 submitVoteStatus.className = 'text-xs text-emerald-400';
@@ -1824,7 +1902,7 @@
             if (!enforcePiBrowserAccess()) return;
             initPiSdk();
             syncAdminUi();
-            if (document.visibilityState === 'visible') {
+            if (document.visibilityState === 'visible' && !hasActiveFormInput()) {
                 loadRegistrationSetting();
                 loadSchedulesAndMaterials();
             }
@@ -1833,8 +1911,10 @@
             if (!enforcePiBrowserAccess()) return;
             initPiSdk();
             syncAdminUi();
-            loadRegistrationSetting();
-            loadSchedulesAndMaterials();
+            if (!hasActiveFormInput()) {
+                loadRegistrationSetting();
+                loadSchedulesAndMaterials();
+            }
         };
         const handleCleanup = () => {
             if (indexCountdownInterval) clearInterval(indexCountdownInterval);
@@ -1859,7 +1939,10 @@
             setupMultiLanguageSelector();
             applyTranslations(document, getLang());
             await initPiSdk();
-            currentVoter = getVoterSession();
+            currentVoter = normalizeVoterRecord(null, getVoterSession());
+            if (currentVoter && !isValidUuid(currentVoter.memberId)) {
+                await resolveValidMemberUuid();
+            }
             syncVoterUi();
             syncAdminUi();
             await loadRegistrationSetting();
