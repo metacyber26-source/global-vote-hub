@@ -440,6 +440,7 @@
         let indexCountdownInterval = null;
         const inFlightPortalDeleteIds = new Set();
         let activePaymentLock = null;
+        let piSdkInitialized = false;
 
         let draftChoice = null;
         let draftStars = null;
@@ -637,11 +638,31 @@
             return true;
         }
 
+        function configurePiSdkInstance() {
+            if (!window.Pi || typeof window.Pi.init !== 'function') return;
+            if (piSdkInitialized) return;
+
+            const isSandbox = ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
+                window.location.search.includes('pi_sandbox=1');
+
+            try {
+                window.Pi.init({
+                    version: '2.0',
+                    sandbox: isSandbox
+                });
+                piSdkInitialized = true;
+            } catch {
+                // Ignore duplicate initialization if already initialized by host
+                piSdkInitialized = true;
+            }
+        }
+
         async function initPiSdk() {
             const badge = document.getElementById('piNetworkBadge');
             if (!badge) return false;
 
             if (ensurePiSdkReady() || await waitForPiSdk(2500)) {
+                configurePiSdkInstance();
                 badge.textContent = t('pi_sdk_connected');
                 badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
                 return true;
@@ -718,8 +739,28 @@
                 const approvedPayments = new Set();
                 const completedPayments = new Set();
 
+                const recoverIncompletePayment = async (payment) => {
+                    if (!payment || !payment.identifier) return;
+                    if (typeof onIncompletePaymentFound === 'function') {
+                        await runWithTimeout(
+                            () => onIncompletePaymentFound(payment),
+                            20000,
+                            'Sinkronisasi pembayaran Pi sebelumnya melebihi batas waktu.'
+                        );
+                    } else if (typeof onServerComplete === 'function') {
+                        const txid = payment.transaction?.txid || payment.identifier;
+                        await runWithTimeout(
+                            () => onServerComplete(payment.identifier, txid),
+                            20000,
+                            'Penyelesaian pembayaran Pi sebelumnya melebihi batas waktu.'
+                        );
+                    }
+                };
+
                 return new Promise((resolve, reject) => {
                     let settled = false;
+                    let retriedAfterIncomplete = false;
+
                     const timerId = setTimeout(() => {
                         if (!settled) {
                             settled = true;
@@ -741,18 +782,7 @@
                         reject(err instanceof Error ? err : new Error(String(err || 'Pembayaran gagal')));
                     };
 
-                    const handleIncomplete = async (payment) => {
-                        if (!payment || !payment.identifier) return;
-                        if (typeof onIncompletePaymentFound === 'function') {
-                            await runWithTimeout(
-                                () => onIncompletePaymentFound(payment),
-                                20000,
-                                'Sinkronisasi transaksi Pi sebelumnya melebihi batas waktu.'
-                            );
-                        }
-                    };
-
-                    try {
+                    const startCreatePayment = () => {
                         window.Pi.createPayment(
                             {
                                 amount: normalizedAmount,
@@ -771,7 +801,7 @@
                                             await runWithTimeout(
                                                 () => onServerApprove(paymentId),
                                                 20000,
-                                                'Persetujuan server Pi melebihi batas waktu.'
+                                                'Persetujuan pembayaran Pi melebihi batas waktu.'
                                             );
                                         }
                                     } catch (err) {
@@ -807,18 +837,26 @@
                                     finishReject(new Error(`Pembayaran dibatalkan (${paymentId || 'user_cancel'}).`));
                                 },
                                 onError: async (error, payment) => {
-                                    if (payment && payment.identifier) {
+                                    const detail = error?.message || String(error || 'Kesalahan pembayaran Pi SDK');
+                                    if (payment && payment.identifier && !retriedAfterIncomplete) {
+                                        retriedAfterIncomplete = true;
                                         try {
-                                            await handleIncomplete(payment);
-                                        } catch {
-                                            // Surface original SDK error below
+                                            await recoverIncompletePayment(payment);
+                                            startCreatePayment();
+                                            return;
+                                        } catch (recoveryErr) {
+                                            finishReject(new Error(`${detail} • ${recoveryErr.message}`));
+                                            return;
                                         }
                                     }
-                                    const detail = error?.message || String(error || 'Kesalahan pembayaran Pi SDK');
                                     finishReject(new Error(payment?.identifier ? `${detail} (${payment.identifier})` : detail));
                                 }
                             }
                         );
+                    };
+
+                    try {
+                        startCreatePayment();
                     } catch (err) {
                         finishReject(err);
                     }
@@ -1135,8 +1173,11 @@
 
         function formatDatabaseError(error, fallbackMessage) {
             const rawMsg = String(error?.message || fallbackMessage || '');
-            if (/cw\.seq_no|cumulative_walk\.seq_no/i.test(rawMsg)) {
-                return 'Kolom seq_no tidak ada pada tabel cumulative_walk (gunakan step_index). Jalankan skrip SQL Supabase yang disediakan.';
+            if (/cw\.seq_no|cumulative_walk\.seq_no|\mseq_no\M/i.test(rawMsg)) {
+                return 'Referensi kolom seq_no pada cumulative_walk belum dibersihkan (gunakan step_index). Jalankan skrip SQL Supabase terbaru.';
+            }
+            if (/permission denied for table cumulative_walk/i.test(rawMsg)) {
+                return 'Akses tabel cumulative_walk ditolak RLS/privilege. Jalankan skrip SQL Supabase terbaru untuk mengaktifkan fungsi admin_delete_voting_schedule dan kebijakan akses.';
             }
             return rawMsg || fallbackMessage;
         }
@@ -1184,11 +1225,24 @@
                     await supabase.storage.from('voting-materials').remove(storagePaths).catch(() => {});
                 }
 
-                await deleteScheduleDependentRecords(cleanId);
+                const adminSession = getAdminSession();
+                const { data: rpcRes, error: rpcError } = await supabase.rpc('admin_delete_voting_schedule', {
+                    p_schedule_id: cleanId,
+                    p_admin_username: adminSession?.username || 'admin'
+                });
 
-                const { error } = await supabase.from('voting_schedules').delete().eq('id', cleanId);
-                if (error) {
-                    throw new Error(formatDatabaseError(error, 'Gagal menghapus agenda voting.'));
+                if (rpcError) {
+                    if (/function public\.admin_delete_voting_schedule|does not exist/i.test(rpcError.message || '')) {
+                        await deleteScheduleDependentRecords(cleanId);
+                        const { error: directErr } = await supabase.from('voting_schedules').delete().eq('id', cleanId);
+                        if (directErr) {
+                            throw new Error(formatDatabaseError(directErr, 'Gagal menghapus agenda voting.'));
+                        }
+                    } else {
+                        throw new Error(formatDatabaseError(rpcError, 'Gagal menghapus agenda voting.'));
+                    }
+                } else if (rpcRes && rpcRes.ok === false) {
+                    throw new Error(formatDatabaseError({ message: rpcRes.error }, 'Gagal menghapus agenda voting.'));
                 }
 
                 schedules = schedules.filter((s) => String(s.id) !== cleanId);
