@@ -29,6 +29,9 @@
                 <span id="connectionDot" class="h-2.5 w-2.5 rounded-full bg-neoncyan" title="Status Koneksi"></span>
                 <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_schedule">Jadwal Voting</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">WEB3</span>
+                <span id="adminRoleBadge" class="hidden text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-bold">
+                    ADMIN AKTIF
+                </span>
                 <span id="pendingProposalBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
                     0 Pengajuan Masuk
                 </span>
@@ -51,18 +54,33 @@
             <a href="kesimpulan.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_conclusion">Kesimpulan</a>
         </nav>
 
-        <!-- NOTIFIKASI & ANTREAN PENGAJUAN VOTING MASUK (ADMIN REVIEW & APPROVE) -->
+        <!-- NOTIFIKASI & ANTREAN PENGAJUAN VOTING MASUK + RIWAYAT APPROVED/REJECTED (ADMIN REVIEW) -->
         <section id="incomingProposalsSection" class="bg-cybercard border border-amber-500/40 rounded-2xl p-4 sm:p-6 space-y-4 shadow-lg shadow-amber-950/20">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base sm:text-lg font-extrabold text-amber-300">Notifikasi Pengajuan Voting Masuk (Menunggu Persetujuan Admin)</h2>
+                    <h2 class="text-base sm:text-lg font-extrabold text-amber-300">Antrean &amp; Riwayat Pengajuan Voting Masuk</h2>
                     <p class="text-xs text-slate-400">
-                        Pelajari materi pengajuan. Klik <strong>Approve &amp; Isi Jadwal</strong> untuk memindahkan seluruh materi &amp; identitas pengaju ke form jadwal dan Berita Acara (kecuali Waktu Mulai, Waktu Selesai, dan Reward yang wajib diinput Admin).
+                        Tinjau pengajuan baru, klik <strong>Approve &amp; Isi Jadwal</strong> untuk memindahkan materi ke form jadwal, atau hapus riwayat pengajuan yang sudah di-approve maupun ditolak.
                     </p>
                 </div>
-                <span id="incomingProposalCountText" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-amber-500/30 text-amber-200">
-                    0 menunggu
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="incomingProposalCountText" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-amber-500/30 text-amber-200">
+                        0 menunggu
+                    </span>
+                </div>
+            </div>
+
+            <!-- Filter Tab Antrean Pengajuan -->
+            <div class="flex flex-wrap gap-1.5 text-xs">
+                <button type="button" data-proposal-filter="ALL" class="proposal-filter-btn px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold">
+                    Semua Antrean
+                </button>
+                <button type="button" data-proposal-filter="PENDING" class="proposal-filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700">
+                    Menunggu Review
+                </button>
+                <button type="button" data-proposal-filter="PROCESSED" class="proposal-filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700">
+                    Sudah Approved / Ditolak
+                </button>
             </div>
 
             <div id="incomingProposalsList" class="space-y-3">
@@ -75,7 +93,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                     <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal &amp; Materi Voting</h1>
-                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung. Pengumuman ke Telegram hanya mengirim ringkasan jadwal voting.</p>
+                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung. Seluruh data tersinkronisasi langsung ke Bilik Suara dan Berita Acara.</p>
                 </div>
                 <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
             </div>
@@ -160,7 +178,7 @@
                 <!-- IDENTITAS PENGAJU UNTUK BERITA ACARA -->
                 <div class="sm:col-span-2 bg-slate-950/70 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
                     <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                        Identitas Pengaju Voting (Otomatis Terhubung ke Berita Acara)
+                        Identitas Pengaju Voting (Terhubung ke Berita Acara)
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
@@ -238,10 +256,6 @@
                             class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm shadow-md shadow-cyan-500/20 transition disabled:opacity-50 disabled:cursor-not-allowed">
                             Simpan Jadwal
                         </button>
-                        <button type="button" id="sendTelegramBtn" disabled
-                            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-md shadow-purple-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
-                            Kirim ke Tele
-                        </button>
                     </div>
                 </div>
             </form>
@@ -251,7 +265,7 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Jadwal &amp; Materi Aktif</h2>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar Jadwal &amp; Materi Voting</h2>
                     <p id="scheduleCounter" class="text-xs text-slate-400">Memuat jadwal...</p>
                 </div>
                 <div class="flex flex-wrap gap-1.5 text-xs">
@@ -266,13 +280,39 @@
         </section>
     </main>
 
+    <!-- Custom Confirmation & Input Modal (Pi Browser Safe - Replaces window.confirm/prompt) -->
+    <div id="actionConfirmModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-cybercard border border-rose-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 id="confirmModalTitle" class="text-base font-bold text-white">Konfirmasi Tindakan</h3>
+                <button type="button" id="closeConfirmModalBtn" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+            </div>
+            <p id="confirmModalMessage" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+            <div id="confirmModalNoteWrapper" class="hidden space-y-1.5">
+                <label for="confirmModalNoteInput" class="block text-xs font-semibold text-amber-300">Catatan / Alasan Penolakan (Opsional)</label>
+                <input id="confirmModalNoteInput" type="text" placeholder="Tulis alasan penolakan..."
+                    class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2 text-xs text-white" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancelConfirmModalBtn"
+                    class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
+                    Batal
+                </button>
+                <button type="button" id="proceedConfirmModalBtn"
+                    class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script type="module">
         import {
             supabase,
             getScheduleStatus,
             escapeHtml,
-            sendTelegramScheduleAnnouncement,
-            subscribeTableChanges
+            subscribeTableChanges,
+            isAdminAuthenticated
         } from './js/config.js';
         import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
         import { getAdminSession } from './js/auth-guard.js';
@@ -281,22 +321,19 @@
         const MAX_RAW_MEDIA_BYTES = 50 * 1024 * 1024;
         const ACTIVE_TOPIC_BASE_LIMIT = 20;
         const ACTIVE_TOPIC_TOLERANCE = 5;
-        const ACTIVE_TOPIC_MAX_CAPACITY = ACTIVE_TOPIC_BASE_LIMIT + ACTIVE_TOPIC_TOLERANCE;
         const ENDED_TOPIC_RETENTION_LIMIT = 10;
 
         let allSchedules = [];
-        let pendingProposals = [];
+        let allProposals = [];
         let activeApprovedProposal = null;
         let materialsByScheduleId = new Map();
         let currentFilter = 'ALL';
+        let currentProposalFilter = 'ALL';
         let isSubmitting = false;
-        let isSendingTelegram = false;
         let isLoading = false;
-        let isPruningEnded = false;
-        let lastSavedSchedule = null;
 
-        const inFlightResendIds = new Set();
-        const inFlightDeleteIds = new Set();
+        const inFlightDeleteScheduleIds = new Set();
+        const inFlightProposalActionIds = new Set();
 
         const compressedMediaState = { image: null, video: null, audio: null };
         const activeObjectUrls = new Set();
@@ -310,7 +347,6 @@
         const btnLangId = document.getElementById('btnLangId');
         const btnLangEn = document.getElementById('btnLangEn');
         const saveScheduleBtn = document.getElementById('saveScheduleBtn');
-        const sendTelegramBtn = document.getElementById('sendTelegramBtn');
 
         const titleInput = document.getElementById('titleInput');
         const categoryInput = document.getElementById('categoryInput');
@@ -335,6 +371,88 @@
         const imagePreviewBox = document.getElementById('imagePreviewBox');
         const videoPreviewBox = document.getElementById('videoPreviewBox');
         const audioPreviewBox = document.getElementById('audioPreviewBox');
+
+        // =========================================================================
+        // 0. ADMIN PRIVILEGE GUARD & CUSTOM CONFIRMATION MODAL (PI BROWSER SAFE)
+        // =========================================================================
+        function checkAdminPrivilege() {
+            try {
+                if (typeof isAdminAuthenticated === 'function' && isAdminAuthenticated()) {
+                    return true;
+                }
+            } catch (_) {}
+            try {
+                const session = typeof getAdminSession === 'function' ? getAdminSession() : null;
+                return Boolean(session && (session.username || session.isAdmin || session.authenticated));
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function syncAdminHeaderBadge() {
+            const badge = document.getElementById('adminRoleBadge');
+            if (!badge) return;
+            if (checkAdminPrivilege()) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function openActionConfirmModal({
+            title = 'Konfirmasi Tindakan',
+            message = 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
+            confirmLabel = 'Ya, Hapus',
+            confirmTone = 'danger',
+            withNoteInput = false,
+            defaultNote = ''
+        }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('actionConfirmModal');
+                const titleEl = document.getElementById('confirmModalTitle');
+                const msgEl = document.getElementById('confirmModalMessage');
+                const noteWrap = document.getElementById('confirmModalNoteWrapper');
+                const noteInput = document.getElementById('confirmModalNoteInput');
+                const closeBtn = document.getElementById('closeConfirmModalBtn');
+                const cancelBtn = document.getElementById('cancelConfirmModalBtn');
+                const proceedBtn = document.getElementById('proceedConfirmModalBtn');
+
+                titleEl.textContent = title;
+                msgEl.textContent = message;
+                proceedBtn.textContent = confirmLabel;
+                proceedBtn.className = confirmTone === 'warning'
+                    ? 'px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow'
+                    : 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow';
+
+                if (withNoteInput) {
+                    noteWrap.classList.remove('hidden');
+                    noteInput.value = defaultNote;
+                } else {
+                    noteWrap.classList.add('hidden');
+                    noteInput.value = '';
+                }
+
+                modal.classList.remove('hidden');
+                if (withNoteInput) {
+                    setTimeout(() => noteInput.focus(), 50);
+                }
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    closeBtn.removeEventListener('click', onCancel);
+                    cancelBtn.removeEventListener('click', onCancel);
+                    proceedBtn.removeEventListener('click', onProceed);
+                    resolve(result);
+                };
+
+                const onCancel = () => cleanup({ confirmed: false, note: '' });
+                const onProceed = () => cleanup({ confirmed: true, note: noteInput.value.trim() });
+
+                closeBtn.addEventListener('click', onCancel);
+                cancelBtn.addEventListener('click', onCancel);
+                proceedBtn.addEventListener('click', onProceed);
+            });
+        }
 
         function safeTranslate(key, fallback) {
             try {
@@ -384,73 +502,133 @@
         }
 
         // =========================================================================
-        // 1. LOAD & RENDER PENGAJUAN VOTING MASUK (NOTIFIKASI ADMIN)
+        // 1. LOAD, RENDER & DELETE ANTREAN PENGAJUAN (PENDING, APPROVED, REJECTED)
         // =========================================================================
-        async function loadPendingProposals() {
-            const listEl = document.getElementById('incomingProposalsList');
-            const badgeEl = document.getElementById('pendingProposalBadge');
-            const countTextEl = document.getElementById('incomingProposalCountText');
+        async function deleteProposalRecord(proposal) {
+            const propKey = String(proposal.id || proposal._queueKey || proposal.proposal_code);
+            if (!propKey || inFlightProposalActionIds.has(propKey)) return;
 
-            const [directRes, queueRes] = await Promise.all([
-                supabase
-                    .from('voting_proposals')
-                    .select('*')
-                    .eq('approval_status', 'PENDING')
-                    .order('created_at', { ascending: false }),
-                supabase
-                    .from('app_settings')
-                    .select('setting_key, setting_value, updated_at')
-                    .like('setting_key', 'proposal_queue_%')
-                    .order('updated_at', { ascending: false })
-            ]);
-
-            const mergedMap = new Map();
-            if (!directRes.error && Array.isArray(directRes.data)) {
-                for (const row of directRes.data) {
-                    mergedMap.set(String(row.proposal_code || row.id), { ...row, _source: 'table' });
-                }
-            }
-            if (!queueRes.error && Array.isArray(queueRes.data)) {
-                for (const item of queueRes.data) {
-                    const val = item?.setting_value;
-                    if (val && typeof val === 'object' && (val.approval_status || 'PENDING') === 'PENDING') {
-                        const codeKey = String(val.proposal_code || item.setting_key);
-                        if (!mergedMap.has(codeKey)) {
-                            mergedMap.set(codeKey, {
-                                ...val,
-                                id: val.id || item.setting_key,
-                                created_at: val.created_at || item.updated_at || new Date().toISOString(),
-                                _source: 'queue',
-                                _queueKey: item.setting_key
-                            });
-                        }
-                    }
-                }
-            }
-
-            if (directRes.error && queueRes.error) {
-                listEl.innerHTML = `<div class="text-xs text-rose-400">Gagal memuat pengajuan masuk: ${escapeHtml(directRes.error.message)}</div>`;
+            if (!checkAdminPrivilege()) {
+                setFeedback('Akses ditolak: Hanya Admin yang dapat menghapus antrean pengajuan.', 'error');
                 return;
             }
 
-            pendingProposals = Array.from(mergedMap.values());
+            const { confirmed } = await openActionConfirmModal({
+                title: 'Hapus Antrean Pengajuan',
+                message: `Hapus permanen data antrean pengajuan "${proposal.voting_title || proposal.proposal_code}" (${proposal.approval_status})?`,
+                confirmLabel: 'Hapus Antrean'
+            });
+            if (!confirmed) return;
 
-            countTextEl.textContent = `${pendingProposals.length} menunggu`;
+            inFlightProposalActionIds.add(propKey);
+            try {
+                const tasks = [];
 
-            if (pendingProposals.length > 0) {
+                if (proposal._queueKey) {
+                    tasks.push(
+                        executeWithNetworkRetry(() =>
+                            supabase.from('app_settings').delete().eq('setting_key', proposal._queueKey)
+                        )
+                    );
+                }
+
+                if (proposal.proposal_code) {
+                    tasks.push(
+                        executeWithNetworkRetry(() =>
+                            supabase.from('app_settings').delete().eq('setting_key', `proposal_queue_${proposal.proposal_code}`)
+                        )
+                    );
+                    tasks.push(
+                        executeWithNetworkRetry(() =>
+                            supabase.from('voting_proposals').delete().eq('proposal_code', proposal.proposal_code)
+                        )
+                    );
+                }
+
+                if (proposal.id && proposal._source !== 'queue') {
+                    tasks.push(
+                        executeWithNetworkRetry(() =>
+                            supabase.from('voting_proposals').delete().eq('id', proposal.id)
+                        )
+                    );
+                }
+
+                const results = await Promise.allSettled(tasks);
+                const hardFailure = results.find((r) => r.status === 'rejected');
+                if (hardFailure) {
+                    throw hardFailure.reason;
+                }
+
+                if (activeApprovedProposal && String(activeApprovedProposal.id) === String(proposal.id)) {
+                    activeApprovedProposal = null;
+                    document.getElementById('approvedProposalContextBanner').classList.add('hidden');
+                    document.getElementById('preattachedProposalMediaBox').classList.add('hidden');
+                }
+
+                allProposals = allProposals.filter((item) => {
+                    const sameId = proposal.id && String(item.id) === String(proposal.id);
+                    const sameCode = proposal.proposal_code && String(item.proposal_code) === String(proposal.proposal_code);
+                    const sameQueue = proposal._queueKey && String(item._queueKey) === String(proposal._queueKey);
+                    return !(sameId || sameCode || sameQueue);
+                });
+
+                renderProposalsList();
+                setFeedback('Antrean pengajuan berhasil dihapus.', 'success');
+                await loadPendingProposals();
+            } catch (err) {
+                setFeedback(`Gagal menghapus antrean pengajuan: ${err.message}`, 'error');
+            } finally {
+                inFlightProposalActionIds.delete(propKey);
+            }
+        }
+
+        function renderProposalStatusBadge(status) {
+            const normalized = String(status || 'PENDING').toUpperCase();
+            if (normalized === 'APPROVED') {
+                return `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">APPROVED</span>`;
+            }
+            if (normalized === 'REJECTED') {
+                return `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">DITOLAK</span>`;
+            }
+            return `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">MENUNGGU</span>`;
+        }
+
+        function renderProposalsList() {
+            const listEl = document.getElementById('incomingProposalsList');
+            const badgeEl = document.getElementById('pendingProposalBadge');
+            const countTextEl = document.getElementById('incomingProposalCountText');
+            const isAdmin = checkAdminPrivilege();
+
+            const pendingOnly = allProposals.filter((p) => String(p.approval_status || 'PENDING').toUpperCase() === 'PENDING');
+            const processedOnly = allProposals.filter((p) => ['APPROVED', 'REJECTED'].includes(String(p.approval_status || '').toUpperCase()));
+
+            countTextEl.textContent = `${pendingOnly.length} menunggu • ${processedOnly.length} selesai`;
+
+            if (pendingOnly.length > 0) {
                 badgeEl.classList.remove('hidden');
-                badgeEl.textContent = `${pendingProposals.length} Pengajuan Baru`;
+                badgeEl.textContent = `${pendingOnly.length} Pengajuan Baru`;
             } else {
                 badgeEl.classList.add('hidden');
             }
 
-            if (!pendingProposals.length) {
-                listEl.innerHTML = `<div class="text-xs text-slate-400 bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-4 text-center">Belum ada pengajuan voting baru yang menunggu persetujuan.</div>`;
+            let filteredProposals = allProposals;
+            if (currentProposalFilter === 'PENDING') {
+                filteredProposals = pendingOnly;
+            } else if (currentProposalFilter === 'PROCESSED') {
+                filteredProposals = processedOnly;
+            }
+
+            if (!filteredProposals.length) {
+                listEl.innerHTML = `<div class="text-xs text-slate-400 bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-4 text-center">Tidak ada data pengajuan pada kategori ini.</div>`;
                 return;
             }
 
-            listEl.innerHTML = pendingProposals.map((p) => {
+            listEl.innerHTML = filteredProposals.map((p, index) => {
+                const status = String(p.approval_status || 'PENDING').toUpperCase();
+                const isPending = status === 'PENDING';
+                const isProcessed = status === 'APPROVED' || status === 'REJECTED';
                 const attachments = Array.isArray(p.attachments_json) ? p.attachments_json : [];
+
                 const mediaPreviewHtml = attachments.map((att) => {
                     if (att.material_type === 'IMAGE' && att.media_url) {
                         return `<a href="${escapeHtml(att.media_url)}" target="_blank" class="text-[11px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">Foto: ${escapeHtml(att.title || 'Gambar')} ↗</a>`;
@@ -464,13 +642,18 @@
                     return '';
                 }).join('');
 
+                const cardBorderClass = status === 'APPROVED'
+                    ? 'border-emerald-500/30 hover:border-emerald-400/50'
+                    : (status === 'REJECTED' ? 'border-rose-500/30 hover:border-rose-400/50' : 'border-slate-800 hover:border-amber-500/40');
+
                 return `
-                    <div class="bg-slate-950/90 border border-slate-800 hover:border-amber-500/40 rounded-xl p-4 space-y-3">
+                    <div class="bg-slate-950/90 border ${cardBorderClass} rounded-xl p-4 space-y-3">
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
+                                    ${renderProposalStatusBadge(status)}
                                     <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                        ${escapeHtml(p.proposal_code)}
+                                        ${escapeHtml(p.proposal_code || `PROP-${index + 1}`)}
                                     </span>
                                     <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/15 text-purple-200 border border-purple-500/30">
                                         ${escapeHtml(p.voting_category || 'Global Governance')}
@@ -479,7 +662,7 @@
                                         Biaya: ${Number(p.voting_fee_pi || 0)} Pi
                                     </span>
                                 </div>
-                                <h3 class="text-sm sm:text-base font-bold text-white mt-1.5">${escapeHtml(p.voting_title)}</h3>
+                                <h3 class="text-sm sm:text-base font-bold text-white mt-1.5">${escapeHtml(p.voting_title || '-')}</h3>
                             </div>
                             <span class="text-[11px] font-mono text-slate-400">
                                 ${new Date(p.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
@@ -487,15 +670,16 @@
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-900/70 rounded-lg p-3 border border-slate-800/80">
-                            <div><span class="text-slate-400">Pengaju:</span> <strong class="text-white">${escapeHtml(p.proposer_name)}</strong> (${escapeHtml(p.proposer_role_title)})</div>
-                            <div><span class="text-slate-400">Organisasi / Wilayah:</span> <strong class="text-cyan-200">${escapeHtml(p.proposer_organization)}</strong> • ${escapeHtml(p.proposer_country_region)}</div>
-                            <div><span class="text-slate-400">Kontak / Pi:</span> <span class="font-mono text-amber-200">${escapeHtml(p.proposer_contact)} ${p.proposer_username ? `(@${escapeHtml(p.proposer_username)})` : ''}</span></div>
-                            <div><span class="text-slate-400">Tujuan:</span> <span class="text-slate-200">${escapeHtml(p.voting_objective)}</span></div>
+                            <div><span class="text-slate-400">Pengaju:</span> <strong class="text-white">${escapeHtml(p.proposer_name || '-')}</strong> (${escapeHtml(p.proposer_role_title || '-')})</div>
+                            <div><span class="text-slate-400">Organisasi / Wilayah:</span> <strong class="text-cyan-200">${escapeHtml(p.proposer_organization || '-')}</strong> • ${escapeHtml(p.proposer_country_region || '-')}</div>
+                            <div><span class="text-slate-400">Kontak / Pi:</span> <span class="font-mono text-amber-200">${escapeHtml(p.proposer_contact || '-')} ${p.proposer_username ? `(@${escapeHtml(p.proposer_username)})` : ''}</span></div>
+                            <div><span class="text-slate-400">Tujuan:</span> <span class="text-slate-200">${escapeHtml(p.voting_objective || '-')}</span></div>
                         </div>
 
                         <div class="text-xs text-slate-300 space-y-1">
-                            <div><strong class="text-purple-300">Objek Voting:</strong> ${escapeHtml(p.voting_subject_detail)}</div>
-                            <div><strong class="text-cyan-300">Deskripsi:</strong> ${escapeHtml(p.voting_description)}</div>
+                            <div><strong class="text-purple-300">Objek Voting:</strong> ${escapeHtml(p.voting_subject_detail || '-')}</div>
+                            <div><strong class="text-cyan-300">Deskripsi:</strong> ${escapeHtml(p.voting_description || '-')}</div>
+                            ${p.admin_review_note ? `<div class="text-rose-300"><strong>Catatan Admin:</strong> ${escapeHtml(p.admin_review_note)}</div>` : ''}
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -504,14 +688,23 @@
                         </div>
 
                         <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-end gap-2">
-                            <button type="button" data-reject-proposal-id="${escapeHtml(p.id)}"
-                                class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
-                                Tolak Pengajuan
-                            </button>
-                            <button type="button" data-approve-proposal-id="${escapeHtml(p.id)}"
-                                class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
-                                Approve &amp; Isi Jadwal
-                            </button>
+                            ${isPending && isAdmin ? `
+                                <button type="button" data-proposal-idx="${index}"
+                                    class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
+                                    Tolak Pengajuan
+                                </button>
+                                <button type="button" data-proposal-idx="${index}"
+                                    class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
+                                    Approve &amp; Isi Jadwal
+                                </button>
+                            ` : ''}
+
+                            ${isProcessed && isAdmin ? `
+                                <button type="button" data-proposal-idx="${index}"
+                                    class="delete-proposal-btn px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 text-xs font-bold transition">
+                                    Hapus Antrean
+                                </button>
+                            ` : ''}
                         </div>
                     </div>
                 `;
@@ -520,13 +713,16 @@
             // Bind Approve -> Autofill seluruh data ke form jadwal kecuali Waktu Mulai, Waktu Selesai, dan Reward
             document.querySelectorAll('.approve-proposal-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
-                    const propId = btn.getAttribute('data-approve-proposal-id');
-                    const proposal = pendingProposals.find((x) => String(x.id) === String(propId));
+                    if (!checkAdminPrivilege()) {
+                        setFeedback('Akses ditolak: Hanya Admin yang dapat menyetujui pengajuan.', 'error');
+                        return;
+                    }
+                    const idx = Number(btn.getAttribute('data-proposal-idx'));
+                    const proposal = filteredProposals[idx];
                     if (!proposal) return;
 
                     activeApprovedProposal = proposal;
 
-                    // Otomatis terinput semua data pengajuan:
                     titleInput.value = proposal.voting_title || '';
                     categoryInput.value = proposal.voting_category || 'Tata Kelola Global';
                     votingFeeInput.value = Number(proposal.voting_fee_pi || 0);
@@ -537,17 +733,14 @@
                     materialLinkInput.value = proposal.reference_link || '';
                     materialLinkTitleInput.value = proposal.reference_link_title || 'Dokumen Pengajuan Voting';
 
-                    // Otomatis terinput identitas pengaju untuk Berita Acara:
                     schedProposerNameInput.value = proposal.proposer_name || '';
                     schedProposerOrgInput.value = proposal.proposer_organization || '';
                     schedProposerRoleInput.value = `${proposal.proposer_role_title || ''} (${proposal.proposer_country_region || ''})`.trim();
 
-                    // Kosongkan 3 data yang wajib diinput Admin secara manual:
                     startTimeInput.value = '';
                     endTimeInput.value = '';
                     rewardInput.value = '';
 
-                    // Tampilkan lampiran terkompresi dari pengaju
                     const preBox = document.getElementById('preattachedProposalMediaBox');
                     const atts = Array.isArray(proposal.attachments_json) ? proposal.attachments_json : [];
                     if (atts.length > 0) {
@@ -570,50 +763,166 @@
                 });
             });
 
-            // Bind Reject
+            // Bind Reject (Persist status REJECTED so Admin can review or delete later)
             document.querySelectorAll('.reject-proposal-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
-                    const propId = btn.getAttribute('data-reject-proposal-id');
-                    const targetProp = pendingProposals.find((x) => String(x.id) === String(propId));
-                    const note = prompt('Masukkan alasan penolakan (opsional):') || 'Ditolak oleh Admin';
-                    btn.disabled = true;
-
-                    if (targetProp?._source === 'queue' && targetProp?._queueKey) {
-                        const { error: qErr } = await supabase
-                            .from('app_settings')
-                            .delete()
-                            .eq('setting_key', targetProp._queueKey);
-                        if (qErr) {
-                            btn.disabled = false;
-                            alert('Gagal menolak pengajuan: ' + qErr.message);
-                            return;
-                        }
-                        setFeedback('Pengajuan voting telah ditolak.', 'warning');
-                        await loadPendingProposals();
+                    if (!checkAdminPrivilege()) {
+                        setFeedback('Akses ditolak: Hanya Admin yang dapat menolak pengajuan.', 'error');
                         return;
                     }
+                    const idx = Number(btn.getAttribute('data-proposal-idx'));
+                    const targetProp = filteredProposals[idx];
+                    if (!targetProp) return;
 
-                    const { error } = await supabase
-                        .from('voting_proposals')
-                        .update({
-                            approval_status: 'REJECTED',
-                            admin_review_note: note,
-                            approved_by: getAdminSession()?.username || 'admin',
-                            approved_at: new Date().toISOString()
-                        })
-                        .eq('id', propId);
+                    const { confirmed, note } = await openActionConfirmModal({
+                        title: 'Tolak Pengajuan Voting',
+                        message: `Tolak pengajuan "${targetProp.voting_title || targetProp.proposal_code}"?`,
+                        confirmLabel: 'Tolak Pengajuan',
+                        confirmTone: 'warning',
+                        withNoteInput: true
+                    });
+                    if (!confirmed) return;
 
-                    if (error) {
-                        btn.disabled = false;
-                        alert('Gagal menolak pengajuan: ' + error.message);
-                    } else {
-                        setFeedback('Pengajuan voting telah ditolak.', 'warning');
+                    btn.disabled = true;
+                    const rejectNote = note || 'Ditolak oleh Admin';
+                    const rejectedAt = new Date().toISOString();
+                    const adminUser = getAdminSession()?.username || 'admin';
+
+                    try {
+                        if (targetProp._source === 'queue' && targetProp._queueKey) {
+                            const updatedPayload = {
+                                ...targetProp,
+                                approval_status: 'REJECTED',
+                                admin_review_note: rejectNote,
+                                approved_by: adminUser,
+                                approved_at: rejectedAt
+                            };
+                            delete updatedPayload._source;
+                            delete updatedPayload._queueKey;
+
+                            const { error: qErr } = await executeWithNetworkRetry(() =>
+                                supabase.from('app_settings').upsert({
+                                    setting_key: targetProp._queueKey,
+                                    setting_value: updatedPayload,
+                                    updated_by: adminUser,
+                                    updated_at: rejectedAt
+                                }, { onConflict: 'setting_key' })
+                            );
+                            if (qErr) throw new Error(qErr.message);
+                        } else {
+                            const { error } = await executeWithNetworkRetry(() =>
+                                supabase
+                                    .from('voting_proposals')
+                                    .update({
+                                        approval_status: 'REJECTED',
+                                        admin_review_note: rejectNote,
+                                        approved_by: adminUser,
+                                        approved_at: rejectedAt
+                                    })
+                                    .eq('id', targetProp.id)
+                            );
+                            if (error) throw new Error(error.message);
+                        }
+
+                        setFeedback('Pengajuan voting telah ditolak dan dipindahkan ke riwayat.', 'warning');
                         await loadPendingProposals();
+                    } catch (err) {
+                        btn.disabled = false;
+                        setFeedback('Gagal menolak pengajuan: ' + err.message, 'error');
                     }
                 });
             });
 
+            // Bind Delete for Approved / Rejected Proposals
+            document.querySelectorAll('.delete-proposal-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const idx = Number(btn.getAttribute('data-proposal-idx'));
+                    const targetProp = filteredProposals[idx];
+                    if (!targetProp) return;
+                    btn.disabled = true;
+                    try {
+                        await deleteProposalRecord(targetProp);
+                    } finally {
+                        btn.disabled = false;
+                    }
+                });
+            });
         }
+
+        async function loadPendingProposals() {
+            const listEl = document.getElementById('incomingProposalsList');
+
+            const [directRes, queueRes] = await Promise.all([
+                supabase
+                    .from('voting_proposals')
+                    .select('*')
+                    .in('approval_status', ['PENDING', 'APPROVED', 'REJECTED'])
+                    .order('created_at', { ascending: false }),
+                supabase
+                    .from('app_settings')
+                    .select('setting_key, setting_value, updated_at')
+                    .like('setting_key', 'proposal_queue_%')
+                    .order('updated_at', { ascending: false })
+            ]);
+
+            const mergedMap = new Map();
+            if (!directRes.error && Array.isArray(directRes.data)) {
+                for (const row of directRes.data) {
+                    const codeKey = String(row.proposal_code || row.id);
+                    mergedMap.set(codeKey, { ...row, _source: 'table' });
+                }
+            }
+            if (!queueRes.error && Array.isArray(queueRes.data)) {
+                for (const item of queueRes.data) {
+                    const val = item?.setting_value;
+                    if (val && typeof val === 'object') {
+                        const status = String(val.approval_status || 'PENDING').toUpperCase();
+                        if (['PENDING', 'APPROVED', 'REJECTED'].includes(status)) {
+                            const codeKey = String(val.proposal_code || item.setting_key);
+                            if (!mergedMap.has(codeKey)) {
+                                mergedMap.set(codeKey, {
+                                    ...val,
+                                    approval_status: status,
+                                    id: val.id || item.setting_key,
+                                    created_at: val.created_at || item.updated_at || new Date().toISOString(),
+                                    _source: 'queue',
+                                    _queueKey: item.setting_key
+                                });
+                            } else {
+                                const existing = mergedMap.get(codeKey);
+                                existing._queueKey = item.setting_key;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (directRes.error && queueRes.error) {
+                listEl.innerHTML = `<div class="text-xs text-rose-400">Gagal memuat pengajuan masuk: ${escapeHtml(directRes.error.message)}</div>`;
+                return;
+            }
+
+            // Sort PENDING first, then newest first
+            allProposals = Array.from(mergedMap.values()).sort((a, b) => {
+                const aPending = String(a.approval_status || 'PENDING').toUpperCase() === 'PENDING' ? 0 : 1;
+                const bPending = String(b.approval_status || 'PENDING').toUpperCase() === 'PENDING' ? 0 : 1;
+                if (aPending !== bPending) return aPending - bPending;
+                return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+            });
+
+            renderProposalsList();
+        }
+
+        document.querySelectorAll('.proposal-filter-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                currentProposalFilter = btn.getAttribute('data-proposal-filter') || 'ALL';
+                document.querySelectorAll('.proposal-filter-btn').forEach((b) => {
+                    b.className = 'proposal-filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700';
+                });
+                btn.className = 'proposal-filter-btn px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold';
+                renderProposalsList();
+            });
+        });
 
         document.getElementById('clearApprovedProposalBtn').addEventListener('click', () => {
             activeApprovedProposal = null;
@@ -745,8 +1054,69 @@
         }
 
         // =========================================================================
-        // 3. RENDER DAFTAR JADWAL AKTIF
+        // 3. HARDENED TOPIC DELETE & RENDER DAFTAR JADWAL AKTIF
         // =========================================================================
+        async function deleteScheduleCascade(scheduleId, scheduleTitle) {
+            const cleanId = String(scheduleId || '').trim();
+            if (!cleanId || inFlightDeleteScheduleIds.has(cleanId)) return;
+
+            if (!checkAdminPrivilege()) {
+                setFeedback('Akses ditolak: Tombol Hapus hanya tersedia untuk Admin terautentikasi.', 'error');
+                return;
+            }
+
+            const { confirmed } = await openActionConfirmModal({
+                title: 'Hapus Topik & Jadwal Voting',
+                message: `Hapus permanen topik "${scheduleTitle}" beserta seluruh lampiran materi, riwayat suara, dan data partisipasi terkait?`,
+                confirmLabel: 'Hapus Topik'
+            });
+            if (!confirmed) return;
+
+            inFlightDeleteScheduleIds.add(cleanId);
+            setFeedback(`Menghapus topik "${scheduleTitle}"...`, 'info');
+
+            try {
+                // 1. Hapus file media dari storage bucket jika ada
+                const attachedMats = materialsByScheduleId.get(cleanId) || [];
+                const storagePaths = attachedMats
+                    .map((m) => m.storage_path)
+                    .filter((p) => typeof p === 'string' && p.trim().length > 0);
+
+                if (storagePaths.length > 0) {
+                    await supabase.storage.from(MATERIAL_BUCKET).remove(storagePaths).catch(() => {});
+                }
+
+                // 2. Lepas referensi foreign key & bersihkan tabel turunan terlebih dahulu
+                await Promise.allSettled([
+                    supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
+                    supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
+                    supabase.from('votes').delete().eq('schedule_id', cleanId),
+                    supabase.from('reward_distributions').delete().eq('schedule_id', cleanId)
+                ]);
+
+                // 3. Hapus baris utama pada voting_schedules
+                const { error } = await executeWithNetworkRetry(() =>
+                    supabase.from('voting_schedules').delete().eq('id', cleanId)
+                );
+
+                if (error) {
+                    throw new Error(error.message);
+                }
+
+                // 4. Perbarui state lokal secara instan agar kartu langsung hilang tanpa menunggu jaringan
+                allSchedules = allSchedules.filter((item) => String(item.id) !== cleanId);
+                materialsByScheduleId.delete(cleanId);
+                renderSchedules();
+
+                setFeedback(`Topik "${scheduleTitle}" beserta seluruh data terkait berhasil dihapus.`, 'success');
+                await loadSchedules();
+            } catch (err) {
+                setFeedback(`Gagal menghapus topik: ${err.message}`, 'error');
+            } finally {
+                inFlightDeleteScheduleIds.delete(cleanId);
+            }
+        }
+
         function renderBadge(status) {
             if (status === 'ACTIVE') {
                 return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(safeTranslate('status_active', 'Berlangsung'))}</span>`;
@@ -806,6 +1176,7 @@
         }
 
         function renderSchedules() {
+            const isAdmin = checkAdminPrivilege();
             const enriched = allSchedules.map((item) => ({
                 ...item,
                 computedStatus: getScheduleStatus(item.start_time, item.end_time)
@@ -831,6 +1202,35 @@
                 const encodedId = encodeURIComponent(String(item.id));
                 const mediaHtml = renderMaterialAttachments(item);
 
+                // Tombol Khusus Admin: Berita Acara, Partisipasi, Kesimpulan, Hapus
+                const adminActionButtonsHtml = isAdmin ? `
+                    <div class="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <a href="berita-acara.html?id=${encodedId}"
+                                class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 font-semibold transition">
+                                Berita Acara
+                            </a>
+                            <a href="partisipasi.html?schedule_id=${encodedId}"
+                                class="px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-500/35 font-semibold transition">
+                                Partisipasi
+                            </a>
+                            <a href="kesimpulan.html?id=${encodedId}"
+                                class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/35 font-semibold transition">
+                                Kesimpulan
+                            </a>
+                        </div>
+                        <button type="button" data-delete-id="${safeId}" data-delete-title="${escapeHtml(item.title)}"
+                            class="delete-btn px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 font-bold transition">
+                            Hapus
+                        </button>
+                    </div>
+                ` : `
+                    <div class="pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Kontrol manajemen topik khusus Administrator</span>
+                        <a href="index.html?admin_required=1" class="text-purple-300 hover:underline font-semibold">Login Admin</a>
+                    </div>
+                `;
+
                 return `
                     <article class="bg-slate-950/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
                         <div class="space-y-2">
@@ -848,55 +1248,20 @@
                             </div>
                         </div>
 
-                        <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex flex-wrap gap-1.5">
-                                <a href="index.html?schedule_id=${encodedId}" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 font-semibold">Vote</a>
-                                <a href="berita-acara.html?id=${encodedId}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Berita Acara</a>
-                            </div>
-                            <div class="flex items-center gap-1">
-                                <button type="button" data-resend-id="${safeId}" class="resend-btn px-2 py-1 rounded text-cyan-300 hover:bg-cyan-500/10">Kirim Tele</button>
-                                <button type="button" data-delete-id="${safeId}" class="delete-btn px-2 py-1 rounded text-rose-400 hover:bg-rose-500/10">Hapus</button>
-                            </div>
-                        </div>
+                        ${adminActionButtonsHtml}
                     </article>
                 `;
             }).join('');
 
-            document.querySelectorAll('.resend-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    const id = String(btn.getAttribute('data-resend-id') || '');
-                    if (!id || inFlightResendIds.has(id)) return;
-                    const target = allSchedules.find((s) => String(s.id) === id);
-                    if (!target) return;
-                    inFlightResendIds.add(id);
-                    btn.disabled = true;
-                    try {
-                        const res = await sendTelegramScheduleAnnouncement(target);
-                        setFeedback(res?.ok ? `Pengumuman "${target.title}" terkirim ke Telegram.` : 'Gagal mengirim ke Telegram.', res?.ok ? 'success' : 'warning');
-                    } finally {
-                        inFlightResendIds.delete(id);
-                        btn.disabled = false;
-                    }
-                });
-            });
-
+            // Bind tombol Hapus Topik khusus Admin
             document.querySelectorAll('.delete-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
-                    const id = String(btn.getAttribute('data-delete-id') || '');
-                    if (!id || inFlightDeleteIds.has(id)) return;
-                    if (!confirm('Hapus jadwal beserta materi dan data suara terkait?')) return;
-                    inFlightDeleteIds.add(id);
+                    const id = btn.getAttribute('data-delete-id') || '';
+                    const title = btn.getAttribute('data-delete-title') || 'Topik Voting';
                     btn.disabled = true;
                     try {
-                        const { error } = await executeWithNetworkRetry(() => supabase.from('voting_schedules').delete().eq('id', id));
-                        if (error) {
-                            setFeedback('Gagal menghapus: ' + error.message, 'error');
-                        } else {
-                            setFeedback('Jadwal berhasil dihapus.', 'success');
-                            await loadSchedules();
-                        }
+                        await deleteScheduleCascade(id, title);
                     } finally {
-                        inFlightDeleteIds.delete(id);
                         btn.disabled = false;
                     }
                 });
@@ -1009,7 +1374,6 @@
                         throw new Error(fullInsertRes.error?.message || 'Gagal menyimpan jadwal.');
                     }
 
-                    // Fallback to core columns if optional proposal metadata columns are not yet migrated
                     const coreSchedulePayload = {
                         title: schedulePayload.title,
                         description: [
@@ -1034,7 +1398,6 @@
                     createdSchedule = coreInsertRes.data;
                 }
 
-                // Kumpulkan materi (termasuk lampiran terkompresi dari pengaju jika ada)
                 const materialRows = [{
                     schedule_id: createdSchedule.id,
                     material_type: 'DESCRIPTION',
@@ -1059,7 +1422,6 @@
                     });
                 }
 
-                // Transfer lampiran media dari pengajuan yang di-approve
                 if (activeApprovedProposal && Array.isArray(activeApprovedProposal.attachments_json)) {
                     activeApprovedProposal.attachments_json.forEach((att, idx) => {
                         if (att.media_url) {
@@ -1077,7 +1439,6 @@
                     });
                 }
 
-                // Upload file baru yang ditambahkan Admin langsung (jika ada)
                 const imageFile = compressedMediaState.image || (imageFileInput.files && imageFileInput.files[0]) || null;
                 const videoFile = compressedMediaState.video || (videoFileInput.files && videoFileInput.files[0]) || null;
                 const audioFile = compressedMediaState.audio || (audioFileInput.files && audioFileInput.files[0]) || null;
@@ -1097,33 +1458,46 @@
 
                 await executeWithNetworkRetry(() => supabase.from('schedule_materials').insert(materialRows));
 
-                // Tandai pengajuan sebagai APPROVED & hubungkan ID jadwal
+                // Tandai pengajuan sebagai APPROVED & hubungkan ID jadwal (tetap muncul di riwayat agar Admin bisa menghapusnya)
                 if (activeApprovedProposal) {
+                    const approvedAt = new Date().toISOString();
+                    const adminUser = getAdminSession()?.username || 'admin';
                     if (activeApprovedProposal._source === 'queue' && activeApprovedProposal._queueKey) {
+                        const updatedQueueObj = {
+                            ...activeApprovedProposal,
+                            approval_status: 'APPROVED',
+                            approved_by: adminUser,
+                            approved_at: approvedAt,
+                            linked_schedule_id: createdSchedule.id
+                        };
+                        delete updatedQueueObj._source;
+                        delete updatedQueueObj._queueKey;
+
                         await supabase
                             .from('app_settings')
-                            .delete()
-                            .eq('setting_key', activeApprovedProposal._queueKey);
+                            .upsert({
+                                setting_key: activeApprovedProposal._queueKey,
+                                setting_value: updatedQueueObj,
+                                updated_by: adminUser,
+                                updated_at: approvedAt
+                            }, { onConflict: 'setting_key' });
                     } else {
                         await supabase
                             .from('voting_proposals')
                             .update({
                                 approval_status: 'APPROVED',
-                                approved_by: getAdminSession()?.username || 'admin',
-                                approved_at: new Date().toISOString(),
+                                approved_by: adminUser,
+                                approved_at: approvedAt,
                                 linked_schedule_id: createdSchedule.id
                             })
                             .eq('id', activeApprovedProposal.id);
                     }
                 }
 
-
                 activeApprovedProposal = null;
                 document.getElementById('approvedProposalContextBanner').classList.add('hidden');
                 document.getElementById('preattachedProposalMediaBox').classList.add('hidden');
 
-                lastSavedSchedule = { ...createdSchedule };
-                sendTelegramBtn.disabled = false;
                 scheduleForm.reset();
                 resetMediaPreviews();
 
@@ -1135,19 +1509,6 @@
                 isSubmitting = false;
                 saveScheduleBtn.disabled = false;
                 saveScheduleBtn.textContent = 'Simpan Jadwal';
-            }
-        });
-
-        sendTelegramBtn.addEventListener('click', async () => {
-            if (!lastSavedSchedule || isSendingTelegram) return;
-            isSendingTelegram = true;
-            sendTelegramBtn.disabled = true;
-            try {
-                const res = await sendTelegramScheduleAnnouncement(lastSavedSchedule);
-                setFeedback(res?.ok ? 'Pengumuman jadwal terkirim ke Telegram.' : 'Gagal kirim ke Telegram.', res?.ok ? 'success' : 'warning');
-            } finally {
-                isSendingTelegram = false;
-                sendTelegramBtn.disabled = false;
             }
         });
 
@@ -1175,18 +1536,25 @@
         const unsubMaterials = subscribeTableChanges('rt-jadwal-materials', 'schedule_materials', loadSchedules);
 
         const handleScheduleVisibility = () => {
+            syncAdminHeaderBadge();
             if (document.visibilityState === 'visible') {
                 loadPendingProposals();
                 loadSchedules();
             }
         };
         const handleScheduleFocus = () => {
+            syncAdminHeaderBadge();
             loadPendingProposals();
             loadSchedules();
         };
 
         document.addEventListener('visibilitychange', handleScheduleVisibility);
         window.addEventListener('focus', handleScheduleFocus);
+        window.addEventListener('storage', () => {
+            syncAdminHeaderBadge();
+            renderProposalsList();
+            renderSchedules();
+        });
 
         const clockInterval = setInterval(updateClock, 1000);
         window.addEventListener('beforeunload', () => {
@@ -1200,7 +1568,7 @@
             unsubMaterials();
         });
 
-
+        syncAdminHeaderBadge();
         applySafeTranslations();
         updateClock();
         loadPendingProposals();
