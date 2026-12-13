@@ -63,41 +63,70 @@ function removeStorageItemSafe(key) {
     }
 }
 
+function isPlaceholderValue(value) {
+    const text = String(value || '').trim();
+    if (!text) return true;
+    const upper = text.toUpperCase();
+    return (
+        upper.includes('YOUR_PROJECT_ID') ||
+        upper.includes('YOUR_PROJECT_REF') ||
+        upper.includes('YOUR_SUPABASE_ANON_KEY') ||
+        upper === 'PASTE_SUPABASE_URL_HERE' ||
+        upper === 'PASTE_SUPABASE_ANON_KEY_HERE'
+    );
+}
+
+function normalizeSupabaseUrl(rawUrl) {
+    const trimmed = String(rawUrl || '').trim().replace(/\/+$/, '');
+    if (!trimmed) return '';
+    if (!/^https?:\/\//i.test(trimmed)) {
+        return `https://${trimmed}`;
+    }
+    return trimmed;
+}
+
 export function readRuntimeConfig() {
-    const runtimeEnv = typeof window !== 'undefined' && window.__GVH_CONFIG__ && typeof window.__GVH_CONFIG__ === 'object'
-        ? window.__GVH_CONFIG__
-        : {};
+    const runtimeEnv =
+        typeof window !== 'undefined' &&
+        window.__GVH_CONFIG__ &&
+        typeof window.__GVH_CONFIG__ === 'object'
+            ? window.__GVH_CONFIG__
+            : {};
 
-    const metaUrl = typeof document !== 'undefined'
-        ? document.querySelector('meta[name="supabase-url"]')?.getAttribute('content') || ''
-        : '';
+    const metaUrl =
+        typeof document !== 'undefined'
+            ? document.querySelector('meta[name="supabase-url"]')?.getAttribute('content') || ''
+            : '';
 
-    const metaKey = typeof document !== 'undefined'
-        ? document.querySelector('meta[name="supabase-anon-key"]')?.getAttribute('content') || ''
-        : '';
+    const metaKey =
+        typeof document !== 'undefined'
+            ? document.querySelector('meta[name="supabase-anon-key"]')?.getAttribute('content') || ''
+            : '';
 
-    const metaPiSandbox = typeof document !== 'undefined'
-        ? document.querySelector('meta[name="pi-sandbox"]')?.getAttribute('content') || ''
-        : '';
+    const metaPiSandbox =
+        typeof document !== 'undefined'
+            ? document.querySelector('meta[name="pi-sandbox"]')?.getAttribute('content') || ''
+            : '';
 
     const storedUrl = readStorageItemSafe('SUPABASE_URL');
     const storedKey = readStorageItemSafe('SUPABASE_ANON_KEY');
 
-    const supabaseUrl = String(
+    const candidateUrl =
         runtimeEnv.supabaseUrl ||
         runtimeEnv.SUPABASE_URL ||
         metaUrl ||
-        storedUrl ||
-        DEFAULT_SUPABASE_URL
-    ).trim().replace(/\/+$/, '');
+        (!isPlaceholderValue(storedUrl) ? storedUrl : '') ||
+        DEFAULT_SUPABASE_URL;
 
-    const supabaseAnonKey = String(
+    const candidateKey =
         runtimeEnv.supabaseAnonKey ||
         runtimeEnv.SUPABASE_ANON_KEY ||
         metaKey ||
-        storedKey ||
-        DEFAULT_SUPABASE_ANON_KEY
-    ).trim();
+        (!isPlaceholderValue(storedKey) ? storedKey : '') ||
+        DEFAULT_SUPABASE_ANON_KEY;
+
+    const supabaseUrl = normalizeSupabaseUrl(candidateUrl);
+    const supabaseAnonKey = String(candidateKey || '').trim();
 
     const piSandbox = Boolean(
         runtimeEnv.piSandbox ??
@@ -105,21 +134,61 @@ export function readRuntimeConfig() {
         (metaPiSandbox ? metaPiSandbox === 'true' : false)
     );
 
-    const hasValidUrl = /^https:\/\/[a-zA-Z0-9-]+\.supabase\.co$/i.test(supabaseUrl) &&
-        !supabaseUrl.includes('YOUR_PROJECT_ID') &&
-        !supabaseUrl.includes('YOUR_PROJECT_REF');
+    let hasValidUrl = false;
+    try {
+        const parsedUrl = new URL(supabaseUrl);
+        hasValidUrl =
+            parsedUrl.protocol === 'https:' &&
+            Boolean(parsedUrl.hostname) &&
+            !isPlaceholderValue(supabaseUrl);
+    } catch {
+        hasValidUrl = false;
+    }
 
-    const hasValidKey = Boolean(supabaseAnonKey) &&
-        !supabaseAnonKey.includes('YOUR_SUPABASE_ANON_KEY') &&
-        supabaseAnonKey.length >= 20;
-
+    const hasValidKey = !isPlaceholderValue(supabaseAnonKey) && supabaseAnonKey.length >= 20;
     const isConfigured = hasValidUrl && hasValidKey;
 
     return {
         supabaseUrl,
         supabaseAnonKey,
         piSandbox,
+        hasValidUrl,
+        hasValidKey,
         isConfigured
+    };
+}
+
+export function configureSupabaseCredentials(urlRaw, anonKeyRaw) {
+    const cleanUrl = normalizeSupabaseUrl(urlRaw);
+    const cleanKey = String(anonKeyRaw || '').trim();
+    if (!cleanUrl || !cleanKey) {
+        return { ok: false, reason: 'Supabase URL dan Anon Key wajib diisi.' };
+    }
+    writeStorageItemSafe('SUPABASE_URL', cleanUrl);
+    writeStorageItemSafe('SUPABASE_ANON_KEY', cleanKey);
+    return { ok: true, supabaseUrl: cleanUrl };
+}
+
+export function getSupabaseConfigStatus() {
+    const cfg = readRuntimeConfig();
+    if (cfg.isConfigured) {
+        return { ok: true, message: 'Konfigurasi Supabase aktif.' };
+    }
+    if (!cfg.hasValidUrl && !cfg.hasValidKey) {
+        return {
+            ok: false,
+            message: 'SUPABASE_URL dan SUPABASE_ANON_KEY belum diisi pada js/config.js.'
+        };
+    }
+    if (!cfg.hasValidUrl) {
+        return {
+            ok: false,
+            message: 'Format SUPABASE_URL belum valid (gunakan https://<project-ref>.supabase.co).'
+        };
+    }
+    return {
+        ok: false,
+        message: 'SUPABASE_ANON_KEY belum diisi atau terlalu pendek pada js/config.js.'
     };
 }
 
@@ -128,7 +197,10 @@ export const SUPABASE_URL = runtimeConfig.supabaseUrl;
 export const SUPABASE_ANON_KEY = runtimeConfig.supabaseAnonKey;
 export const isSupabaseConfigured = runtimeConfig.isConfigured;
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+const clientUrl = isSupabaseConfigured ? SUPABASE_URL : 'https://unconfigured.supabase.co';
+const clientKey = isSupabaseConfigured ? SUPABASE_ANON_KEY : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.placeholder.signature';
+
+export const supabase = createClient(clientUrl, clientKey, {
     auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -208,14 +280,22 @@ export function subscribeTableChanges(channelName, tableName, callback) {
 
 export async function sha256Hex(plainText) {
     const normalized = String(plainText ?? '');
-    if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
-        const enc = new TextEncoder().encode(normalized);
-        const digest = await crypto.subtle.digest('SHA-256', enc);
-        return Array.from(new Uint8Array(digest))
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
+    if (
+        typeof crypto !== 'undefined' &&
+        crypto.subtle &&
+        typeof crypto.subtle.digest === 'function'
+    ) {
+        try {
+            const enc = new TextEncoder().encode(normalized);
+            const digest = await crypto.subtle.digest('SHA-256', enc);
+            return Array.from(new Uint8Array(digest))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+        } catch {
+            // Fallback to deterministic hash when subtle crypto is blocked
+        }
     }
-    // Deterministic fallback hash when Web Crypto is unavailable in non-secure contexts
+
     let h1 = 0x811c9dc5;
     let h2 = 0x01000193;
     for (let i = 0; i < normalized.length; i++) {
@@ -276,7 +356,7 @@ export async function loginWithMemberCredentials(memberCodeRaw, passwordRaw) {
     if (!isSupabaseConfigured) {
         return {
             ok: false,
-            reason: 'Konfigurasi Supabase belum diisi pada js/config.js (SUPABASE_URL & SUPABASE_ANON_KEY).'
+            reason: getSupabaseConfigStatus().message
         };
     }
 
@@ -409,6 +489,7 @@ export function logoutAdmin() {
 // ============================================================================
 let piSdkInitialized = false;
 let piAuthInFlight = null;
+const activePaymentLocks = new Set();
 
 function readPendingPiPayments() {
     try {
@@ -427,7 +508,10 @@ function writePendingPiPayments(list) {
 export function queuePendingPiPayment(record) {
     if (!record) return;
     const list = readPendingPiPayments();
-    const key = record.idempotencyKey || record.paymentId || `${record.voteId || ''}-${record.scheduleId || ''}`;
+    const key =
+        record.idempotencyKey ||
+        record.paymentId ||
+        `${record.voteId || ''}-${record.scheduleId || ''}-${record.amount || 0}`;
     const exists = list.some((item) => (item.idempotencyKey || item.paymentId) === key);
     if (!exists) {
         list.push({
@@ -492,9 +576,9 @@ export function ensurePiSdkReady() {
     return false;
 }
 
-export async function waitForPiSdk(timeoutMs = 3000) {
+export async function waitForPiSdk(timeoutMs = 3500) {
     if (ensurePiSdkReady()) return true;
-    const deadline = Date.now() + timeoutMs;
+    const deadline = Date.now() + Math.max(500, timeoutMs);
     while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 100));
         if (ensurePiSdkReady()) return true;
@@ -508,7 +592,8 @@ export async function loginWithPiSdk(scopes = ['username', 'payments']) {
     }
 
     piAuthInFlight = (async () => {
-        const ready = await waitForPiSdk(PI_REQUEST_TIMEOUT_MS > 3500 ? 3500 : PI_REQUEST_TIMEOUT_MS);
+        const waitLimit = Math.min(PI_REQUEST_TIMEOUT_MS, 4000);
+        const ready = await waitForPiSdk(waitLimit);
         if (!ready || !window.Pi || typeof window.Pi.authenticate !== 'function') {
             return {
                 ok: false,
@@ -585,120 +670,132 @@ export async function executePiPayment({ amount, memo, metadata = {} }) {
         throw new Error('Nominal pembayaran Pi harus lebih besar dari 0.');
     }
 
-    const authResult = await loginWithPiSdk(['username', 'payments']);
-    if (!authResult.ok) {
-        throw new Error(authResult.reason || 'Autentikasi Pi SDK gagal.');
+    const lockKey = String(metadata.voteId || metadata.idempotencyKey || `${numericAmount}-${memo || ''}`);
+    if (activePaymentLocks.has(lockKey)) {
+        throw new Error('Transaksi Pi untuk item ini sedang diproses.');
     }
 
-    const ready = await waitForPiSdk(3000);
-    if (!ready || !window.Pi || typeof window.Pi.createPayment !== 'function') {
-        throw new Error('Fungsi pembayaran Pi SDK tidak tersedia.');
-    }
+    activePaymentLocks.add(lockKey);
+    try {
+        const authResult = await loginWithPiSdk(['username', 'payments']);
+        if (!authResult.ok) {
+            throw new Error(authResult.reason || 'Autentikasi Pi SDK gagal.');
+        }
 
-    const idempotencyKey =
-        metadata.idempotencyKey ||
-        `gvh-${metadata.voteId || 'tx'}-${numericAmount}-${Date.now()}`;
+        const ready = await waitForPiSdk(3500);
+        if (!ready || !window.Pi || typeof window.Pi.createPayment !== 'function') {
+            throw new Error('Fungsi pembayaran Pi SDK tidak tersedia.');
+        }
 
-    const enrichedMetadata = {
-        ...metadata,
-        idempotencyKey,
-        clientTimestamp: Date.now()
-    };
+        const idempotencyKey =
+            metadata.idempotencyKey ||
+            `gvh-${metadata.voteId || 'tx'}-${numericAmount}-${Date.now()}`;
 
-    return new Promise((resolve, reject) => {
-        let settled = false;
-        let activePaymentId = '';
-
-        // Keep payment window aligned with PI_PAYMENT_TIMEOUT_MS so valid transactions never expire prematurely
-        const guardTimer = setTimeout(() => {
-            if (!settled) {
-                settled = true;
-                if (activePaymentId) {
-                    queuePendingPiPayment({
-                        idempotencyKey,
-                        paymentId: activePaymentId,
-                        txid: activePaymentId,
-                        voteId: metadata.voteId || null,
-                        scheduleId: metadata.scheduleId || null,
-                        memberId: metadata.memberId || null,
-                        amount: numericAmount
-                    });
-                    resolve({
-                        ok: true,
-                        paymentId: activePaymentId,
-                        txid: activePaymentId,
-                        pendingVerification: true
-                    });
-                } else {
-                    reject(new Error('Respons pembayaran Pi melebihi batas waktu.'));
-                }
-            }
-        }, PI_PAYMENT_TIMEOUT_MS);
-
-        const finishSuccess = (paymentId, txid) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(guardTimer);
-            const resolvedPaymentId = paymentId || activePaymentId || '';
-            const resolvedTxid = txid || resolvedPaymentId || `PI_TX_${Date.now()}`;
-
-            queuePendingPiPayment({
-                idempotencyKey,
-                paymentId: resolvedPaymentId,
-                txid: resolvedTxid,
-                voteId: metadata.voteId || null,
-                scheduleId: metadata.scheduleId || null,
-                memberId: metadata.memberId || null,
-                amount: numericAmount
-            });
-
-            resolve({
-                ok: true,
-                paymentId: resolvedPaymentId,
-                txid: resolvedTxid,
-                piUser: authResult.piUser
-            });
+        const enrichedMetadata = {
+            ...metadata,
+            idempotencyKey,
+            clientTimestamp: Date.now()
         };
 
-        const finishError = (errMessage) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(guardTimer);
-            reject(new Error(errMessage || 'Pembayaran Pi gagal diproses.'));
-        };
+        return await new Promise((resolve, reject) => {
+            let settled = false;
+            let activePaymentId = '';
 
-        try {
-            window.Pi.createPayment(
-                {
-                    amount: Number(numericAmount.toFixed(6)),
-                    memo: String(memo || 'Global Vote Hub Transaction').slice(0, 100),
-                    metadata: enrichedMetadata
-                },
-                {
-                    onReadyForServerApproval: async (paymentId) => {
-                        activePaymentId = paymentId || activePaymentId;
-                    },
-                    onReadyForServerCompletion: async (paymentId, txid) => {
-                        activePaymentId = paymentId || activePaymentId;
-                        if (typeof window.Pi.completePayment === 'function' && paymentId) {
-                            try {
-                                await window.Pi.completePayment(paymentId, txid);
-                            } catch {
-                                // Ignore duplicate completion call
-                            }
-                        }
-                        finishSuccess(paymentId, txid);
-                    },
-                    onCancel: () => {
-                        finishError('Pembayaran Pi dibatalkan oleh pengguna.');
-                    },
-                    onError: (err) => {
-                        finishError(err?.message || 'Terjadi kesalahan pada Pi SDK Payment.');
+            // Keep payment window aligned with PI_PAYMENT_TIMEOUT_MS so valid transactions never expire prematurely
+            const guardTimer = setTimeout(() => {
+                if (!settled) {
+                    settled = true;
+                    if (activePaymentId) {
+                        queuePendingPiPayment({
+                            idempotencyKey,
+                            paymentId: activePaymentId,
+                            txid: activePaymentId,
+                            voteId: metadata.voteId || null,
+                            scheduleId: metadata.scheduleId || null,
+                            memberId: metadata.memberId || null,
+                            amount: numericAmount
+                        });
+                        resolve({
+                            ok: true,
+                            paymentId: activePaymentId,
+                            txid: activePaymentId,
+                            pendingVerification: true
+                        });
+                    } else {
+                        reject(new Error('Respons pembayaran Pi melebihi batas waktu.'));
                     }
                 }
-            );
-        } catch (err) {
-            finishError(err?.message || 'Gagal memulai transaksi Pi SDK.');
-        }
-    });
+            }, PI_PAYMENT_TIMEOUT_MS);
+
+            const finishSuccess = (paymentId, txid) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(guardTimer);
+                const resolvedPaymentId = paymentId || activePaymentId || '';
+                const resolvedTxid = txid || resolvedPaymentId || `PI_TX_${Date.now()}`;
+
+                queuePendingPiPayment({
+                    idempotencyKey,
+                    paymentId: resolvedPaymentId,
+                    txid: resolvedTxid,
+                    voteId: metadata.voteId || null,
+                    scheduleId: metadata.scheduleId || null,
+                    memberId: metadata.memberId || null,
+                    amount: numericAmount
+                });
+
+                reconcilePendingPiPayments().catch(() => {});
+
+                resolve({
+                    ok: true,
+                    paymentId: resolvedPaymentId,
+                    txid: resolvedTxid,
+                    piUser: authResult.piUser
+                });
+            };
+
+            const finishError = (errMessage) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(guardTimer);
+                reject(new Error(errMessage || 'Pembayaran Pi gagal diproses.'));
+            };
+
+            try {
+                window.Pi.createPayment(
+                    {
+                        amount: Number(numericAmount.toFixed(6)),
+                        memo: String(memo || 'Global Vote Hub Transaction').slice(0, 100),
+                        metadata: enrichedMetadata
+                    },
+                    {
+                        onReadyForServerApproval: async (paymentId) => {
+                            activePaymentId = paymentId || activePaymentId;
+                        },
+                        onReadyForServerCompletion: async (paymentId, txid) => {
+                            activePaymentId = paymentId || activePaymentId;
+                            if (typeof window.Pi.completePayment === 'function' && paymentId) {
+                                try {
+                                    await window.Pi.completePayment(paymentId, txid);
+                                } catch {
+                                    // Ignore duplicate completion call
+                                }
+                            }
+                            finishSuccess(paymentId, txid);
+                        },
+                        onCancel: () => {
+                            finishError('Pembayaran Pi dibatalkan oleh pengguna.');
+                        },
+                        onError: (err) => {
+                            finishError(err?.message || 'Terjadi kesalahan pada Pi SDK Payment.');
+                        }
+                    }
+                );
+            } catch (err) {
+                finishError(err?.message || 'Gagal memulai transaksi Pi SDK.');
+            }
+        });
+    } finally {
+        activePaymentLocks.delete(lockKey);
+    }
 }
