@@ -1064,6 +1064,7 @@
                 await Promise.allSettled([
                     supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
                     supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
+                    supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId),
                     supabase.from('votes').delete().eq('schedule_id', cleanId),
                     supabase.from('reward_distributions').delete().eq('schedule_id', cleanId)
                 ]);
@@ -1657,6 +1658,44 @@
             renderLevels();
         });
 
+        async function syncCumulativeWalkSafely(voteId, scheduleId, memberId, choice, stars, score) {
+            if (!isSupabaseConfigured || !isValidUuid(scheduleId) || !isValidUuid(memberId)) return;
+            try {
+                if (isValidUuid(voteId)) {
+                    const { data: existing } = await supabase
+                        .from('cumulative_walk')
+                        .select('id')
+                        .eq('vote_id', voteId)
+                        .maybeSingle();
+                    if (existing) return;
+                }
+
+                const { data: latestRow } = await supabase
+                    .from('cumulative_walk')
+                    .select('step_index, cumulative_score')
+                    .eq('schedule_id', scheduleId)
+                    .order('step_index', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+
+                const nextStep = (Number(latestRow?.step_index) || 0) + 1;
+                const nextTotal = (Number(latestRow?.cumulative_score) || 0) + (Number(score) || 0);
+
+                await supabase.from('cumulative_walk').insert([{
+                    schedule_id: scheduleId,
+                    member_id: memberId,
+                    vote_id: isValidUuid(voteId) ? voteId : null,
+                    step_index: nextStep,
+                    step_score: Number(score) || 0,
+                    cumulative_score: nextTotal,
+                    main_choice: choice,
+                    intensity_level: Number(stars) || 1
+                }]);
+            } catch {
+                // Database trigger handles cumulative walk when configured
+            }
+        }
+
         document.getElementById('confirmFinalVoteBtn').addEventListener('click', async () => {
             if (isVoteSubmitting || !enforcePiBrowserAccess()) return;
 
@@ -1699,15 +1738,21 @@
                 const txProof = currentVoter.piUsername
                     ? `PI_USER:@${currentVoter.piUsername}`
                     : (currentVoter.walletAddress || null);
+                const cleanScheduleId = String(selectedSchedule.id).trim();
+                const cleanMemberId = resolvedMemberUuid.trim();
 
-                const { error } = await supabase.from('votes').insert([{
-                    schedule_id: String(selectedSchedule.id).trim(),
-                    member_id: resolvedMemberUuid.trim(),
-                    main_choice: draftChoice,
-                    intensity_level: draftStars,
-                    weight_score: weightScore,
-                    tx_hash: txProof
-                }]);
+                const { data: insertedRow, error } = await supabase
+                    .from('votes')
+                    .insert([{
+                        schedule_id: cleanScheduleId,
+                        member_id: cleanMemberId,
+                        main_choice: draftChoice,
+                        intensity_level: draftStars,
+                        weight_score: weightScore,
+                        tx_hash: txProof
+                    }])
+                    .select('id')
+                    .maybeSingle();
 
                 if (error) {
                     submitVoteStatus.className = 'text-xs text-rose-400';
@@ -1721,6 +1766,15 @@
                     }
                     return;
                 }
+
+                await syncCumulativeWalkSafely(
+                    insertedRow?.id,
+                    cleanScheduleId,
+                    cleanMemberId,
+                    draftChoice,
+                    draftStars,
+                    weightScore
+                );
 
                 submitVoteStatus.className = 'text-xs text-emerald-400';
                 submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen!';
