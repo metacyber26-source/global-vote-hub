@@ -109,7 +109,7 @@
                     </span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="text-[11px] text-slate-400">Kode Otomatis:</span>
+                    <span class="text-[11px] text-slate-400">Kode Garuda:</span>
                     <span id="generatedCodeBadge" class="px-2.5 py-0.5 rounded-lg font-mono text-xs sm:text-sm font-extrabold bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">
                         #---
                     </span>
@@ -124,13 +124,46 @@
             <div id="piAuthFeedback" class="text-xs text-slate-400"></div>
         </section>
 
-        <!-- Formulir Pendaftaran -->
+        <!-- Formulir Pendaftaran / Update Data -->
         <form id="registrationForm" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-5">
+            <!-- Selector Mode: Data baru vs Up date data -->
+            <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                        Mode Penyimpanan Anggota
+                    </span>
+                    <span id="modeHelperBadge" class="text-[11px] font-mono text-emerald-300">
+                        Simpan baris baru di tabel anggota
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="modeNewBtn" data-record-mode="NEW"
+                        class="record-mode-btn py-2.5 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-200 font-extrabold text-xs sm:text-sm transition">
+                        Data baru
+                    </button>
+                    <button type="button" id="modeUpdateBtn" data-record-mode="UPDATE"
+                        class="record-mode-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-900 hover:border-amber-400/60 text-slate-300 font-extrabold text-xs sm:text-sm transition">
+                        Up date data
+                    </button>
+                </div>
+
+                <div id="updateLookupBox" class="hidden pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                    <div class="text-[11px] text-amber-200/90">
+                        Patokan pembaruan: <strong class="font-mono text-cyan-300" id="updateTargetCodeLabel">#---</strong>. Isi Nomor Garuda lalu muat data lama bila ingin mengedit kolom yang ada.
+                    </div>
+                    <button type="button" id="loadExistingGarudaBtn"
+                        class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50 text-xs font-bold shrink-0">
+                        Muat Data Lama
+                    </button>
+                </div>
+            </div>
+
             <!-- Baris 1: Username & Kode Otomatis -->
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
                 <div class="sm:col-span-7">
                     <label for="usernameInput" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1.5">
-                        Username *
+                        Username <span id="usernameReqStar">*</span>
                     </label>
                     <input id="usernameInput" type="text" required autocomplete="username" placeholder="Contoh: ful21 (tanpa spasi)"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
@@ -139,7 +172,7 @@
 
                 <div class="sm:col-span-5">
                     <label for="generatedCodeInput" class="block text-xs font-bold uppercase tracking-wider text-purple-300 mb-1.5">
-                        Kode Anggota (Otomatis) *
+                        Kode Garuda (Patokan) *
                     </label>
                     <input id="generatedCodeInput" type="text" readonly value="#---"
                         class="w-full rounded-xl bg-slate-900/90 border border-purple-500/40 px-3.5 py-2.5 text-sm font-mono font-extrabold text-cyan-300 cursor-not-allowed" />
@@ -151,7 +184,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="fullNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Nama Lengkap / Identitas Tampilan *
+                        Nama Lengkap / Identitas Tampilan <span id="fullNameReqStar">*</span>
                     </label>
                     <input id="fullNameInput" type="text" required placeholder="Nama lengkap pemilih"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white" />
@@ -159,7 +192,7 @@
 
                 <div>
                     <label for="passwordInput" class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
-                        Password Login Bilik Suara *
+                        Password Login Bilik Suara <span id="passwordReqStar">*</span>
                     </label>
                     <div class="relative">
                         <input id="passwordInput" type="password" required minlength="4" autocomplete="new-password" placeholder="Minimal 4 karakter"
@@ -169,13 +202,14 @@
                             Lihat
                         </button>
                     </div>
+                    <p id="passwordModeHint" class="hidden text-[11px] text-slate-400 mt-1">Kosongkan jika tidak ingin mengganti password lama.</p>
                 </div>
             </div>
 
             <!-- Pi Wallet Address -->
             <div>
                 <label for="walletAddressInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                    Pi Wallet Address (Awalan G / M, 56 Karakter untuk Payout & Cek NFT) *
+                    Pi Wallet Address (Awalan G / M, 56 Karakter untuk Payout & Cek NFT) <span id="walletReqStar">*</span>
                 </label>
                 <input id="walletAddressInput" type="text" required minlength="56" maxlength="56"
                     placeholder="Contoh: GBBIFANY...3TDQ3WL (56 karakter)"
@@ -237,7 +271,7 @@
                 <!-- Field Khusus Delegator: Username Pemilik Asli Garuda -->
                 <div id="delegatorOwnerBox" class="hidden">
                     <label for="delegatorOwnerInput" class="block text-xs font-bold uppercase tracking-wider text-purple-300 mb-1.5">
-                        Username Pemilik Asli Garuda *
+                        Username Pemilik Asli Garuda <span id="ownerReqStar">*</span>
                     </label>
                     <input id="delegatorOwnerInput" type="text" placeholder="@username_pemilik"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
@@ -247,7 +281,7 @@
             <!-- Section NFT Pemilih Tetap (1 Hash Garuda) -->
             <div id="permanentNftSection" class="space-y-2">
                 <label for="garudaHashInput" class="block text-xs font-bold uppercase tracking-wider text-cyan-300">
-                    Garuda NFT Token ID / Hash *
+                    Garuda NFT Token ID / Hash <span id="garudaHashReqStar">*</span>
                 </label>
                 <input id="garudaHashInput" type="text" placeholder="Masukkan Hash NFT Garuda..."
                     class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
@@ -269,7 +303,7 @@
                 <!-- Input 1 Hash untuk Halloween -->
                 <div id="halloweenHashBox" class="hidden space-y-1.5">
                     <label for="halloweenHashInput" class="block text-xs font-bold uppercase tracking-wider text-amber-300">
-                        Hash NFT Halloween (1 Unit) *
+                        Hash NFT Halloween (1 Unit) <span id="halloweenReqStar">*</span>
                     </label>
                     <input id="halloweenHashInput" type="text" placeholder="Masukkan Hash NFT Halloween..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
@@ -279,26 +313,26 @@
                 <div id="piDayThreeHashBox" class="space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                            Hash NFT Terdaftar — Wajib 3 Unit NFT PiDay2026 *
+                            Hash NFT Terdaftar — Wajib 3 Unit NFT PiDay2026 <span id="piDayReqStar">*</span>
                         </span>
                         <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
-                            3 Kolom Hash Wajib Diisi
+                            3 Kolom Hash
                         </span>
                     </div>
 
                     <div class="grid grid-cols-1 gap-2.5">
                         <div>
-                            <label for="piDayHash1" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 1 — Hash NFT PiDay2026 #1 *</label>
+                            <label for="piDayHash1" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 1 — Hash NFT PiDay2026 #1</label>
                             <input id="piDayHash1" type="text" placeholder="Masukkan Hash NFT PiDay2026 ke-1..."
                                 class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white font-mono" />
                         </div>
                         <div>
-                            <label for="piDayHash2" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 2 — Hash NFT PiDay2026 #2 *</label>
+                            <label for="piDayHash2" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 2 — Hash NFT PiDay2026 #2</label>
                             <input id="piDayHash2" type="text" placeholder="Masukkan Hash NFT PiDay2026 ke-2..."
                                 class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white font-mono" />
                         </div>
                         <div>
-                            <label for="piDayHash3" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 3 — Hash NFT PiDay2026 #3 *</label>
+                            <label for="piDayHash3" class="block text-[11px] font-mono text-slate-400 mb-1">Unit 3 — Hash NFT PiDay2026 #3</label>
                             <input id="piDayHash3" type="text" placeholder="Masukkan Hash NFT PiDay2026 ke-3..."
                                 class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-sm text-white font-mono" />
                         </div>
@@ -324,7 +358,7 @@
 
                 <button type="submit" id="confirmRegistrationBtn"
                     class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-cyan-500 hover:from-amber-400 hover:to-cyan-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-amber-500/20 transition">
-                    Konfirmasi
+                    Konfirmasi — Data baru
                 </button>
             </div>
         </form>
@@ -336,18 +370,29 @@
         import { sha256Hex, setVoterSession } from './js/auth-guard.js';
 
         let piUser = null;
+        let recordMode = 'NEW'; // 'NEW' | 'UPDATE'
         let isSubmitting = false;
         let isPiAuthRunning = false;
+        let isCheckingAvailability = false;
+        let isLoadingExisting = false;
 
         const piBrowserGuardScreen = document.getElementById('piBrowserGuardScreen');
         const registrationClosedScreen = document.getElementById('registrationClosedScreen');
         const registrationWorkspace = document.getElementById('registrationWorkspace');
+
+        const modeNewBtn = document.getElementById('modeNewBtn');
+        const modeUpdateBtn = document.getElementById('modeUpdateBtn');
+        const modeHelperBadge = document.getElementById('modeHelperBadge');
+        const updateLookupBox = document.getElementById('updateLookupBox');
+        const updateTargetCodeLabel = document.getElementById('updateTargetCodeLabel');
+        const loadExistingGarudaBtn = document.getElementById('loadExistingGarudaBtn');
 
         const usernameInput = document.getElementById('usernameInput');
         const generatedCodeInput = document.getElementById('generatedCodeInput');
         const generatedCodeBadge = document.getElementById('generatedCodeBadge');
         const fullNameInput = document.getElementById('fullNameInput');
         const passwordInput = document.getElementById('passwordInput');
+        const passwordModeHint = document.getElementById('passwordModeHint');
         const walletAddressInput = document.getElementById('walletAddressInput');
         const walletCharCounter = document.getElementById('walletCharCounter');
         const voterCategorySelect = document.getElementById('voterCategorySelect');
@@ -367,6 +412,7 @@
         const piDayHash3 = document.getElementById('piDayHash3');
         const governanceRoleSelect = document.getElementById('governanceRoleSelect');
         const formFeedback = document.getElementById('formFeedback');
+        const confirmBtn = document.getElementById('confirmRegistrationBtn');
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
@@ -390,24 +436,29 @@
         }
 
         async function checkRegistrationAvailability() {
-            if (!enforcePiBrowserAccess()) return false;
+            if (!enforcePiBrowserAccess() || isCheckingAvailability) return false;
+            isCheckingAvailability = true;
 
-            const { data, error } = await supabase
-                .from('app_settings')
-                .select('setting_value')
-                .eq('setting_key', 'registration_enabled')
-                .maybeSingle();
+            try {
+                const { data, error } = await supabase
+                    .from('app_settings')
+                    .select('setting_value')
+                    .eq('setting_key', 'registration_enabled')
+                    .maybeSingle();
 
-            const isEnabled = error ? true : (data ? Boolean(data.setting_value) : true);
-            if (!isEnabled) {
-                registrationWorkspace.classList.add('hidden');
-                registrationClosedScreen.classList.remove('hidden');
-                return false;
+                const isEnabled = error ? true : (data ? Boolean(data.setting_value) : true);
+                if (!isEnabled) {
+                    registrationWorkspace.classList.add('hidden');
+                    registrationClosedScreen.classList.remove('hidden');
+                    return false;
+                }
+
+                registrationClosedScreen.classList.add('hidden');
+                registrationWorkspace.classList.remove('hidden');
+                return true;
+            } finally {
+                isCheckingAvailability = false;
             }
-
-            registrationClosedScreen.classList.add('hidden');
-            registrationWorkspace.classList.remove('hidden');
-            return true;
         }
 
         function initPiSdk() {
@@ -437,16 +488,71 @@
 
             generatedCodeInput.value = formatted;
             generatedCodeBadge.textContent = formatted;
+            if (updateTargetCodeLabel) {
+                updateTargetCodeLabel.textContent = formatted;
+            }
             return formatted;
+        }
+
+        function syncRecordModeUi() {
+            const isUpdate = recordMode === 'UPDATE';
+
+            if (isUpdate) {
+                modeUpdateBtn.className = 'record-mode-btn py-2.5 px-3 rounded-xl border border-amber-400 bg-amber-500/20 text-amber-200 font-extrabold text-xs sm:text-sm transition';
+                modeNewBtn.className = 'record-mode-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-900 hover:border-cyan-400/60 text-slate-300 font-extrabold text-xs sm:text-sm transition';
+                modeHelperBadge.textContent = 'Perbarui baris lama berdasarkan Kode Garuda';
+                modeHelperBadge.className = 'text-[11px] font-mono text-amber-300';
+                updateLookupBox.classList.remove('hidden');
+                passwordModeHint.classList.remove('hidden');
+
+                usernameInput.required = false;
+                fullNameInput.required = false;
+                passwordInput.required = false;
+                walletAddressInput.required = false;
+
+                document.getElementById('usernameReqStar').textContent = '(opsional jika tidak diubah)';
+                document.getElementById('fullNameReqStar').textContent = '(opsional)';
+                document.getElementById('passwordReqStar').textContent = '(opsional)';
+                document.getElementById('walletReqStar').textContent = '(opsional)';
+
+                if (!isSubmitting) {
+                    confirmBtn.textContent = 'Up date data';
+                }
+            } else {
+                modeNewBtn.className = 'record-mode-btn py-2.5 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-200 font-extrabold text-xs sm:text-sm transition';
+                modeUpdateBtn.className = 'record-mode-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-900 hover:border-amber-400/60 text-slate-300 font-extrabold text-xs sm:text-sm transition';
+                modeHelperBadge.textContent = 'Simpan baris baru di tabel anggota';
+                modeHelperBadge.className = 'text-[11px] font-mono text-emerald-300';
+                updateLookupBox.classList.add('hidden');
+                passwordModeHint.classList.add('hidden');
+
+                usernameInput.required = true;
+                fullNameInput.required = true;
+                passwordInput.required = true;
+                walletAddressInput.required = true;
+
+                document.getElementById('usernameReqStar').textContent = '*';
+                document.getElementById('fullNameReqStar').textContent = '*';
+                document.getElementById('passwordReqStar').textContent = '*';
+                document.getElementById('walletReqStar').textContent = '*';
+
+                if (!isSubmitting) {
+                    confirmBtn.textContent = 'Data baru';
+                }
+            }
+
+            syncDynamicFormFields();
         }
 
         function syncDynamicFormFields() {
             const isDelegator = voterCategorySelect.value === 'DELEGATOR';
             const nftType = delegationNftTypeSelect.value;
+            const isNew = recordMode === 'NEW';
 
             if (isDelegator) {
                 delegatorOwnerBox.classList.remove('hidden');
-                delegatorOwnerInput.required = true;
+                delegatorOwnerInput.required = isNew;
+                document.getElementById('ownerReqStar').textContent = isNew ? '*' : '(opsional)';
 
                 permanentNftSection.classList.add('hidden');
                 garudaHashInput.required = false;
@@ -455,9 +561,10 @@
 
                 if (nftType === 'PIDAY2026_3') {
                     piDayThreeHashBox.classList.remove('hidden');
-                    piDayHash1.required = true;
-                    piDayHash2.required = true;
-                    piDayHash3.required = true;
+                    piDayHash1.required = isNew;
+                    piDayHash2.required = isNew;
+                    piDayHash3.required = isNew;
+                    document.getElementById('piDayReqStar').textContent = isNew ? '*' : '(opsional)';
 
                     halloweenHashBox.classList.add('hidden');
                     halloweenHashInput.required = false;
@@ -468,14 +575,16 @@
                     piDayHash3.required = false;
 
                     halloweenHashBox.classList.remove('hidden');
-                    halloweenHashInput.required = true;
+                    halloweenHashInput.required = isNew;
+                    document.getElementById('halloweenReqStar').textContent = isNew ? '*' : '(opsional)';
                 }
             } else {
                 delegatorOwnerBox.classList.add('hidden');
                 delegatorOwnerInput.required = false;
 
                 permanentNftSection.classList.remove('hidden');
-                garudaHashInput.required = true;
+                garudaHashInput.required = isNew;
+                document.getElementById('garudaHashReqStar').textContent = isNew ? '*' : '(opsional)';
 
                 delegatorNftSection.classList.add('hidden');
                 piDayHash1.required = false;
@@ -497,6 +606,95 @@
                 formFeedback.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-semibold bg-rose-500/15 border border-rose-500/40 text-rose-200';
             }
             formFeedback.textContent = message;
+        }
+
+        async function findMemberByGarudaCode(memberCode, garudaNumber) {
+            const altCode = memberCode.startsWith('D#')
+                ? `#${garudaNumber}`
+                : `D#${garudaNumber}`;
+
+            const { data, error } = await supabase
+                .from('members')
+                .select('*')
+                .in('member_code', [memberCode, altCode, String(garudaNumber)])
+                .order('created_at', { ascending: false })
+                .limit(5);
+
+            if (error || !Array.isArray(data) || data.length === 0) {
+                return null;
+            }
+
+            return data.find(row => String(row.member_code || '').toUpperCase() === memberCode)
+                || data.find(row => Number(row.garuda_number) === Number(garudaNumber))
+                || data[0];
+        }
+
+        async function handleLoadExistingGaruda() {
+            if (isLoadingExisting) return;
+            const garudaNumber = parseInt(garudaNumberInput.value, 10);
+            if (!Number.isInteger(garudaNumber) || garudaNumber < 1 || garudaNumber > 1000) {
+                showFeedback('error', 'Masukkan Nomor Garuda (1 - 1000) terlebih dahulu untuk memuat data lama.');
+                garudaNumberInput.focus();
+                return;
+            }
+
+            const memberCode = computeMemberCode();
+            isLoadingExisting = true;
+            loadExistingGarudaBtn.disabled = true;
+            loadExistingGarudaBtn.textContent = 'Memuat...';
+
+            try {
+                const found = await findMemberByGarudaCode(memberCode, garudaNumber);
+                if (!found) {
+                    showFeedback('warning', `Data lama dengan kode ${memberCode} belum ditemukan di tabel anggota.`);
+                    return;
+                }
+
+                const uname = found.username || found.pi_username || '';
+                if (uname) {
+                    usernameInput.value = uname;
+                    document.getElementById('piUserHandleDisplay').textContent = `@${uname}`;
+                }
+                if (found.full_name) fullNameInput.value = found.full_name;
+                if (found.wallet_address) {
+                    walletAddressInput.value = String(found.wallet_address).toUpperCase();
+                    walletCharCounter.textContent = `${walletAddressInput.value.length} / 56`;
+                }
+                if (found.chapter && Array.from(chapterSelect.options).some(o => o.value === found.chapter)) {
+                    chapterSelect.value = found.chapter;
+                }
+                if (found.governance_role && Array.from(governanceRoleSelect.options).some(o => o.value === found.governance_role)) {
+                    governanceRoleSelect.value = found.governance_role;
+                }
+                if (found.voter_category === 'DELEGATOR' || String(found.member_code || '').toUpperCase().startsWith('D#')) {
+                    voterCategorySelect.value = 'DELEGATOR';
+                    if (found.delegator_owner_username) {
+                        delegatorOwnerInput.value = found.delegator_owner_username;
+                    }
+                    if (found.delegation_nft_type) {
+                        delegationNftTypeSelect.value = found.delegation_nft_type;
+                    }
+                    const hashes = Array.isArray(found.nft_hashes) ? found.nft_hashes : [];
+                    if (found.delegation_nft_type === 'HALLOWEEN_1') {
+                        halloweenHashInput.value = hashes[0] || '';
+                    } else {
+                        piDayHash1.value = hashes[0] || '';
+                        piDayHash2.value = hashes[1] || '';
+                        piDayHash3.value = hashes[2] || '';
+                    }
+                } else {
+                    voterCategorySelect.value = 'PERMANENT';
+                    const hashes = Array.isArray(found.nft_hashes) ? found.nft_hashes : [];
+                    garudaHashInput.value = hashes[0] || '';
+                }
+
+                syncDynamicFormFields();
+                showFeedback('success', `Data lama untuk kode ${memberCode} berhasil dimuat ke formulir.`);
+            } finally {
+                isLoadingExisting = false;
+                loadExistingGarudaBtn.disabled = false;
+                loadExistingGarudaBtn.textContent = 'Muat Data Lama';
+            }
         }
 
         async function handlePiSignIn() {
@@ -530,7 +728,6 @@
                 authFeedback.className = 'text-xs text-emerald-400';
                 authFeedback.textContent = `Terautentikasi: @${cleanUsername}`;
 
-                // Cek apakah username sudah terdaftar di tabel members
                 const { data: existing } = await supabase
                     .from('members')
                     .select('id, member_code, status')
@@ -556,6 +753,19 @@
             }
         }
 
+        modeNewBtn.addEventListener('click', () => {
+            if (isSubmitting) return;
+            recordMode = 'NEW';
+            syncRecordModeUi();
+        });
+
+        modeUpdateBtn.addEventListener('click', () => {
+            if (isSubmitting) return;
+            recordMode = 'UPDATE';
+            syncRecordModeUi();
+        });
+
+        loadExistingGarudaBtn.addEventListener('click', handleLoadExistingGaruda);
         document.getElementById('piSignInBtn').addEventListener('click', handlePiSignIn);
 
         document.getElementById('togglePassBtn').addEventListener('click', () => {
@@ -586,8 +796,9 @@
             const isStillOpen = await checkRegistrationAvailability();
             if (!isStillOpen) return;
 
+            const isUpdateMode = recordMode === 'UPDATE';
             const cleanUsername = usernameInput.value.replace(/^@/, '').trim();
-            const fullName = fullNameInput.value.trim() || cleanUsername;
+            const fullName = fullNameInput.value.trim();
             const rawPassword = passwordInput.value.trim();
             const walletAddress = walletAddressInput.value.trim().toUpperCase();
             const voterCategory = voterCategorySelect.value;
@@ -595,28 +806,49 @@
             const garudaNumber = parseInt(garudaNumberInput.value, 10);
             const governanceRole = governanceRoleSelect.value;
 
-            if (!cleanUsername || /\s/.test(cleanUsername)) {
-                showFeedback('error', 'Username wajib diisi dan tidak boleh mengandung spasi.');
-                usernameInput.focus();
-                return;
-            }
-
-            if (rawPassword.length < 4) {
-                showFeedback('error', 'Password login minimal 4 karakter.');
-                passwordInput.focus();
-                return;
-            }
-
-            if (!/^[GM][A-Z0-9]{55}$/.test(walletAddress)) {
-                showFeedback('error', 'Pi Wallet Address harus diawali huruf G atau M dan berjumlah tepat 56 karakter alfanumerik.');
-                walletAddressInput.focus();
-                return;
-            }
-
             if (!Number.isInteger(garudaNumber) || garudaNumber < 1 || garudaNumber > 1000) {
                 showFeedback('error', 'Nomor Garuda wajib diisi antara angka 1 sampai 1000.');
                 garudaNumberInput.focus();
                 return;
+            }
+
+            if (!isUpdateMode) {
+                if (!cleanUsername || /\s/.test(cleanUsername)) {
+                    showFeedback('error', 'Username wajib diisi dan tidak boleh mengandung spasi.');
+                    usernameInput.focus();
+                    return;
+                }
+                if (!fullName) {
+                    showFeedback('error', 'Nama lengkap wajib diisi.');
+                    fullNameInput.focus();
+                    return;
+                }
+                if (rawPassword.length < 4) {
+                    showFeedback('error', 'Password login minimal 4 karakter.');
+                    passwordInput.focus();
+                    return;
+                }
+                if (!/^[GM][A-Z0-9]{55}$/.test(walletAddress)) {
+                    showFeedback('error', 'Pi Wallet Address harus diawali huruf G atau M dan berjumlah tepat 56 karakter alfanumerik.');
+                    walletAddressInput.focus();
+                    return;
+                }
+            } else {
+                if (cleanUsername && /\s/.test(cleanUsername)) {
+                    showFeedback('error', 'Username tidak boleh mengandung spasi.');
+                    usernameInput.focus();
+                    return;
+                }
+                if (rawPassword && rawPassword.length < 4) {
+                    showFeedback('error', 'Password baru minimal 4 karakter.');
+                    passwordInput.focus();
+                    return;
+                }
+                if (walletAddress && !/^[GM][A-Z0-9]{55}$/.test(walletAddress)) {
+                    showFeedback('error', 'Pi Wallet Address harus diawali huruf G atau M dan berjumlah tepat 56 karakter alfanumerik.');
+                    walletAddressInput.focus();
+                    return;
+                }
             }
 
             const memberCode = computeMemberCode();
@@ -626,15 +858,17 @@
 
             if (voterCategory === 'PERMANENT') {
                 const singleHash = garudaHashInput.value.trim();
-                if (!singleHash) {
+                if (!isUpdateMode && !singleHash) {
                     showFeedback('error', 'Masukkan Hash NFT Garuda terlebih dahulu.');
                     garudaHashInput.focus();
                     return;
                 }
-                nftHashes = [singleHash];
+                if (singleHash) {
+                    nftHashes = [singleHash];
+                }
             } else {
-                delegatorOwnerUsername = delegatorOwnerInput.value.replace(/^@/, '').trim();
-                if (!delegatorOwnerUsername) {
+                delegatorOwnerUsername = delegatorOwnerInput.value.replace(/^@/, '').trim() || null;
+                if (!isUpdateMode && !delegatorOwnerUsername) {
                     showFeedback('error', 'Username pemilik asli Garuda wajib diisi untuk kategori Delegator.');
                     delegatorOwnerInput.focus();
                     return;
@@ -646,130 +880,200 @@
                     const h2 = piDayHash2.value.trim();
                     const h3 = piDayHash3.value.trim();
 
-                    if (!h1 || !h2 || !h3) {
+                    if (!isUpdateMode && (!h1 || !h2 || !h3)) {
                         showFeedback('error', 'Wajib mengisi seluruh 3 kolom Hash NFT PiDay2026.');
                         return;
                     }
 
-                    const uniqueSet = new Set([h1.toLowerCase(), h2.toLowerCase(), h3.toLowerCase()]);
-                    if (uniqueSet.size < 3) {
-                        showFeedback('error', 'Ketiga kolom Hash NFT PiDay2026 harus berbeda satu sama lain (tidak boleh duplikat).');
+                    const filledHashes = [h1, h2, h3].filter(Boolean);
+                    if (filledHashes.length > 0 && filledHashes.length < 3) {
+                        showFeedback('error', 'Jika mengisi Hash PiDay2026, lengkapi seluruh 3 unit hash.');
                         return;
                     }
 
-                    nftHashes = [h1, h2, h3];
+                    if (filledHashes.length === 3) {
+                        const uniqueSet = new Set(filledHashes.map(h => h.toLowerCase()));
+                        if (uniqueSet.size < 3) {
+                            showFeedback('error', 'Ketiga kolom Hash NFT PiDay2026 harus berbeda satu sama lain (tidak boleh duplikat).');
+                            return;
+                        }
+                        nftHashes = filledHashes;
+                    }
                 } else {
                     const hHalloween = halloweenHashInput.value.trim();
-                    if (!hHalloween) {
+                    if (!isUpdateMode && !hHalloween) {
                         showFeedback('error', 'Masukkan Hash NFT Halloween (1 Unit).');
                         halloweenHashInput.focus();
                         return;
                     }
-                    nftHashes = [hHalloween];
+                    if (hHalloween) {
+                        nftHashes = [hHalloween];
+                    }
                 }
             }
 
             isSubmitting = true;
-            const confirmBtn = document.getElementById('confirmRegistrationBtn');
             confirmBtn.disabled = true;
-            confirmBtn.textContent = 'Menyimpan & Menyinkronkan Data...';
+            confirmBtn.textContent = isUpdateMode ? 'Memperbarui Data Garuda...' : 'Menyimpan Data Baru...';
 
             try {
-                // Cek duplikasi Kode Anggota (#999 / D#999) atau Username sebelum insert
-                const { data: dupCheck } = await supabase
-                    .from('members')
-                    .select('id, member_code, username')
-                    .or(`member_code.eq.${memberCode},username.ilike.${cleanUsername}`)
-                    .limit(1);
+                const passwordHash = rawPassword ? await sha256Hex(rawPassword) : null;
+                let savedMember = null;
 
-                if (dupCheck && dupCheck.length > 0) {
-                    const conflict = dupCheck[0];
-                    if (String(conflict.member_code).toUpperCase() === memberCode) {
-                        throw new Error(`Kode ${memberCode} sudah terdaftar. Periksa kembali nomor Garuda atau kategori pemilih.`);
-                    }
-                    throw new Error(`Username @${cleanUsername} sudah terdaftar di sistem.`);
-                }
-
-                const passwordHash = await sha256Hex(rawPassword);
-
-                const payload = {
-                    member_code: memberCode,
-                    username: cleanUsername,
-                    pi_username: cleanUsername,
-                    full_name: fullName,
-                    password_hash: passwordHash,
-                    wallet_address: walletAddress,
-                    voter_category: voterCategory,
-                    chapter,
-                    garuda_number: garudaNumber,
-                    delegator_owner_username: delegatorOwnerUsername,
-                    delegation_nft_type: delegationNftType,
-                    nft_hashes: nftHashes,
-                    governance_role: governanceRole,
-                    status: 'ACTIVE'
-                };
-
-                let insertedMember = null;
-                const fullRegRes = await supabase
-                    .from('members')
-                    .insert([payload])
-                    .select('id, member_code, full_name, wallet_address, pi_username, username, status')
+                const rpcRes = await supabase
+                    .rpc('upsert_member_by_garuda', {
+                        p_mode: isUpdateMode ? 'UPDATE' : 'NEW',
+                        p_member_code: memberCode,
+                        p_username: cleanUsername || null,
+                        p_full_name: fullName || null,
+                        p_password_hash: passwordHash,
+                        p_wallet_address: walletAddress || null,
+                        p_voter_category: voterCategory,
+                        p_chapter: chapter,
+                        p_garuda_number: garudaNumber,
+                        p_delegator_owner_username: delegatorOwnerUsername,
+                        p_delegation_nft_type: delegationNftType,
+                        p_nft_hashes: nftHashes,
+                        p_governance_role: governanceRole,
+                        p_status: 'ACTIVE'
+                    })
                     .single();
 
-                if (!fullRegRes.error && fullRegRes.data) {
-                    insertedMember = fullRegRes.data;
+                if (!rpcRes.error && rpcRes.data) {
+                    savedMember = rpcRes.data;
                 } else {
-                    const errMsg = String(fullRegRes.error?.message || '');
-                    const isColumnMismatch = /column .* of relation .* does not exist|schema cache|PGRST204/i.test(errMsg);
-                    if (!isColumnMismatch) {
-                        throw new Error(fullRegRes.error?.code === '23505'
-                            ? `Kode ${memberCode} atau username @${cleanUsername} sudah terdaftar.`
-                            : (fullRegRes.error?.message || 'Gagal menyimpan pendaftaran.'));
+                    const rpcErrMsg = String(rpcRes.error?.message || '');
+                    const isRpcMissing = /function .* does not exist|schema cache|PGRST202/i.test(rpcErrMsg);
+                    if (!isRpcMissing) {
+                        throw new Error(rpcErrMsg || 'Gagal menyimpan data anggota.');
                     }
 
-                    const coreRegRes = await supabase
-                        .from('members')
-                        .insert([{
+                    // Fallback langsung ke tabel members jika fungsi RPC belum dibuat di database
+                    const existingRow = await findMemberByGarudaCode(memberCode, garudaNumber);
+
+                    if (!isUpdateMode) {
+                        if (existingRow) {
+                            throw new Error(`Kode Garuda ${memberCode} sudah terdaftar. Pilih mode "Up date data" untuk memperbarui data lama.`);
+                        }
+                        const { data: dupUser } = await supabase
+                            .from('members')
+                            .select('id')
+                            .ilike('username', cleanUsername)
+                            .maybeSingle();
+                        if (dupUser) {
+                            throw new Error(`Username @${cleanUsername} sudah terdaftar di sistem.`);
+                        }
+
+                        const payload = {
                             member_code: memberCode,
+                            username: cleanUsername,
                             pi_username: cleanUsername,
-                            full_name: fullName,
+                            full_name: fullName || cleanUsername,
                             password_hash: passwordHash,
                             wallet_address: walletAddress,
+                            voter_category: voterCategory,
+                            chapter,
+                            garuda_number: garudaNumber,
+                            delegator_owner_username: delegatorOwnerUsername,
+                            delegation_nft_type: delegationNftType,
+                            nft_hashes: nftHashes,
+                            governance_role: governanceRole,
                             status: 'ACTIVE'
-                        }])
-                        .select('id, member_code, full_name, wallet_address, pi_username, status')
-                        .single();
+                        };
 
-                    if (coreRegRes.error || !coreRegRes.data) {
-                        throw new Error(coreRegRes.error?.message || 'Gagal menyimpan pendaftaran.');
+                        const insRes = await supabase
+                            .from('members')
+                            .insert([payload])
+                            .select('*')
+                            .single();
+
+                        if (insRes.error) {
+                            throw new Error(insRes.error.code === '23505'
+                                ? `Kode ${memberCode} atau username @${cleanUsername} sudah terdaftar.`
+                                : insRes.error.message);
+                        }
+                        savedMember = insRes.data;
+                    } else {
+                        if (!existingRow) {
+                            throw new Error(`Data lama dengan Kode Garuda ${memberCode} tidak ditemukan. Gunakan "Data baru" untuk membuat baris baru.`);
+                        }
+
+                        const updatePayload = {
+                            member_code: memberCode,
+                            garuda_number: garudaNumber,
+                            voter_category: voterCategory,
+                            chapter,
+                            governance_role: governanceRole,
+                            delegator_owner_username: voterCategory === 'DELEGATOR'
+                                ? (delegatorOwnerUsername ?? existingRow.delegator_owner_username ?? null)
+                                : null,
+                            delegation_nft_type: voterCategory === 'DELEGATOR'
+                                ? (delegationNftType ?? existingRow.delegation_nft_type ?? null)
+                                : null
+                        };
+
+                        if (cleanUsername) {
+                            updatePayload.username = cleanUsername;
+                            updatePayload.pi_username = cleanUsername;
+                        }
+                        if (fullName) {
+                            updatePayload.full_name = fullName;
+                        }
+                        if (passwordHash) {
+                            updatePayload.password_hash = passwordHash;
+                        }
+                        if (walletAddress) {
+                            updatePayload.wallet_address = walletAddress;
+                        }
+                        if (nftHashes.length > 0) {
+                            updatePayload.nft_hashes = nftHashes;
+                        }
+
+                        const updRes = await supabase
+                            .from('members')
+                            .update(updatePayload)
+                            .eq('id', existingRow.id)
+                            .select('*')
+                            .single();
+
+                        if (updRes.error) {
+                            throw new Error(updRes.error.message || 'Gagal memperbarui data lama.');
+                        }
+                        savedMember = updRes.data;
                     }
-                    insertedMember = { ...coreRegRes.data, username: cleanUsername };
                 }
 
+                const resolvedCode = savedMember?.member_code || memberCode;
+                const resolvedUsername = savedMember?.username || savedMember?.pi_username || cleanUsername || currentSessionUsername(savedMember);
 
-                // Simpan sesi aktif otomatis agar pemilih berstatus Aktif langsung dapat melakukan voting
-                setVoterSession(insertedMember, piUser || { username: cleanUsername });
+                setVoterSession(savedMember, piUser || (resolvedUsername ? { username: resolvedUsername } : null));
 
                 const statusTag = document.getElementById('registrationStatusTag');
-                statusTag.textContent = `TERDAFTAR (${memberCode} • AKTIF)`;
+                statusTag.textContent = `TERDAFTAR (${resolvedCode} • AKTIF)`;
                 statusTag.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
 
                 showFeedback(
                     'success',
-                    `Konfirmasi berhasil! Akun @${cleanUsername} dengan kode ${memberCode} telah tersimpan otomatis ke Daftar Anggota dengan status AKTIF. Mengalihkan ke bilik suara...`
+                    isUpdateMode
+                        ? `Up date data berhasil! Data lama dengan patokan Kode Garuda ${resolvedCode} telah diperbarui. Mengalihkan ke bilik suara...`
+                        : `Data baru berhasil disimpan! Akun @${resolvedUsername} dengan Kode Garuda ${resolvedCode} telah masuk ke tabel anggota. Mengalihkan ke bilik suara...`
                 );
 
                 setTimeout(() => {
                     window.location.href = 'index.html';
                 }, 1400);
             } catch (err) {
-                showFeedback('error', err.message || 'Gagal menyimpan data pendaftaran.');
+                showFeedback('error', err.message || 'Gagal menyimpan data.');
             } finally {
                 isSubmitting = false;
                 confirmBtn.disabled = false;
-                confirmBtn.textContent = 'Konfirmasi';
+                syncRecordModeUi();
             }
         });
+
+        function currentSessionUsername(member) {
+            return String(member?.username || member?.pi_username || '').replace(/^@/, '').trim();
+        }
 
         document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
             const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
@@ -800,7 +1104,7 @@
         async function bootRegistrationPage() {
             applyTranslations();
             initPiSdk();
-            syncDynamicFormFields();
+            syncRecordModeUi();
             await checkRegistrationAvailability();
         }
 
