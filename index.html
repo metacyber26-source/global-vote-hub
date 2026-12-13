@@ -963,6 +963,7 @@
                 await Promise.allSettled([
                     supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
                     supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
+                    supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId),
                     supabase.from('votes').delete().eq('schedule_id', cleanId),
                     supabase.from('reward_distributions').delete().eq('schedule_id', cleanId)
                 ]);
@@ -1540,6 +1541,44 @@
             renderLevels();
         });
 
+        async function recordCumulativeWalkEntry(voteRow, scheduleId, memberId, choice, stars, score) {
+            if (!isSupabaseConfigured || !scheduleId) return;
+
+            try {
+                const { data: existingEntry } = await supabase
+                    .from('cumulative_walk')
+                    .select('id')
+                    .eq('vote_id', voteRow.id)
+                    .maybeSingle();
+
+                if (existingEntry) return;
+
+                const { data: latestRow } = await supabase
+                    .from('cumulative_walk')
+                    .select('step_index, cumulative_score')
+                    .eq('schedule_id', scheduleId)
+                    .order('step_index', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+
+                const nextStep = (Number(latestRow?.step_index) || 0) + 1;
+                const nextCumulative = (Number(latestRow?.cumulative_score) || 0) + (Number(score) || 0);
+
+                await supabase.from('cumulative_walk').insert([{
+                    schedule_id: scheduleId,
+                    member_id: memberId,
+                    vote_id: voteRow.id,
+                    step_index: nextStep,
+                    step_score: Number(score) || 0,
+                    cumulative_score: nextCumulative,
+                    main_choice: choice,
+                    intensity_level: Number(stars) || 1
+                }]);
+            } catch {
+                // Trigger database menangani pencatatan utama bila tersedia
+            }
+        }
+
         document.getElementById('confirmFinalVoteBtn').addEventListener('click', async () => {
             if (isVoteSubmitting || !enforcePiBrowserAccess()) return;
 
@@ -1570,14 +1609,18 @@
                     ? `PI_USER:@${currentVoter.piUsername}`
                     : (currentVoter.walletAddress || null);
 
-                const { error } = await supabase.from('votes').insert([{
-                    schedule_id: selectedSchedule.id,
-                    member_id: currentVoter.memberId,
-                    main_choice: draftChoice,
-                    intensity_level: draftStars,
-                    weight_score: weightScore,
-                    tx_hash: txProof
-                }]);
+                const { data: insertedVote, error } = await supabase
+                    .from('votes')
+                    .insert([{
+                        schedule_id: selectedSchedule.id,
+                        member_id: currentVoter.memberId,
+                        main_choice: draftChoice,
+                        intensity_level: draftStars,
+                        weight_score: weightScore,
+                        tx_hash: txProof
+                    }])
+                    .select('id, schedule_id, member_id, main_choice, intensity_level, weight_score')
+                    .maybeSingle();
 
                 if (error) {
                     submitVoteStatus.className = 'text-xs text-rose-400';
@@ -1588,6 +1631,17 @@
                         submitVoteStatus.textContent = 'Gagal menyimpan suara: ' + error.message;
                     }
                     return;
+                }
+
+                if (insertedVote?.id) {
+                    await recordCumulativeWalkEntry(
+                        insertedVote,
+                        selectedSchedule.id,
+                        currentVoter.memberId,
+                        draftChoice,
+                        draftStars,
+                        weightScore
+                    );
                 }
 
                 submitVoteStatus.className = 'text-xs text-emerald-400';
