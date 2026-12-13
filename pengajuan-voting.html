@@ -97,7 +97,7 @@
 
                 <!-- Detail Materi Voting -->
                 <div class="sm:col-span-2 pt-2 border-t border-slate-800 text-xs font-bold uppercase tracking-wider text-cyan-300">
-                    II. Materi & Substansi Voting
+                    II. Materi &amp; Substansi Voting
                 </div>
 
                 <div>
@@ -136,7 +136,7 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
                 </div>
 
-                <!-- Lampiran Materi Penunjang (Sesuai Panel Jadwal & Materi) -->
+                <!-- Lampiran Materi Penunjang -->
                 <div class="sm:col-span-2 pt-3 border-t border-slate-800 bg-slate-950/60 border rounded-2xl p-4 space-y-4">
                     <div class="space-y-1.5">
                         <div class="text-sm font-bold text-white">Lampiran Materi Penunjang (Opsional)</div>
@@ -212,9 +212,8 @@
     <script type="module">
         import { supabase, getVoterSession, loginWithPiSdk, waitForPiSdk, escapeHtml } from './js/config.js';
 
-        // Keep Pi payment flag compatible with existing configuration
         const IS_PI_PAYMENT_ENABLED = false;
-        const MAX_RAW_FILE_BYTES = 50 * 1024 * 1024; // 50 MB limit before compression
+        const MAX_RAW_FILE_BYTES = 50 * 1024 * 1024;
 
         let isSubmitting = false;
         let preparedAttachments = [];
@@ -704,7 +703,6 @@
         videoInput.addEventListener('change', prepareSelectedAttachments);
         audioInput.addEventListener('change', prepareSelectedAttachments);
 
-        // Preserve Pi SDK payment logic with timeout & duplicate-submission guards
         function processPiServiceFee(amountPi, memo) {
             if (!IS_PI_PAYMENT_ENABLED) {
                 return Promise.resolve(null);
@@ -780,7 +778,6 @@
             return activePaymentPromise;
         }
 
-        // Insert with automatic fallback if optional schema columns are absent
         async function insertProposalWithSchemaFallback(rawPayload) {
             const candidatePayload = { ...rawPayload };
             const optionalColumns = [
@@ -895,7 +892,7 @@
 
                 await insertProposalWithSchemaFallback(payload);
 
-                // Backup sync to app_settings queue
+                // Backup sync to app_settings queue for Schedule Approval transfer
                 await supabase.from('app_settings').upsert({
                     setting_key: `proposal_queue_${proposalCode}`,
                     setting_value: { ...payload, created_at: new Date().toISOString() },
@@ -932,4 +929,3 @@
     </script>
 </body>
 </html>
-
