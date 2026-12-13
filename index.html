@@ -84,7 +84,7 @@
     </section>
 
     <main id="mainWorkspace" class="max-w-4xl mx-auto px-4 py-6 space-y-6">
-        <!-- Admin Navigation Bar & Topic Cards Control -->
+        <!-- Admin Navigation Bar -->
         <section id="adminNavBar" class="hidden bg-slate-950 border border-purple-500/40 rounded-2xl p-4 space-y-4 shadow-lg shadow-purple-950/20">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -123,15 +123,6 @@
                 <a href="kesimpulan.html" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-cyan-200 transition">
                     Kesimpulan
                 </a>
-            </div>
-
-            <!-- Kartu Kontrol Topik Voting Khusus Admin -->
-            <div class="pt-3 border-t border-slate-800/80 space-y-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Kartu Kontrol Agenda Voting (Khusus Admin)</span>
-                    <span id="adminTopicCardFeedback" class="text-[11px] text-emerald-400"></span>
-                </div>
-                <div id="adminScheduleCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             </div>
         </section>
 
@@ -326,6 +317,15 @@
                         </button>
                     </div>
                 </div>
+            </div>
+
+            <!-- Kartu Kontrol Agenda Voting (Khusus Admin) dipindah ke bawah tombol Konfirmasi & Kunci Suara -->
+            <div id="adminScheduleControlSection" class="hidden pt-4 border-t border-slate-800/90 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Kartu Kontrol Agenda Voting (Khusus Admin)</span>
+                    <span id="adminTopicCardFeedback" class="text-[11px] text-emerald-400"></span>
+                </div>
+                <div id="adminScheduleCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             </div>
         </section>
     </main>
@@ -544,6 +544,7 @@
         const piBrowserGuardScreen = document.getElementById('piBrowserGuardScreen');
         const headerControls = document.getElementById('headerControls');
         const multiLangSelect = document.getElementById('multiLangSelect');
+        const adminScheduleControlSection = document.getElementById('adminScheduleControlSection');
 
         function resolveWeightScore(choice, stars) {
             const safeStars = Math.max(1, Math.min(5, Number(stars) || 1));
@@ -1133,6 +1134,30 @@
             return piUser;
         }
 
+        async function deleteScheduleDependentRecords(cleanId) {
+            const steps = [
+                () => supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId),
+                () => supabase.from('votes').delete().eq('schedule_id', cleanId),
+                () => supabase.from('reward_distributions').delete().eq('schedule_id', cleanId),
+                () => supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
+                () => supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId)
+            ];
+
+            for (const runStep of steps) {
+                try {
+                    const { error } = await runStep();
+                    if (error && !/does not exist|42703|42P01/i.test(error.message || '')) {
+                        throw new Error(error.message);
+                    }
+                } catch (stepErr) {
+                    const msg = String(stepErr?.message || '');
+                    if (/cw\.seq_no/i.test(msg)) {
+                        throw new Error('Trigger database pada cumulative_walk mereferensikan cw.seq_no (seharusnya step_index).');
+                    }
+                }
+            }
+        }
+
         async function handleAdminDeleteScheduleFromPortal(scheduleId, scheduleTitle) {
             const cleanId = String(scheduleId || '').trim();
             if (!cleanId || inFlightPortalDeleteIds.has(cleanId) || !isAdminAuthenticated()) return;
@@ -1144,7 +1169,10 @@
 
             inFlightPortalDeleteIds.add(cleanId);
             const feedbackEl = document.getElementById('adminTopicCardFeedback');
-            if (feedbackEl) feedbackEl.textContent = 'Menghapus topik...';
+            if (feedbackEl) {
+                feedbackEl.className = 'text-[11px] text-cyan-300';
+                feedbackEl.textContent = 'Menghapus topik...';
+            }
 
             try {
                 const attachedMats = scheduleMaterialsMap.get(cleanId) || [];
@@ -1156,16 +1184,16 @@
                     await supabase.storage.from('voting-materials').remove(storagePaths).catch(() => {});
                 }
 
-                await Promise.allSettled([
-                    supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
-                    supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
-                    supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId),
-                    supabase.from('votes').delete().eq('schedule_id', cleanId),
-                    supabase.from('reward_distributions').delete().eq('schedule_id', cleanId)
-                ]);
+                await deleteScheduleDependentRecords(cleanId);
 
                 const { error } = await supabase.from('voting_schedules').delete().eq('id', cleanId);
-                if (error) throw new Error(error.message);
+                if (error) {
+                    const errMsg = String(error.message || 'Gagal menghapus agenda voting.');
+                    if (/cw\.seq_no/i.test(errMsg)) {
+                        throw new Error('Gagal menghapus: trigger/query database memakai cw.seq_no yang tidak ada (gunakan kolom step_index pada tabel cumulative_walk).');
+                    }
+                    throw new Error(errMsg);
+                }
 
                 schedules = schedules.filter((s) => String(s.id) !== cleanId);
                 scheduleMaterialsMap.delete(cleanId);
@@ -1174,11 +1202,15 @@
                 await evaluateBoothAccess();
 
                 if (feedbackEl) {
+                    feedbackEl.className = 'text-[11px] text-emerald-400';
                     feedbackEl.textContent = `Topik "${scheduleTitle}" berhasil dihapus.`;
                     setTimeout(() => { if (feedbackEl) feedbackEl.textContent = ''; }, 4000);
                 }
             } catch (err) {
-                if (feedbackEl) feedbackEl.textContent = `Gagal menghapus: ${err.message}`;
+                if (feedbackEl) {
+                    feedbackEl.className = 'text-[11px] text-rose-400 font-semibold';
+                    feedbackEl.textContent = `Gagal menghapus: ${err.message}`;
+                }
             } finally {
                 inFlightPortalDeleteIds.delete(cleanId);
             }
@@ -1186,12 +1218,15 @@
 
         function renderAdminScheduleCards() {
             const grid = document.getElementById('adminScheduleCardsGrid');
-            if (!grid) return;
+            if (!grid || !adminScheduleControlSection) return;
 
             if (!isAdminAuthenticated()) {
+                adminScheduleControlSection.classList.add('hidden');
                 grid.innerHTML = '';
                 return;
             }
+
+            adminScheduleControlSection.classList.remove('hidden');
 
             if (!schedules.length) {
                 grid.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-900/60 border border-dashed border-slate-800 rounded-xl p-3 text-center">Belum ada agenda voting tersedia.</div>`;
@@ -1210,7 +1245,7 @@
                 const encodedId = encodeURIComponent(String(item.id));
 
                 return `
-                    <div class="bg-cybercard border border-slate-800 hover:border-purple-500/40 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                    <div class="bg-slate-950/90 border border-slate-800 hover:border-purple-500/40 rounded-xl p-3.5 flex flex-col justify-between gap-3">
                         <div class="space-y-1">
                             <div class="flex items-start justify-between gap-2">
                                 <h4 class="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-2">${escapeHtml(item.title)}</h4>
@@ -1275,6 +1310,9 @@
                 renderAdminScheduleCards();
             } else {
                 adminNavBar.classList.add('hidden');
+                if (adminScheduleControlSection) {
+                    adminScheduleControlSection.classList.add('hidden');
+                }
                 openBtn.textContent = t('nav_admin_panel');
                 openBtn.className = 'px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition';
             }
