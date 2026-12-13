@@ -48,7 +48,7 @@
                 <div>
                     <h1 class="text-lg sm:text-xl font-extrabold text-white">Registrasi Akun Peserta Voting</h1>
                     <p class="text-xs text-slate-400 mt-1">
-                        Data pendaftaran otomatis tercatat ke tabel Daftar Peserta dan langsung aktif digunakan untuk login di Bilik Suara.
+                        Data pendaftaran tercatat ke tabel Daftar Peserta dan langsung aktif digunakan untuk login di Bilik Suara.
                     </p>
                 </div>
                 <button type="button" id="bindPiUsernameBtn"
@@ -127,60 +127,158 @@
     </main>
 
     <script type="module">
-        import { supabase, sha256Hex, setVoterSession, loginWithPiSdk, waitForPiSdk } from './js/config.js';
+        import {
+            supabase,
+            isSupabaseConfigured,
+            sha256Hex,
+            setVoterSession,
+            loginWithPiSdk,
+            waitForPiSdk,
+            subscribeTableChanges
+        } from './js/config.js';
 
+        const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
         let piUid = null;
         let isSubmitting = false;
+        let isSyncingQueue = false;
 
         const form = document.getElementById('registerParticipantForm');
         const feedback = document.getElementById('regFeedback');
         const submitBtn = document.getElementById('submitRegBtn');
+        const bindPiBtn = document.getElementById('bindPiUsernameBtn');
 
         function normalizeGarudaCode(raw) {
             const clean = String(raw || '').trim().toUpperCase();
             const isDelegator = clean.startsWith('D#') || clean.startsWith('D');
-            const m = clean.match(/\d+/);
-            if (!m) return { code: clean, num: null, isDelegator };
-            const num = parseInt(m[0], 10);
-            if (!Number.isInteger(num) || num < 1 || num > 1000) return { code: clean, num: null, isDelegator };
+            const match = clean.match(/\d+/);
+            if (!match) return { code: clean, num: null, isDelegator };
+            const num = parseInt(match[0], 10);
+            if (!Number.isInteger(num) || num < 1 || num > 1000) {
+                return { code: clean, num: null, isDelegator };
+            }
             return { code: isDelegator ? `D#${num}` : `#${num}`, num, isDelegator };
         }
 
-        async function checkRegistrationGate() {
-            const { data } = await supabase
-                .from('app_settings')
-                .select('setting_value')
-                .eq('setting_key', 'registration_enabled')
-                .maybeSingle();
+        function setFeedbackMessage(type, text) {
+            const colorMap = {
+                error: 'text-xs text-rose-400 font-semibold',
+                success: 'text-xs text-emerald-400 font-bold',
+                info: 'text-xs text-cyan-300',
+                warn: 'text-xs text-amber-300 font-semibold'
+            };
+            feedback.className = colorMap[type] || colorMap.info;
+            feedback.textContent = text;
+        }
 
-            if (data && data.setting_value === false) {
-                document.getElementById('registrationClosedBanner').classList.remove('hidden');
-                document.getElementById('registrationCard').classList.add('opacity-50', 'pointer-events-none');
+        function readPendingRegistrations() {
+            try {
+                const raw = localStorage.getItem(PENDING_REG_QUEUE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
             }
         }
 
-        document.getElementById('bindPiUsernameBtn').addEventListener('click', async () => {
-            const btn = document.getElementById('bindPiUsernameBtn');
-            btn.disabled = true;
-            btn.textContent = 'Menghubungkan Pi...';
+        function writePendingRegistrations(list) {
+            try {
+                localStorage.setItem(PENDING_REG_QUEUE_KEY, JSON.stringify(list));
+            } catch {
+                // Ignore storage quota issues
+            }
+        }
+
+        function enqueuePendingRegistration(payload) {
+            const queue = readPendingRegistrations();
+            const exists = queue.some(
+                (item) =>
+                    String(item.member_code || '').toUpperCase() === String(payload.member_code || '').toUpperCase() ||
+                    String(item.username || '').toLowerCase() === String(payload.username || '').toLowerCase()
+            );
+            if (!exists) {
+                queue.push({ ...payload, queued_at: new Date().toISOString() });
+                writePendingRegistrations(queue);
+            }
+        }
+
+        async function flushPendingRegistrations() {
+            if (!isSupabaseConfigured || isSyncingQueue || navigator.onLine === false) return;
+            const queue = readPendingRegistrations();
+            if (!queue.length) return;
+
+            isSyncingQueue = true;
+            try {
+                const remaining = [];
+                for (const item of queue) {
+                    const cleanPayload = { ...item };
+                    delete cleanPayload.queued_at;
+                    const { error } = await supabase
+                        .from('members')
+                        .upsert([cleanPayload], { onConflict: 'member_code', ignoreDuplicates: true });
+                    if (error && !/fetch/i.test(error.message || '')) {
+                        // Keep only if not a duplicate key error
+                        if (error.code !== '23505') remaining.push(item);
+                    } else if (error) {
+                        remaining.push(item);
+                    }
+                }
+                writePendingRegistrations(remaining);
+            } catch {
+                // Keep queued for next network cycle
+            } finally {
+                isSyncingQueue = false;
+            }
+        }
+
+        function applyRegistrationGateState(isEnabled) {
+            const banner = document.getElementById('registrationClosedBanner');
+            const card = document.getElementById('registrationCard');
+            if (isEnabled === false) {
+                banner.classList.remove('hidden');
+                card.classList.add('opacity-50', 'pointer-events-none');
+            } else {
+                banner.classList.add('hidden');
+                card.classList.remove('opacity-50', 'pointer-events-none');
+            }
+        }
+
+        async function checkRegistrationGate() {
+            if (!isSupabaseConfigured) return;
+            try {
+                const { data, error } = await supabase
+                    .from('app_settings')
+                    .select('setting_value')
+                    .eq('setting_key', 'registration_enabled')
+                    .maybeSingle();
+                if (!error && data) {
+                    const val = data.setting_value;
+                    const enabled = typeof val === 'boolean' ? val : String(val).toLowerCase() !== 'false';
+                    applyRegistrationGateState(enabled);
+                }
+            } catch {
+                // Keep default open if transient network error occurs
+            }
+        }
+
+        async function handleBindPiUsername() {
+            bindPiBtn.disabled = true;
+            bindPiBtn.textContent = 'Menghubungkan Pi...';
             try {
                 const res = await loginWithPiSdk(['username', 'payments']);
                 if (!res.ok || !res.piUser) {
-                    feedback.className = 'text-xs text-rose-400';
-                    feedback.textContent = res.reason || 'Gagal menghubungkan akun Pi.';
+                    setFeedbackMessage('error', res.reason || 'Gagal menghubungkan akun Pi.');
                     return;
                 }
                 piUid = res.piUser.uid || null;
                 document.getElementById('regUsername').value = res.piUser.username;
-                feedback.className = 'text-xs text-emerald-400';
-                feedback.textContent = `Username Pi @${res.piUser.username} berhasil terhubung.`;
+                setFeedbackMessage('success', `Username Pi @${res.piUser.username} berhasil terhubung.`);
             } finally {
-                btn.disabled = false;
-                btn.textContent = 'Ambil Username Pi SDK';
+                bindPiBtn.disabled = false;
+                bindPiBtn.textContent = 'Ambil Username Pi SDK';
             }
-        });
+        }
 
-        form.addEventListener('submit', async (e) => {
+        async function handleRegistrationSubmit(e) {
             e.preventDefault();
             if (isSubmitting) return;
 
@@ -195,13 +293,15 @@
             const passConfirm = document.getElementById('regPasswordConfirm').value.trim();
 
             if (!username || !parsedCode.code || !fullName || !wallet || pass.length < 4) {
-                feedback.className = 'text-xs text-rose-400';
-                feedback.textContent = 'Harap lengkapi seluruh kolom wajib (*).';
+                setFeedbackMessage('error', 'Harap lengkapi seluruh kolom wajib (*).');
+                return;
+            }
+            if (parsedCode.num === null) {
+                setFeedbackMessage('error', 'Kode Garuda harus berada pada rentang #1–#1000 atau D#1–D#1000.');
                 return;
             }
             if (pass !== passConfirm) {
-                feedback.className = 'text-xs text-rose-400';
-                feedback.textContent = 'Konfirmasi password tidak cocok.';
+                setFeedbackMessage('error', 'Konfirmasi password tidak cocok.');
                 return;
             }
 
@@ -210,8 +310,8 @@
             submitBtn.textContent = 'Mendaftarkan & Menyinkronkan...';
 
             try {
-                const password_hash = await sha256Hex(pass);
-                const nft_hashes = rawHashes
+                const passwordHash = await sha256Hex(pass);
+                const nftHashes = rawHashes
                     ? rawHashes.split(',').map((h) => h.trim()).filter(Boolean)
                     : [];
 
@@ -225,11 +325,22 @@
                     chapter,
                     governance_role: role,
                     voter_category: parsedCode.isDelegator ? 'DELEGATOR' : 'REGULAR',
-                    nft_hashes,
+                    nft_hashes: nftHashes,
                     wallet_address: wallet,
-                    password_hash,
+                    password_hash: passwordHash,
                     status: 'ACTIVE'
                 };
+
+                if (!isSupabaseConfigured) {
+                    const localRecord = { ...payload, id: `local-${Date.now()}` };
+                    enqueuePendingRegistration(payload);
+                    setVoterSession(localRecord, piUid ? { uid: piUid, username } : null);
+                    setFeedbackMessage(
+                        'warn',
+                        'Konfigurasi Supabase belum diisi pada js/config.js. Sesi lokal tersimpan; lengkapi SUPABASE_URL & SUPABASE_ANON_KEY agar tersimpan ke server.'
+                    );
+                    return;
+                }
 
                 const { data: insertedMember, error } = await supabase
                     .from('members')
@@ -238,30 +349,87 @@
                     .single();
 
                 if (error) {
-                    feedback.className = 'text-xs text-rose-400';
-                    feedback.textContent = error.code === '23505'
-                        ? `Username @${username} atau Kode Garuda ${parsedCode.code} sudah terdaftar.`
-                        : `Gagal mendaftar: ${error.message}`;
+                    const isNetworkFetchFailure =
+                        /failed to fetch|networkerror|load failed/i.test(error.message || '') ||
+                        navigator.onLine === false;
+
+                    if (isNetworkFetchFailure) {
+                        const localRecord = { ...payload, id: `local-${Date.now()}` };
+                        enqueuePendingRegistration(payload);
+                        setVoterSession(localRecord, piUid ? { uid: piUid, username } : null);
+                        setFeedbackMessage(
+                            'warn',
+                            'Koneksi ke server terputus (Failed to fetch). Data disimpan sementara dan akan dikirim ulang saat jaringan kembali normal.'
+                        );
+                        return;
+                    }
+
+                    setFeedbackMessage(
+                        'error',
+                        error.code === '23505'
+                            ? `Username @${username} atau Kode Garuda ${parsedCode.code} sudah terdaftar.`
+                            : `Gagal mendaftar: ${error.message}`
+                    );
                     return;
                 }
 
-                // Simpan sesi aktif & arahkan otomatis ke Bilik Suara (index.html)
+                await flushPendingRegistrations();
                 setVoterSession(insertedMember, piUid ? { uid: piUid, username } : null);
-                feedback.className = 'text-xs text-emerald-400 font-bold';
-                feedback.textContent = `Pendaftaran berhasil! Akun @${username} (${parsedCode.code}) tercatat di Daftar Peserta. Mengalihkan ke Bilik Suara...`;
+                setFeedbackMessage(
+                    'success',
+                    `Pendaftaran berhasil! Akun @${username} (${parsedCode.code}) tercatat di Daftar Peserta. Mengalihkan ke Bilik Suara...`
+                );
 
                 setTimeout(() => {
                     window.location.href = 'index.html';
-                }, 1100);
+                }, 900);
+            } catch (err) {
+                const msg = err?.message || 'Terjadi kesalahan jaringan.';
+                if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+                    setFeedbackMessage(
+                        'error',
+                        'Gagal mendaftar: TypeError: Failed to fetch. Periksa koneksi internet, URL HTTPS halaman, serta nilai SUPABASE_URL & SUPABASE_ANON_KEY di js/config.js.'
+                    );
+                } else {
+                    setFeedbackMessage('error', `Gagal mendaftar: ${msg}`);
+                }
             } finally {
                 isSubmitting = false;
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Daftarkan Akun & Aktifkan Hak Suara';
             }
+        }
+
+        bindPiBtn.addEventListener('click', handleBindPiUsername);
+        form.addEventListener('submit', handleRegistrationSubmit);
+
+        const handleOnline = () => {
+            checkRegistrationGate();
+            flushPendingRegistrations();
+        };
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                checkRegistrationGate();
+                flushPendingRegistrations();
+            }
+        };
+
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('focus', handleOnline);
+        document.addEventListener('visibilitychange', handleVisibility);
+
+        const unsubSettings = subscribeTableChanges('rt-reg-settings', 'app_settings', checkRegistrationGate);
+
+        window.addEventListener('pagehide', () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('focus', handleOnline);
+            document.removeEventListener('visibilitychange', handleVisibility);
+            unsubSettings();
         });
 
         waitForPiSdk(2000);
         checkRegistrationGate();
+        flushPendingRegistrations();
     </script>
 </body>
 </html>
