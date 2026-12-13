@@ -3,8 +3,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // ============================================================================
 // RUNTIME & SUPABASE CONFIGURATION
 // ============================================================================
-const DEFAULT_SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const DEFAULT_SUPABASE_URL = 'https://nvjimdkswoxvlnlapibw.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable__vaGe8raiv10gzz-rjPAag_LOXx7WK4';
 
 export const DEFAULT_TELEGRAM_CHAT_ID = '-1005689076284';
 export const DEFAULT_TELEGRAM_THREAD_ID = 5;
