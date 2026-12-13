@@ -136,7 +136,7 @@
                 Memuat narasi pembukaan berita acara...
             </p>
 
-            <!-- Identitas Pengaju Voting (Data Informatif Pemrakarsa, Tanpa Kolom Tanda Tangan) -->
+            <!-- Identitas Pengaju Voting -->
             <div id="baProposerCard" class="avoid-break print-card-bg bg-slate-950/70 border border-slate-800 rounded-xl p-4 sm:p-5 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
                     <h2 id="secProposerTitle" class="print-dark-text text-xs font-extrabold uppercase tracking-wider text-amber-300">
@@ -207,7 +207,7 @@
                 </div>
             </div>
 
-            <!-- Pernyataan, Pengesahan & Tata Letak 3 Tanda Tangan (Piramida Terbalik Sesuai Contoh) -->
+            <!-- Pernyataan, Pengesahan & Tata Letak 3 Tanda Tangan (Posisi Kiri-Kanan Atas Ditukar) -->
             <div class="avoid-break space-y-5 pt-2">
                 <h2 id="secClosingTitle" class="print-dark-text text-xs sm:text-sm font-extrabold uppercase tracking-wider text-cyan-300">
                     V. PERNYATAAN &amp; PENGESAHAN
@@ -216,39 +216,39 @@
                     Pelaksanaan pemungutan suara berbasis DApps Pi Browser ini telah berjalan dengan transparan, jujur, dan sesuai dengan mekanisme sistem jaringan Pi Network tanpa adanya intervensi atau manipulasi data. Demikian Berita Acara Pelaporan Hasil Voting ini dibuat dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.
                 </p>
 
-                <!-- Struktur Tepat 3 Tanda Tangan (Tanpa Pemrakarsa/Pengaju Voting):
-                     - Baris Atas Kiri  : Verifikator / Saksi Pelaksanaan (Siti Maimunah#)
-                     - Baris Atas Kanan : Tempat & Tanggal Penetapan + Pelaksana Teknis / Penanggung Jawab Vote (MUHAMAT EFENDI#956)
+                <!-- Struktur Tepat 3 Tanda Tangan (Posisi Kiri Atas & Kanan Atas Ditukar):
+                     - Baris Atas Kiri  : Pelaksana Teknis / Penanggung Jawab Vote (MUHAMAT EFENDI#956)
+                     - Baris Atas Kanan : Tempat & Tanggal Penetapan + Verifikator / Saksi Pelaksanaan (Siti Maimunah#)
                      - Baris Tengah Bawah: Mengetahui dan Menyetujui, Direksi ICP2E-G (Fornasky#999) -->
                 <div class="pt-4 space-y-10 text-xs sm:text-sm">
                     <!-- Baris 1: Kiri Atas & Kanan Atas (Selalu 2 Kolom Sejajar di Mobile, Print, dan PDF) -->
                     <div class="grid grid-cols-2 gap-4 sm:gap-8 items-end">
-                        <!-- Kiri Atas: Saksi Pelaksanaan -->
+                        <!-- Kiri Atas (Ditukar dari Kanan Atas): Penanggung Jawab Vote -->
                         <div class="text-center flex flex-col justify-between min-h-[145px] p-2">
                             <div class="space-y-0.5">
                                 <div class="invisible text-[11px] sm:text-xs select-none" aria-hidden="true">-</div>
-                                <div id="signLeftWitnessHeader" class="print-muted-text text-slate-400">Verifikator,</div>
-                                <div id="signLeftWitnessRole" class="print-dark-text font-bold text-white">Saksi Pelaksanaan</div>
+                                <div id="signLeftLeadHeader" class="print-muted-text text-slate-400">Pelaksana Teknis,</div>
+                                <div id="signLeftLeadRole" class="print-dark-text font-bold text-white">Penanggung Jawab Vote</div>
                             </div>
                             <div class="pt-14">
-                                <div id="signLeftWitnessName" class="print-dark-text font-extrabold text-slate-100 border-t border-slate-500 inline-block px-4 sm:px-8 pt-1.5">
-                                    Siti Maimunah#
+                                <div id="signLeftLeadName" class="print-dark-text font-extrabold text-slate-100 border-t border-slate-500 inline-block px-4 sm:px-8 pt-1.5">
+                                    MUHAMAT EFENDI#956
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Kanan Atas: Tempat/Tanggal Penetapan & Penanggung Jawab Vote -->
+                        <!-- Kanan Atas (Ditukar dari Kiri Atas): Tempat/Tanggal Penetapan & Saksi Pelaksanaan -->
                         <div class="text-center flex flex-col justify-between min-h-[145px] p-2">
                             <div class="space-y-0.5">
                                 <div id="baSignPlaceDate" class="print-dark-text text-[11px] sm:text-xs font-semibold text-slate-200">
                                     Ditetapkan di: Indonesia, -
                                 </div>
-                                <div id="signRightLeadHeader" class="print-muted-text text-slate-400">Pelaksana Teknis,</div>
-                                <div id="signRightLeadRole" class="print-dark-text font-bold text-white">Penanggung Jawab Vote</div>
+                                <div id="signRightWitnessHeader" class="print-muted-text text-slate-400">Verifikator,</div>
+                                <div id="signRightWitnessRole" class="print-dark-text font-bold text-white">Saksi Pelaksanaan</div>
                             </div>
                             <div class="pt-14">
-                                <div id="signRightLeadName" class="print-dark-text font-extrabold text-slate-100 border-t border-slate-500 inline-block px-4 sm:px-8 pt-1.5">
-                                    MUHAMAT EFENDI#956
+                                <div id="signRightWitnessName" class="print-dark-text font-extrabold text-slate-100 border-t border-slate-500 inline-block px-4 sm:px-8 pt-1.5">
+                                    Siti Maimunah#
                                 </div>
                             </div>
                         </div>
@@ -342,10 +342,10 @@
                 emptyVotes: 'Belum ada suara masuk pada jadwal voting ini.',
                 linkCopied: 'Tautan berita acara berhasil disalin ke clipboard.',
                 pdfDownloaded: 'Berkas PDF Berita Acara berhasil diunduh.',
-                signLeftWitnessHeader: 'Verifikator,',
-                signLeftWitnessRole: 'Saksi Pelaksanaan',
-                signRightLeadHeader: 'Pelaksana Teknis,',
-                signRightLeadRole: 'Penanggung Jawab Vote',
+                signLeftLeadHeader: 'Pelaksana Teknis,',
+                signLeftLeadRole: 'Penanggung Jawab Vote',
+                signRightWitnessHeader: 'Verifikator,',
+                signRightWitnessRole: 'Saksi Pelaksanaan',
                 signCenterHeader: 'Mengetahui dan Menyetujui,',
                 secAttachmentsTitle: 'Lampiran Pendukung (Wajib Dilampirkan):',
                 attachments: [
@@ -380,10 +380,10 @@
                 emptyVotes: 'No votes have been recorded for this schedule yet.',
                 linkCopied: 'Minutes share link copied to clipboard.',
                 pdfDownloaded: 'Official Minutes PDF downloaded.',
-                signLeftWitnessHeader: 'Verifier,',
-                signLeftWitnessRole: 'Execution Witness',
-                signRightLeadHeader: 'Technical Lead,',
-                signRightLeadRole: 'Vote Person in Charge',
+                signLeftLeadHeader: 'Technical Lead,',
+                signLeftLeadRole: 'Vote Person in Charge',
+                signRightWitnessHeader: 'Verifier,',
+                signRightWitnessRole: 'Execution Witness',
                 signCenterHeader: 'Acknowledged and Approved by,',
                 secAttachmentsTitle: 'Supporting Attachments (Mandatory):',
                 attachments: [
@@ -432,10 +432,10 @@
             document.getElementById('labelDownloadPdf').textContent = d.downloadPdf;
             document.getElementById('labelPrintBtn').textContent = d.printBtn;
             document.getElementById('baClosingText').textContent = d.closingText;
-            document.getElementById('signLeftWitnessHeader').textContent = d.signLeftWitnessHeader;
-            document.getElementById('signLeftWitnessRole').textContent = d.signLeftWitnessRole;
-            document.getElementById('signRightLeadHeader').textContent = d.signRightLeadHeader;
-            document.getElementById('signRightLeadRole').textContent = d.signRightLeadRole;
+            document.getElementById('signLeftLeadHeader').textContent = d.signLeftLeadHeader;
+            document.getElementById('signLeftLeadRole').textContent = d.signLeftLeadRole;
+            document.getElementById('signRightWitnessHeader').textContent = d.signRightWitnessHeader;
+            document.getElementById('signRightWitnessRole').textContent = d.signRightWitnessRole;
             document.getElementById('signCenterHeader').textContent = d.signCenterHeader;
             document.getElementById('secAttachmentsTitle').textContent = d.secAttachmentsTitle;
             document.getElementById('baAttachmentsList').innerHTML = d.attachments
@@ -589,12 +589,12 @@
                 <div class="sm:col-span-2"><strong>${currentLang === 'en' ? 'Proposer Pi Wallet Address' : 'Pi Wallet Address Pengaju'}:</strong> <span class="font-mono break-all">${escapeHtml(proposer.walletAddress)}</span></div>
             `;
 
-            // Pengaturan Tepat 3 Tanda Tangan Sesuai Gambar Contoh:
-            // 1. Kiri Atas: Saksi Pelaksanaan (Siti Maimunah#)
-            document.getElementById('signLeftWitnessName').textContent = activeSchedule.witness_name || OFFICIAL_SIGNATORIES.witnessName;
+            // Pengaturan Tepat 3 Tanda Tangan (Posisi Kiri Atas & Kanan Atas Ditukar):
+            // 1. Kiri Atas: Penanggung Jawab Vote (MUHAMAT EFENDI#956)
+            document.getElementById('signLeftLeadName').textContent = activeSchedule.vote_lead_name || OFFICIAL_SIGNATORIES.voteLeadName;
 
-            // 2. Kanan Atas: Penanggung Jawab Vote (MUHAMAT EFENDI#956)
-            document.getElementById('signRightLeadName').textContent = activeSchedule.vote_lead_name || OFFICIAL_SIGNATORIES.voteLeadName;
+            // 2. Kanan Atas: Saksi Pelaksanaan (Siti Maimunah#)
+            document.getElementById('signRightWitnessName').textContent = activeSchedule.witness_name || OFFICIAL_SIGNATORIES.witnessName;
 
             // 3. Tengah Agak ke Bawah: Direksi ICP2E-G (Fornasky#999)
             document.getElementById('signCenterRole').textContent = activeSchedule.director_title || OFFICIAL_SIGNATORIES.directorTitle;
@@ -740,8 +740,8 @@
                 `Agenda: ${activeSchedule.title}`,
                 `Pemrakarsa / Pengaju: ${proposer.name} (${proposer.organization})`,
                 `Total Suara Sah: ${voteLogs.length} Suara`,
-                `Saksi Pelaksanaan: ${OFFICIAL_SIGNATORIES.witnessName}`,
                 `Penanggung Jawab Vote: ${OFFICIAL_SIGNATORIES.voteLeadName}`,
+                `Saksi Pelaksanaan: ${OFFICIAL_SIGNATORIES.witnessName}`,
                 `Mengetahui & Menyetujui: ${OFFICIAL_SIGNATORIES.directorTitle} (${OFFICIAL_SIGNATORIES.directorName})`
             ].join('\n');
             await navigator.clipboard.writeText(summaryText);
