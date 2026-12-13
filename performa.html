@@ -1,77 +1,319 @@
--- 1. Pastikan setting_value mendukung boolean/jsonb secara aman
-DO $$
-DECLARE
-    col_type text;
-BEGIN
-    SELECT data_type INTO col_type
-    FROM information_schema.columns
-    WHERE table_schema = 'public'
-      AND table_name = 'app_settings'
-      AND column_name = 'setting_value';
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Performa Kumulatif Peserta - Global Vote Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
+    <header class="sticky top-0 z-30 bg-cybercard/95 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-emerald-300">PERFORMA KUMULATIF PESERTA</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">REAL-TIME LEDGER</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <a href="anggota.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Daftar Anggota</a>
+                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200">Partisipasi</a>
+                <a href="kesimpulan.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200">Kesimpulan</a>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200">Portal Utama</a>
+            </div>
+        </div>
+    </header>
 
-    IF col_type = 'boolean' THEN
-        INSERT INTO public.app_settings (setting_key, setting_value, updated_by)
-        VALUES ('registration_enabled', true, 'system')
-        ON CONFLICT (setting_key) DO NOTHING;
-    ELSE
-        INSERT INTO public.app_settings (setting_key, setting_value, updated_by)
-        VALUES ('registration_enabled', 'true'::jsonb, 'system')
-        ON CONFLICT (setting_key) DO NOTHING;
-    END IF;
-END $$;
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <!-- Kartu Ringkasan Ekosistem Kumulatif -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
+                <div class="text-xs text-slate-400">Total Agenda Voting</div>
+                <div id="perfTotalSchedules" class="text-2xl font-extrabold text-cyan-300 mt-1">0</div>
+            </div>
+            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
+                <div class="text-xs text-slate-400">Peserta Terdaftar</div>
+                <div id="perfTotalMembers" class="text-2xl font-extrabold text-white mt-1">0</div>
+            </div>
+            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
+                <div class="text-xs text-slate-400">Total Suara Kumulatif</div>
+                <div id="perfTotalVotes" class="text-2xl font-extrabold text-purple-300 mt-1">0</div>
+            </div>
+            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
+                <div class="text-xs text-slate-400">Akumulasi Reward Pi</div>
+                <div id="perfTotalPi" class="text-2xl font-extrabold text-emerald-300 mt-1">0 Pi</div>
+            </div>
+        </section>
 
--- 2. View kumulatif performa peserta
-CREATE OR REPLACE VIEW public.member_performance_summary AS
-SELECT
-    m.id AS member_id,
-    m.member_code,
-    COALESCE(m.username, m.pi_username, '-') AS username,
-    m.full_name,
-    m.chapter,
-    m.governance_role,
-    m.status,
-    COUNT(v.id)::INTEGER AS total_participations,
-    COALESCE(SUM(CASE WHEN v.main_choice = 'AGREE' THEN 1 ELSE 0 END), 0)::INTEGER AS total_agree,
-    COALESCE(SUM(CASE WHEN v.main_choice = 'NEUTRAL' THEN 1 ELSE 0 END), 0)::INTEGER AS total_neutral,
-    COALESCE(SUM(CASE WHEN v.main_choice = 'DISAGREE' THEN 1 ELSE 0 END), 0)::INTEGER AS total_disagree,
-    COALESCE(SUM(v.weight_score), 0)::INTEGER AS cumulative_score,
-    COALESCE(ROUND(AVG(v.weight_score)::numeric, 2), 0) AS average_score,
-    COALESCE(ROUND(AVG(v.intensity_level)::numeric, 2), 0) AS average_intensity,
-    COALESCE(SUM(CASE WHEN v.is_rewarded THEN s.reward_amount ELSE 0 END), 0)::NUMERIC(14,4) AS total_reward_pi,
-    MAX(v.voted_at) AS last_voted_at,
-    (
-        SELECT s2.title
-        FROM public.votes v2
-        JOIN public.voting_schedules s2 ON s2.id = v2.schedule_id
-        WHERE v2.member_id = m.id
-        ORDER BY v2.voted_at DESC
-        LIMIT 1
-    ) AS last_event_title,
-    (
-        SELECT v3.main_choice
-        FROM public.votes v3
-        WHERE v3.member_id = m.id
-        ORDER BY v3.voted_at DESC
-        LIMIT 1
-    ) AS last_choice
-FROM public.members m
-LEFT JOIN public.votes v ON v.member_id = m.id
-LEFT JOIN public.voting_schedules s ON s.id = v.schedule_id
-GROUP BY m.id, m.member_code, m.username, m.pi_username, m.full_name, m.chapter, m.governance_role, m.status;
+        <!-- Sorotan Performa Peserta yang Sedang Login (Jika Ada) -->
+        <section id="myPerformanceHighlight" class="hidden bg-gradient-to-r from-cyan-950/60 via-slate-900 to-purple-950/60 border border-cyan-500/40 rounded-2xl p-5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                    Performa Kumulatif Terakhir Anda (<span id="myPerfUserLabel" class="font-mono text-white">-</span>)
+                </div>
+                <span id="myPerfTierBadge" class="px-3 py-0.5 rounded-full text-xs font-mono font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">-</span>
+            </div>
+            <p id="myPerfSummaryText" class="text-xs sm:text-sm text-slate-200"></p>
+        </section>
 
--- 3. Indexes
-CREATE INDEX IF NOT EXISTS idx_votes_schedule_id ON public.votes(schedule_id);
-CREATE INDEX IF NOT EXISTS idx_votes_member_id ON public.votes(member_id);
-CREATE INDEX IF NOT EXISTS idx_materials_schedule_id ON public.schedule_materials(schedule_id);
-CREATE INDEX IF NOT EXISTS idx_proposals_status ON public.voting_proposals(approval_status);
+        <!-- Tabel Peringkat & Riwayat Kumulatif Seluruh Peserta -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-white">Rekapitulasi Performa Terakhir & Kumulatif Peserta</h1>
+                    <p class="text-xs text-slate-400">
+                        Setiap suara baru otomatis diakumulasikan dengan seluruh riwayat partisipasi, bobot keputusan, dan reward Pi sebelumnya.
+                    </p>
+                </div>
+                <input id="perfSearchInput" type="search" placeholder="Cari kode (#999), username, tier, atau nama..."
+                    class="w-full sm:w-72 rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-xs text-white" />
+            </div>
 
--- 4. Realtime publication (aman bila tabel sudah terdaftar)
-DO $$
-BEGIN
-    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.members; EXCEPTION WHEN OTHERS THEN NULL; END;
-    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.voting_proposals; EXCEPTION WHEN OTHERS THEN NULL; END;
-    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.voting_schedules; EXCEPTION WHEN OTHERS THEN NULL; END;
-    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.schedule_materials; EXCEPTION WHEN OTHERS THEN NULL; END;
-    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.votes; EXCEPTION WHEN OTHERS THEN NULL; END;
-    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings; EXCEPTION WHEN OTHERS THEN NULL; END;
-END $$;
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-xs sm:text-sm">
+                    <thead class="bg-slate-950 text-cyan-300 border-b border-slate-800">
+                        <tr>
+                            <th class="py-3 px-3">Rank</th>
+                            <th class="py-3 px-3">Kode & Tier</th>
+                            <th class="py-3 px-3">Username & Nama</th>
+                            <th class="py-3 px-3">Kehadiran Voting</th>
+                            <th class="py-3 px-3">Distribusi Pilihan</th>
+                            <th class="py-3 px-3">Skor Kumulatif</th>
+                            <th class="py-3 px-3">Indeks Performa</th>
+                            <th class="py-3 px-3">Reward Kumulatif (Pi)</th>
+                            <th class="py-3 px-3">Voting Terakhir</th>
+                        </tr>
+                    </thead>
+                    <tbody id="performanceTableBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { supabase, escapeHtml, getVoterSession, subscribeTableChanges } from './js/config.js';
+
+        let performanceRows = [];
+        let schedulesMap = new Map();
+
+        const tableBody = document.getElementById('performanceTableBody');
+        const searchInput = document.getElementById('perfSearchInput');
+
+        function getTierBadgeHtml(tier) {
+            const t = String(tier || 'BRONZE').toUpperCase();
+            const styles = {
+                DIAMOND: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
+                PLATINUM: 'bg-purple-500/20 text-purple-200 border-purple-400/50',
+                GOLD: 'bg-amber-500/20 text-amber-200 border-amber-400/50',
+                SILVER: 'bg-slate-400/20 text-slate-200 border-slate-400/40',
+                BRONZE: 'bg-orange-900/30 text-orange-300 border-orange-600/40'
+            };
+            return `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold border ${styles[t] || styles.BRONZE}">${escapeHtml(t)}</span>`;
+        }
+
+        function renderPerformanceTable() {
+            const q = searchInput.value.trim().toLowerCase();
+            const filtered = q
+                ? performanceRows.filter((r) =>
+                    r.member_code.toLowerCase().includes(q) ||
+                    r.username.toLowerCase().includes(q) ||
+                    r.full_name.toLowerCase().includes(q) ||
+                    r.tier_badge.toLowerCase().includes(q)
+                )
+                : performanceRows;
+
+            if (!filtered.length) {
+                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada data performa peserta.</td></tr>`;
+                return;
+            }
+
+            tableBody.innerHTML = filtered.map((r, idx) => {
+                const lastSchedTitle = r.last_voted_schedule_id
+                    ? (schedulesMap.get(String(r.last_voted_schedule_id))?.title || 'Agenda Voting')
+                    : 'Belum berpartisipasi';
+                const lastTime = r.last_voted_at
+                    ? new Date(r.last_voted_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })
+                    : '-';
+
+                return `
+                    <tr class="hover:bg-slate-800/40 align-middle">
+                        <td class="py-2.5 px-3 font-mono font-bold text-slate-300">#${idx + 1}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <div class="font-mono font-extrabold text-cyan-300">${escapeHtml(r.member_code)}</div>
+                            <div class="mt-0.5">${getTierBadgeHtml(r.tier_badge)}</div>
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <div class="font-mono text-xs text-amber-300">@${escapeHtml(r.username || '-')}</div>
+                            <div class="font-semibold text-white">${escapeHtml(r.full_name)}</div>
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <div class="font-mono font-bold text-white">${r.total_votes_cast} / ${r.total_schedules_available} Acara</div>
+                            <div class="text-[11px] text-emerald-400 font-semibold">${r.participation_rate_pct}% Kehadiran</div>
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-xs whitespace-nowrap">
+                            <span class="text-emerald-300">A:${r.agree_votes}</span> •
+                            <span class="text-amber-300">N:${r.neutral_votes}</span> •
+                            <span class="text-rose-300">D:${r.disagree_votes}</span>
+                        </td>
+                        <td class="py-2.5 px-3 font-mono font-bold ${r.cumulative_weight_score >= 0 ? 'text-cyan-300' : 'text-rose-300'}">
+                            ${r.cumulative_weight_score > 0 ? `+${r.cumulative_weight_score}` : r.cumulative_weight_score}
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <div class="font-mono font-extrabold text-purple-300">${r.performance_index} pts</div>
+                            <div class="text-[10px] text-slate-400">Avg Intensitas: ${r.average_intensity}★</div>
+                        </td>
+                        <td class="py-2.5 px-3 font-mono whitespace-nowrap">
+                            <div class="text-emerald-300 font-bold">${Number(r.total_reward_earned_pi).toFixed(4)} Pi</div>
+                            <div class="text-[10px] text-slate-400">Cair: ${Number(r.total_reward_paid_pi).toFixed(4)} Pi</div>
+                        </td>
+                        <td class="py-2.5 px-3 max-w-[200px]">
+                            <div class="text-xs text-slate-200 truncate" title="${escapeHtml(lastSchedTitle)}">${escapeHtml(lastSchedTitle)}</div>
+                            <div class="text-[10px] font-mono text-slate-400">${escapeHtml(lastTime)}</div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadCumulativePerformance() {
+            const [membersRes, schedRes, votesRes] = await Promise.all([
+                supabase.from('members').select('id, member_code, username, pi_username, full_name, status'),
+                supabase.from('voting_schedules').select('id, title, reward_amount, start_time'),
+                supabase.from('votes').select('id, schedule_id, member_id, main_choice, intensity_level, weight_score, is_rewarded, voted_at').order('voted_at', { ascending: true })
+            ]);
+
+            const membersList = membersRes.data || [];
+            const schedList = schedRes.data || [];
+            const votesList = votesRes.data || [];
+
+            schedulesMap = new Map(schedList.map((s) => [String(s.id), s]));
+            const totalSchedules = schedList.length;
+
+            // Kalkulasi kumulatif real-time langsung dari seluruh histori transaksi voting
+            const votesByMember = new Map();
+            for (const v of votesList) {
+                const key = String(v.member_id);
+                if (!votesByMember.has(key)) votesByMember.set(key, []);
+                votesByMember.get(key).push(v);
+            }
+
+            let globalTotalPi = 0;
+
+            performanceRows = membersList.map((m) => {
+                const userVotes = votesByMember.get(String(m.id)) || [];
+                const votesCast = userVotes.length;
+                const agreeVotes = userVotes.filter((v) => v.main_choice === 'AGREE').length;
+                const neutralVotes = userVotes.filter((v) => v.main_choice === 'NEUTRAL').length;
+                const disagreeVotes = userVotes.filter((v) => v.main_choice === 'DISAGREE').length;
+                const cumulativeScore = userVotes.reduce((sum, v) => sum + Number(v.weight_score || 0), 0);
+                const avgIntensity = votesCast > 0
+                    ? Number((userVotes.reduce((sum, v) => sum + Number(v.intensity_level || 0), 0) / votesCast).toFixed(2))
+                    : 0;
+                const participationPct = totalSchedules > 0
+                    ? Number(((votesCast / totalSchedules) * 100).toFixed(2))
+                    : 0;
+
+                let earnedPi = 0;
+                let paidPi = 0;
+                for (const v of userVotes) {
+                    const sched = schedulesMap.get(String(v.schedule_id));
+                    const rew = Number(sched?.reward_amount || 0);
+                    earnedPi += rew;
+                    if (v.is_rewarded) paidPi += rew;
+                }
+                globalTotalPi += earnedPi;
+
+                const perfIndex = Number((
+                    (totalSchedules > 0 ? (votesCast / totalSchedules) * 60 : 0) +
+                    (avgIntensity * 5) +
+                    Math.min(votesCast * 2.5, 15)
+                ).toFixed(2));
+
+                let tier = 'BRONZE';
+                if (votesCast >= 10 && participationPct >= 80) tier = 'DIAMOND';
+                else if (votesCast >= 5 && participationPct >= 60) tier = 'PLATINUM';
+                else if (votesCast >= 2) tier = 'GOLD';
+                else if (votesCast >= 1) tier = 'SILVER';
+
+                const lastVote = userVotes.length > 0 ? userVotes[userVotes.length - 1] : null;
+
+                return {
+                    member_id: m.id,
+                    member_code: m.member_code || '-',
+                    username: m.username || m.pi_username || '',
+                    full_name: m.full_name || 'Peserta',
+                    total_schedules_available: totalSchedules,
+                    total_votes_cast: votesCast,
+                    agree_votes: agreeVotes,
+                    neutral_votes: neutralVotes,
+                    disagree_votes: disagreeVotes,
+                    cumulative_weight_score: cumulativeScore,
+                    average_intensity: avgIntensity,
+                    participation_rate_pct: participationPct,
+                    total_reward_earned_pi: earnedPi,
+                    total_reward_paid_pi: paidPi,
+                    performance_index: perfIndex,
+                    tier_badge: tier,
+                    last_voted_schedule_id: lastVote?.schedule_id || null,
+                    last_voted_at: lastVote?.voted_at || null
+                };
+            }).sort((a, b) => {
+                if (b.performance_index !== a.performance_index) return b.performance_index - a.performance_index;
+                return b.total_votes_cast - a.total_votes_cast;
+            });
+
+            document.getElementById('perfTotalSchedules').textContent = String(totalSchedules);
+            document.getElementById('perfTotalMembers').textContent = String(membersList.length);
+            document.getElementById('perfTotalVotes').textContent = String(votesList.length);
+            document.getElementById('perfTotalPi').textContent = `${globalTotalPi.toFixed(4)} Pi`;
+
+            // Highlight performa terakhir user yang sedang login
+            const session = getVoterSession();
+            const highlightBox = document.getElementById('myPerformanceHighlight');
+            if (session && session.memberId) {
+                const myData = performanceRows.find((r) => String(r.member_id) === String(session.memberId));
+                if (myData) {
+                    highlightBox.classList.remove('hidden');
+                    document.getElementById('myPerfUserLabel').textContent = `${myData.member_code} (@${myData.username})`;
+                    document.getElementById('myPerfTierBadge').textContent = `${myData.tier_badge} • ${myData.performance_index} PTS`;
+                    document.getElementById('myPerfSummaryText').textContent =
+                        `Total Partisipasi Kumulatif: ${myData.total_votes_cast} dari ${myData.total_schedules_available} acara (${myData.participation_rate_pct}%) | Skor Bersih Kumulatif: ${myData.cumulative_weight_score > 0 ? '+' : ''}${myData.cumulative_weight_score} | Total Akumulasi Reward: ${myData.total_reward_earned_pi.toFixed(4)} Pi.`;
+                }
+            }
+
+            renderPerformanceTable();
+        }
+
+        searchInput.addEventListener('input', renderPerformanceTable);
+
+        const unsubVotes = subscribeTableChanges('rt-perf-votes', 'votes', loadCumulativePerformance);
+        const unsubSched = subscribeTableChanges('rt-perf-sched', 'voting_schedules', loadCumulativePerformance);
+        const unsubMembers = subscribeTableChanges('rt-perf-members', 'members', loadCumulativePerformance);
+
+        window.addEventListener('focus', loadCumulativePerformance);
+        window.addEventListener('beforeunload', () => {
+            window.removeEventListener('focus', loadCumulativePerformance);
+            unsubVotes();
+            unsubSched();
+            unsubMembers();
+        });
+
+        loadCumulativePerformance();
+    </script>
+</body>
+</html>
