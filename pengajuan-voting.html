@@ -107,9 +107,10 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-amber-300 mb-1">Biaya Jasa Pengajuan (Pi) (0 = Gratis)</label>
-                    <input id="propFeePi" type="number" step="0.0001" min="0" value="0"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                    <label class="block text-xs text-amber-300 mb-1">Biaya Jasa Pengajuan (Pi) (Dinonaktifkan Sementara)</label>
+                    <input id="propFeePi" type="number" step="0.0001" min="0" value="0" disabled
+                        class="w-full rounded-xl bg-slate-900/70 border border-slate-800 text-slate-400 cursor-not-allowed px-3.5 py-2.5 text-sm font-mono" />
+                    <p class="text-[11px] text-slate-400 mt-1">Pembayaran Pi sedang dinonaktifkan sementara (0 Pi).</p>
                 </div>
 
                 <div class="sm:col-span-2">
@@ -148,10 +149,28 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white" />
                 </div>
 
+                <!-- Lampiran Gambar -->
                 <div class="sm:col-span-2">
-                    <label class="block text-xs text-cyan-300 mb-1">Unggah Lampiran Gambar / Bukti Pendukung (Opsional)</label>
-                    <input id="propImageFile" type="file" accept="image/jpeg,image/png,image/webp"
+                    <label class="block text-xs text-cyan-300 mb-1">Unggah Lampiran Gambar / Bukti Pendukung (Opsional — Maks. 10 MB)</label>
+                    <input id="propImageFile" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 text-xs text-slate-300 px-2.5 py-2" />
+                    <div id="propImagePreview" class="mt-2 space-y-1 text-xs text-slate-400"></div>
+                </div>
+
+                <!-- Lampiran Video -->
+                <div>
+                    <label class="block text-xs text-purple-300 mb-1">Unggah Lampiran Video (Opsional — Maks. 50 MB)</label>
+                    <input id="propVideoFile" type="file" multiple accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/ogg"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-500/20 file:text-purple-200 text-xs text-slate-300 px-2.5 py-2" />
+                    <div id="propVideoPreview" class="mt-2 space-y-1 text-xs text-slate-400"></div>
+                </div>
+
+                <!-- Lampiran Audio -->
+                <div>
+                    <label class="block text-xs text-emerald-300 mb-1">Unggah Lampiran Audio (Opsional — Maks. 25 MB)</label>
+                    <input id="propAudioFile" type="file" multiple accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,audio/webm"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/20 file:text-emerald-200 text-xs text-slate-300 px-2.5 py-2" />
+                    <div id="propAudioPreview" class="mt-2 space-y-1 text-xs text-slate-400"></div>
                 </div>
 
                 <div class="sm:col-span-2 pt-2 space-y-3">
@@ -168,10 +187,35 @@
     <script type="module">
         import { supabase, getVoterSession, loginWithPiSdk, waitForPiSdk } from './js/config.js';
 
+        // Flag kontrol pembayaran Pi SDK: true = dinonaktifkan sementara, false = aktif kembali
+        const PAYMENT_DISABLED = true;
+
+        const MAX_SIZE_BY_TYPE = {
+            IMAGE: 10 * 1024 * 1024,  // 10 MB
+            VIDEO: 50 * 1024 * 1024,  // 50 MB
+            AUDIO: 25 * 1024 * 1024   // 25 MB
+        };
+
+        const ALLOWED_MIME_BY_TYPE = {
+            IMAGE: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+            VIDEO: ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v', 'video/ogg'],
+            AUDIO: ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/webm']
+        };
+
         let isSubmitting = false;
         const form = document.getElementById('proposalSubmitForm');
         const feedback = document.getElementById('propFeedback');
         const submitBtn = document.getElementById('submitPropBtn');
+        const feeInput = document.getElementById('propFeePi');
+        const imgInput = document.getElementById('propImageFile');
+        const vidInput = document.getElementById('propVideoFile');
+        const audInput = document.getElementById('propAudioFile');
+
+        // Sinkronisasi status input biaya saat pembayaran dinonaktifkan
+        if (PAYMENT_DISABLED && feeInput) {
+            feeInput.value = '0';
+            feeInput.disabled = true;
+        }
 
         // Autofill jika pemilih sudah login
         const activeVoter = getVoterSession();
@@ -181,8 +225,136 @@
             document.getElementById('propWallet').value = activeVoter.walletAddress || '';
         }
 
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB'];
+            const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+            return `${(bytes / Math.pow(1024, idx)).toFixed(2)} ${units[idx]}`;
+        }
+
+        function inferAttachmentType(file) {
+            const mime = (file?.type || '').toLowerCase();
+            const ext = (file?.name || '').split('.').pop()?.toLowerCase() || '';
+
+            if (mime.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
+                return 'IMAGE';
+            }
+            if (mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)) {
+                return 'VIDEO';
+            }
+            if (mime.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'oga'].includes(ext)) {
+                return 'AUDIO';
+            }
+            return null;
+        }
+
+        function validateFile(file, expectedType) {
+            const detectedType = inferAttachmentType(file);
+            if (!detectedType || detectedType !== expectedType) {
+                throw new Error(`Format file "${file.name}" tidak sesuai untuk kategori ${expectedType}.`);
+            }
+            const allowedMimes = ALLOWED_MIME_BY_TYPE[expectedType] || [];
+            if (file.type && allowedMimes.length > 0 && !allowedMimes.includes(file.type.toLowerCase())) {
+                // Izinkan jika ekstensi cocok tetapi MIME generik dari browser/OS tertentu
+                const hasValidExt = detectedType === expectedType;
+                if (!hasValidExt) {
+                    throw new Error(`Tipe MIME "${file.type}" pada file "${file.name}" tidak diizinkan.`);
+                }
+            }
+            const maxBytes = MAX_SIZE_BY_TYPE[expectedType];
+            if (file.size > maxBytes) {
+                throw new Error(`Ukuran file "${file.name}" (${formatBytes(file.size)}) melebihi batas ${formatBytes(maxBytes)}.`);
+            }
+        }
+
+        function renderFilePreview(inputEl, previewEl, expectedType) {
+            if (!inputEl || !previewEl) return;
+            const files = Array.from(inputEl.files || []);
+            if (files.length === 0) {
+                previewEl.innerHTML = '';
+                return;
+            }
+            previewEl.innerHTML = files.map((f) => {
+                const maxBytes = MAX_SIZE_BY_TYPE[expectedType];
+                const isTooLarge = f.size > maxBytes;
+                const colorClass = isTooLarge ? 'text-rose-400' : 'text-slate-300';
+                return `<div class="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 ${colorClass}">
+                    <span class="truncate">[${expectedType}] ${f.name}</span>
+                    <span class="shrink-0 font-mono text-[11px]">${formatBytes(f.size)}${isTooLarge ? ' (Melebihi batas)' : ''}</span>
+                </div>`;
+            }).join('');
+        }
+
+        imgInput?.addEventListener('change', () => {
+            renderFilePreview(imgInput, document.getElementById('propImagePreview'), 'IMAGE');
+        });
+        vidInput?.addEventListener('change', () => {
+            renderFilePreview(vidInput, document.getElementById('propVideoPreview'), 'VIDEO');
+        });
+        audInput?.addEventListener('change', () => {
+            renderFilePreview(audInput, document.getElementById('propAudioPreview'), 'AUDIO');
+        });
+
+        async function uploadAttachmentsForProposal(proposalCode) {
+            const attachments = [];
+            const sources = [
+                { input: imgInput, type: 'IMAGE', folder: 'proposals/images' },
+                { input: vidInput, type: 'VIDEO', folder: 'proposals/videos' },
+                { input: audInput, type: 'AUDIO', folder: 'proposals/audios' }
+            ];
+
+            for (const src of sources) {
+                const files = Array.from(src.input?.files || []);
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    validateFile(file, src.type);
+
+                    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                    const path = `${src.folder}/${proposalCode}-${Date.now()}-${i}-${safeName}`;
+                    const resolvedMime = file.type || (
+                        src.type === 'VIDEO' ? 'video/mp4' :
+                        src.type === 'AUDIO' ? 'audio/mpeg' : 'image/jpeg'
+                    );
+
+                    const { error: upErr } = await supabase.storage
+                        .from('voting-materials')
+                        .upload(path, file, {
+                            contentType: resolvedMime,
+                            upsert: false
+                        });
+
+                    if (upErr) {
+                        throw new Error(`Gagal mengunggah ${src.type.toLowerCase()} "${file.name}": ${upErr.message}`);
+                    }
+
+                    const { data: pub } = supabase.storage
+                        .from('voting-materials')
+                        .getPublicUrl(path);
+
+                    if (pub?.publicUrl) {
+                        attachments.push({
+                            material_type: src.type,
+                            title: file.name,
+                            media_url: pub.publicUrl,
+                            storage_path: path,
+                            mime_type: resolvedMime,
+                            file_size: file.size
+                        });
+                    }
+                }
+            }
+
+            return attachments;
+        }
+
+        // Fungsi pembayaran Pi SDK dipertahankan; akan aktif otomatis jika PAYMENT_DISABLED = false
         function processPiServiceFee(amountPi, memo) {
             return new Promise(async (resolve, reject) => {
+                if (PAYMENT_DISABLED) {
+                    resolve(null);
+                    return;
+                }
+
                 const sdkOk = await waitForPiSdk(2500);
                 if (!sdkOk || !window.Pi || typeof window.Pi.createPayment !== 'function') {
                     reject(new Error('Pi SDK tidak tersedia. Gunakan Pi Browser untuk pembayaran biaya jasa voting.'));
@@ -237,43 +409,30 @@
             if (isSubmitting) return;
 
             const proposalCode = `PROP-${Date.now().toString(36).toUpperCase()}`;
-            const feePi = parseFloat(document.getElementById('propFeePi').value) || 0;
+            const rawFeePi = PAYMENT_DISABLED ? 0 : (parseFloat(feeInput?.value) || 0);
+            const feePi = Number.isFinite(rawFeePi) && rawFeePi > 0 ? rawFeePi : 0;
 
             isSubmitting = true;
             submitBtn.disabled = true;
             submitBtn.textContent = 'Mengirim Pengajuan...';
 
             try {
+                // Validasi awal semua file sebelum proses unggah dimulai
+                Array.from(imgInput?.files || []).forEach((f) => validateFile(f, 'IMAGE'));
+                Array.from(vidInput?.files || []).forEach((f) => validateFile(f, 'VIDEO'));
+                Array.from(audInput?.files || []).forEach((f) => validateFile(f, 'AUDIO'));
+
                 let paymentTxid = null;
-                if (feePi > 0) {
+                if (!PAYMENT_DISABLED && feePi > 0) {
                     feedback.className = 'text-xs text-amber-300';
                     feedback.textContent = `Memproses pembayaran biaya jasa ${feePi} Pi melalui Pi SDK...`;
                     paymentTxid = await processPiServiceFee(feePi, `Biaya Pengajuan ${proposalCode}`);
                 }
 
-                const attachments = [];
-                const imgInput = document.getElementById('propImageFile');
-                if (imgInput.files && imgInput.files[0]) {
-                    const file = imgInput.files[0];
-                    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-                    const path = `proposals/${proposalCode}-${Date.now()}-${safeName}`;
-                    const { error: upErr } = await supabase.storage
-                        .from('voting-materials')
-                        .upload(path, file, { contentType: file.type, upsert: false });
+                feedback.className = 'text-xs text-cyan-300';
+                feedback.textContent = 'Mengunggah lampiran dan menyimpan pengajuan...';
 
-                    if (!upErr) {
-                        const { data: pub } = supabase.storage.from('voting-materials').getPublicUrl(path);
-                        if (pub?.publicUrl) {
-                            attachments.push({
-                                material_type: 'IMAGE',
-                                title: file.name,
-                                media_url: pub.publicUrl,
-                                storage_path: path,
-                                mime_type: file.type
-                            });
-                        }
-                    }
-                }
+                const attachments = await uploadAttachmentsForProposal(proposalCode);
 
                 const payload = {
                     proposal_code: proposalCode,
@@ -290,6 +449,7 @@
                     voting_subject_detail: document.getElementById('propSubject').value.trim(),
                     voting_description: document.getElementById('propDesc').value.trim(),
                     voting_fee_pi: feePi,
+                    payment_status: PAYMENT_DISABLED ? 'DISABLED' : (feePi > 0 ? 'PAID' : 'FREE'),
                     payment_txid: paymentTxid,
                     reference_link: document.getElementById('propLink').value.trim() || null,
                     reference_link_title: document.getElementById('propLinkTitle').value.trim() || null,
@@ -309,11 +469,19 @@
                 }, { onConflict: 'setting_key' });
 
                 form.reset();
+                if (PAYMENT_DISABLED && feeInput) {
+                    feeInput.value = '0';
+                    feeInput.disabled = true;
+                }
+                document.getElementById('propImagePreview').innerHTML = '';
+                document.getElementById('propVideoPreview').innerHTML = '';
+                document.getElementById('propAudioPreview').innerHTML = '';
+
                 feedback.className = 'text-xs text-emerald-400 font-bold';
                 feedback.textContent = `Pengajuan ${proposalCode} berhasil dikirim! Admin akan meninjau dan menjadwalkan voting Anda.`;
             } catch (err) {
                 feedback.className = 'text-xs text-rose-400 font-semibold';
-                feedback.textContent = `Gagal mengirim pengajuan: ${err.message}`;
+                feedback.textContent = `Gagal mengirim pengajuan: ${err?.message || 'Terjadi kesalahan tidak terduga.'}`;
             } finally {
                 isSubmitting = false;
                 submitBtn.disabled = false;
