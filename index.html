@@ -106,16 +106,16 @@
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
                 <a href="jadwal.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-cyan-300 transition">
-                    Jadwal & Materi
+                    Jadwal &amp; Materi
                 </a>
                 <a href="anggota.html" data-i18n="nav_members" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Kelola Anggota
                 </a>
                 <a href="performa.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-emerald-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
-                    Performa & Bonus
+                    Performa &amp; Bonus
                 </a>
                 <a href="partisipasi.html" data-i18n="nav_participation" class="px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-purple-300 transition">
-                    Partisipasi & Pi Pay
+                    Partisipasi &amp; Pi Pay
                 </a>
                 <a href="berita-acara.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Berita Acara
@@ -131,7 +131,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 data-i18n="voter_auth_title" class="text-sm sm:text-base font-bold text-cyan-300">Autentikasi Pemilih</h2>
-                    <p data-i18n="voter_auth_desc" class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) & Password atau Pi Browser untuk membuka hak suara.</p>
+                    <p data-i18n="voter_auth_desc" class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) &amp; Password atau Pi Browser untuk membuka hak suara.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <a id="cardRegisterBtn" href="pendaftaran.html" data-i18n="nav_register_new"
@@ -171,7 +171,7 @@
                 <div class="sm:col-span-4 flex gap-2">
                     <button type="submit" id="voterLoginBtn" data-i18n="btn_login_verify"
                         class="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-cyan-500/20 transition">
-                        Masuk & Verifikasi
+                        Masuk &amp; Verifikasi
                     </button>
                     <button type="button" id="connectPiVoterBtn" data-i18n="btn_pi_login" data-i18n-title="connect_pi"
                         class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold shrink-0"
@@ -226,25 +226,71 @@
             <div id="scheduleTimeMeta" class="text-xs font-mono text-slate-400"></div>
         </section>
 
-        <!-- STEP 2: VOTING MATERIAL -->
+        <!-- STEP 2: VOTING OBJECT & MULTI-PREVIEW (NARRATIVE / LINK / PHOTO / VIDEO / AUDIO) -->
         <section id="materialSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <h2 data-i18n="section_material" class="text-sm sm:text-base font-bold text-purple-300">2. Materi yang Divoting</h2>
-                <span id="scheduleRewardBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-purple-500/15 text-purple-200 border border-purple-500/30">
-                    Reward: 0 Pi
-                </span>
+                <div>
+                    <h2 data-i18n="section_material" class="text-sm sm:text-base font-bold text-purple-300">2. Objek &amp; Materi yang Divoting</h2>
+                    <p class="text-[11px] text-slate-400">Tinjau seluruh narasi, tautan, foto, video, dan audio objek voting sebelum memberikan suara.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span id="previewMediaCounterBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+                        0 Preview
+                    </span>
+                    <span id="scheduleRewardBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-purple-500/15 text-purple-200 border border-purple-500/30">
+                        Reward: 0 Pi
+                    </span>
+                </div>
             </div>
 
             <div id="materialEmptyState" data-i18n="material_empty" class="text-xs sm:text-sm text-slate-400 py-2">
-                Pilih jadwal voting di atas untuk menampilkan materi yang akan diputuskan.
+                Pilih jadwal voting di atas untuk menampilkan objek &amp; materi yang akan diputuskan.
             </div>
 
             <div id="materialContentBox" class="hidden space-y-4">
-                <div class="space-y-1.5">
-                    <h1 id="voteScheduleTitle" class="font-extrabold text-base sm:text-lg text-white"></h1>
-                    <p id="voteScheduleDesc" class="text-xs sm:text-sm text-slate-200 whitespace-pre-line leading-relaxed bg-slate-950/80 border border-slate-800 rounded-xl p-3.5"></p>
+                <!-- Header Metadata & Proposer Card -->
+                <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="voteScheduleCategoryBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                            Tata Kelola Global
+                        </span>
+                        <span id="voteScheduleProposerBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/15 text-amber-200 border border-amber-500/30">
+                        </span>
+                    </div>
+                    <h1 id="voteScheduleTitle" class="font-extrabold text-base sm:text-xl text-white leading-snug"></h1>
                 </div>
-                <div id="materialAttachmentsGrid" class="grid grid-cols-1 gap-3"></div>
+
+                <!-- Structured Narrative Cards: Objective, Subject Specification, Core Description -->
+                <div class="space-y-3">
+                    <div id="voteScheduleObjectiveBox" class="hidden bg-slate-950/90 border border-cyan-500/30 rounded-xl p-3.5 space-y-1">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Tujuan Divoting</div>
+                        <p id="voteScheduleObjectiveText" class="text-xs sm:text-sm text-slate-200 whitespace-pre-line leading-relaxed"></p>
+                    </div>
+
+                    <div id="voteScheduleSubjectBox" class="hidden bg-slate-950/90 border border-purple-500/30 rounded-xl p-3.5 space-y-1">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-purple-300">Spesifikasi Objek yang Divoting</div>
+                        <p id="voteScheduleSubjectText" class="text-xs sm:text-sm text-slate-200 whitespace-pre-line leading-relaxed"></p>
+                    </div>
+
+                    <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Narasi / Deskripsi Pokok Materi</div>
+                        <p id="voteScheduleDesc" class="text-xs sm:text-sm text-slate-100 whitespace-pre-line leading-relaxed"></p>
+                    </div>
+
+                    <!-- Additional Narrative Blocks from schedule_materials (if multiple narratives exist) -->
+                    <div id="materialNarrativesList" class="hidden space-y-2.5"></div>
+                </div>
+
+                <!-- Multi-Format Attachments Preview Grid (Links, Photos, Videos, Audios) -->
+                <div id="materialAttachmentsWrapper" class="hidden space-y-2.5 pt-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                            Lampiran Visual, Audio, Video &amp; Tautan Objek Voting
+                        </span>
+                        <span id="materialAttachmentSummary" class="text-[11px] font-mono text-slate-400"></span>
+                    </div>
+                    <div id="materialAttachmentsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
             </div>
         </section>
 
@@ -252,7 +298,7 @@
         <section id="boothSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 data-i18n="section_booth" class="text-base sm:text-lg font-bold text-white">3. Main Choice & 5-Star Scale</h2>
+                    <h2 data-i18n="section_booth" class="text-base sm:text-lg font-bold text-white">3. Main Choice &amp; 5-Star Scale</h2>
                     <p data-i18n="booth_desc" class="text-xs text-slate-400">
                         Select AGREE (+1 to +5), NEUTRAL (0), or DISAGREE (-1 to -5), then pick 5 Stars (Very High / Strongly) down to 1 Star (Very Low / Slightly). Free to edit until Final Confirmation.
                     </p>
@@ -313,13 +359,13 @@
                         <button type="button" id="confirmFinalVoteBtn"
                             class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-cyan-500/20"
                             data-i18n="btn_confirm_final">
-                            Confirm & Lock Vote
+                            Confirm &amp; Lock Vote
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Kartu Kontrol Agenda Voting (Khusus Admin) diletakkan di bawah tombol Konfirmasi & Kunci Suara -->
+            <!-- Kartu Kontrol Agenda Voting (Khusus Admin) -->
             <div id="adminScheduleControlSection" class="hidden pt-4 border-t border-slate-800/90 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Kartu Kontrol Agenda Voting (Khusus Admin)</span>
@@ -329,6 +375,28 @@
             </div>
         </section>
     </main>
+
+    <!-- Fullscreen Image Preview Lightbox Modal -->
+    <div id="imageLightboxModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="relative max-w-4xl w-full bg-cybercard border border-cyan-500/40 rounded-2xl p-3 sm:p-4 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+                <h3 id="lightboxTitle" class="text-xs sm:text-sm font-bold text-cyan-300 truncate">Pratinjau Gambar</h3>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="lightboxOpenOriginal" href="#" target="_blank" rel="noopener noreferrer"
+                        class="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 text-xs font-semibold">
+                        Buka Ukuran Penuh ↗
+                    </a>
+                    <button type="button" id="closeLightboxBtn"
+                        class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+                        ✕ Tutup
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center justify-center bg-black/70 rounded-xl overflow-hidden border border-slate-800">
+                <img id="lightboxImage" src="" alt="Preview Full" class="max-h-[75vh] w-auto object-contain" />
+            </div>
+        </div>
+    </div>
 
     <!-- Admin Login Modal -->
     <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -425,6 +493,7 @@
 
         let schedules = [];
         let scheduleMaterialsMap = new Map();
+        let proposalsByScheduleMap = new Map();
         let selectedSchedule = null;
         let currentVoter = null;
         let piUser = null;
@@ -600,14 +669,55 @@
         }
 
         function isValidHttpUrl(rawUrl) {
-            if (!rawUrl) return false;
+            if (!rawUrl || typeof rawUrl !== 'string') return false;
             try {
-                const parsed = new URL(rawUrl);
+                const parsed = new URL(rawUrl.trim());
                 return parsed.protocol === 'https:' || parsed.protocol === 'http:';
             } catch {
                 return false;
             }
         }
+
+        function detectMaterialKind(rawType, title = '', url = '', mimeType = '') {
+            const upper = String(rawType || '').trim().toUpperCase();
+            if (['DESCRIPTION', 'NARRATIVE'].includes(upper)) return 'NARRATIVE';
+            if (['IMAGE', 'PHOTO'].includes(upper)) return 'IMAGE';
+            if (['VIDEO'].includes(upper)) return 'VIDEO';
+            if (['AUDIO', 'VOICE'].includes(upper)) return 'AUDIO';
+            if (['LINK', 'DOCUMENT', 'URL'].includes(upper)) return 'LINK';
+
+            const probe = `${mimeType} ${title} ${url}`.toLowerCase();
+            if (/image\/|\.(jpe?g|png|webp|gif|svg|avif)(\?|#|$)/.test(probe)) return 'IMAGE';
+            if (/video\/|\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/.test(probe)) return 'VIDEO';
+            if (/audio\/|\.(mp3|wav|ogg|m4a|aac|flac)(\?|#|$)/.test(probe)) return 'AUDIO';
+            if (isValidHttpUrl(url)) return 'LINK';
+            return 'NARRATIVE';
+        }
+
+        function openImageLightbox(url, title = 'Pratinjau Gambar Objek Voting') {
+            const modal = document.getElementById('imageLightboxModal');
+            const imgEl = document.getElementById('lightboxImage');
+            const titleEl = document.getElementById('lightboxTitle');
+            const openEl = document.getElementById('lightboxOpenOriginal');
+            if (!modal || !imgEl || !isValidHttpUrl(url)) return;
+
+            imgEl.src = url;
+            titleEl.textContent = title;
+            openEl.href = url;
+            modal.classList.remove('hidden');
+        }
+
+        function closeImageLightbox() {
+            const modal = document.getElementById('imageLightboxModal');
+            const imgEl = document.getElementById('lightboxImage');
+            if (modal) modal.classList.add('hidden');
+            if (imgEl) imgEl.src = '';
+        }
+
+        document.getElementById('closeLightboxBtn')?.addEventListener('click', closeImageLightbox);
+        document.getElementById('imageLightboxModal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'imageLightboxModal') closeImageLightbox();
+        });
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
@@ -652,7 +762,6 @@
                 });
                 piSdkInitialized = true;
             } catch {
-                // Ignore duplicate initialization if already initialized by host
                 piSdkInitialized = true;
             }
         }
@@ -1498,15 +1607,98 @@
             `;
         }
 
+        function buildUnifiedPreviewItems(schedule) {
+            const schedIdStr = String(schedule.id);
+            const rawMaterials = scheduleMaterialsMap.get(schedIdStr) || [];
+            const linkedProposal = proposalsByScheduleMap.get(schedIdStr) ||
+                (schedule.proposal_id ? proposalsByScheduleMap.get(String(schedule.proposal_id)) : null);
+
+            const narratives = [];
+            const mediaItems = [];
+            const seenUrls = new Set();
+
+            const registerMedia = (kind, title, url, mimeType = '') => {
+                const cleanUrl = String(url || '').trim();
+                if (!isValidHttpUrl(cleanUrl)) return;
+                const dedupKey = `${kind}::${cleanUrl}`;
+                if (seenUrls.has(dedupKey)) return;
+                seenUrls.add(dedupKey);
+                mediaItems.push({
+                    kind,
+                    title: String(title || '').trim(),
+                    url: cleanUrl,
+                    mimeType
+                });
+            };
+
+            // 1. Primary document_url from schedule
+            if (schedule.document_url && isValidHttpUrl(schedule.document_url)) {
+                const docKind = detectMaterialKind('LINK', 'Dokumen Utama Proposal', schedule.document_url);
+                registerMedia(docKind, 'Dokumen / Referensi Utama Proposal', schedule.document_url);
+            }
+
+            // 2. Materials stored in schedule_materials (supports multiple links, photos, videos, audios, narratives)
+            for (const item of rawMaterials) {
+                const kind = detectMaterialKind(item.material_type, item.title, item.media_url, item.mime_type);
+                if (kind === 'NARRATIVE') {
+                    const textBody = String(item.content_text || '').trim();
+                    const mainDesc = String(schedule.description || '').trim();
+                    if (textBody && textBody !== mainDesc) {
+                        narratives.push({
+                            title: item.title || 'Narasi Tambahan Objek Voting',
+                            content: textBody
+                        });
+                    }
+                } else if (item.media_url) {
+                    registerMedia(kind, item.title || `Lampiran ${kind}`, item.media_url, item.mime_type || '');
+                }
+            }
+
+            // 3. Fallback / Enrichment from linked voting_proposals if attachments_json or reference_link exist
+            if (linkedProposal) {
+                if (linkedProposal.reference_link && isValidHttpUrl(linkedProposal.reference_link)) {
+                    const refKind = detectMaterialKind('LINK', linkedProposal.reference_link_title, linkedProposal.reference_link);
+                    registerMedia(refKind, linkedProposal.reference_link_title || 'Link Referensi Pengajuan', linkedProposal.reference_link);
+                }
+                if (Array.isArray(linkedProposal.attachments_json)) {
+                    for (const att of linkedProposal.attachments_json) {
+                        if (!att?.media_url) continue;
+                        const attKind = detectMaterialKind(att.material_type, att.title, att.media_url, att.mime_type);
+                        if (attKind !== 'NARRATIVE') {
+                            registerMedia(attKind, att.title || `Lampiran ${attKind}`, att.media_url, att.mime_type || '');
+                        }
+                    }
+                }
+            }
+
+            return {
+                linkedProposal,
+                narratives,
+                mediaItems
+            };
+        }
+
         function renderScheduleMaterial(schedule) {
             const emptyState = document.getElementById('materialEmptyState');
             const contentBox = document.getElementById('materialContentBox');
+            const attachmentsWrapper = document.getElementById('materialAttachmentsWrapper');
             const attachmentsGrid = document.getElementById('materialAttachmentsGrid');
+            const attachmentSummary = document.getElementById('materialAttachmentSummary');
+            const previewBadge = document.getElementById('previewMediaCounterBadge');
             const rewardBadge = document.getElementById('scheduleRewardBadge');
+
+            const catBadge = document.getElementById('voteScheduleCategoryBadge');
+            const proposerBadge = document.getElementById('voteScheduleProposerBadge');
+            const objectiveBox = document.getElementById('voteScheduleObjectiveBox');
+            const objectiveText = document.getElementById('voteScheduleObjectiveText');
+            const subjectBox = document.getElementById('voteScheduleSubjectBox');
+            const subjectText = document.getElementById('voteScheduleSubjectText');
+            const narrativesListEl = document.getElementById('materialNarrativesList');
 
             if (!schedule) {
                 emptyState.classList.remove('hidden');
                 contentBox.classList.add('hidden');
+                previewBadge.classList.add('hidden');
                 rewardBadge.textContent = `${t('reward_label')}: 0 Pi`;
                 return;
             }
@@ -1515,67 +1707,147 @@
             contentBox.classList.remove('hidden');
             rewardBadge.textContent = `${t('reward_label')}: ${Number(schedule.reward_amount || 0)} Pi`;
 
-            document.getElementById('voteScheduleTitle').textContent = schedule.title;
-            document.getElementById('voteScheduleDesc').textContent = schedule.description;
+            const { linkedProposal, narratives, mediaItems } = buildUnifiedPreviewItems(schedule);
 
-            const extras = scheduleMaterialsMap.get(String(schedule.id)) || [];
-            const cards = [];
+            // Header Metadata
+            const categoryLabel = schedule.category || linkedProposal?.voting_category || 'Tata Kelola Global';
+            catBadge.textContent = categoryLabel;
 
-            if (schedule.document_url && isValidHttpUrl(schedule.document_url)) {
-                const safeUrl = escapeHtml(schedule.document_url);
-                cards.push(`
-                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer"
-                        class="flex items-center justify-between p-3 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-xs text-purple-200 transition">
-                        <span class="font-semibold">Dokumen / Referensi Utama Proposal</span>
-                        <span class="font-mono text-[11px] underline">Buka Tautan ↗</span>
-                    </a>
-                `);
+            const proposerName = schedule.proposer_name || linkedProposal?.proposer_name || '';
+            const proposerOrg = schedule.proposer_organization || linkedProposal?.proposer_organization || '';
+            if (proposerName) {
+                proposerBadge.classList.remove('hidden');
+                proposerBadge.textContent = `Pengaju: ${proposerName}${proposerOrg ? ` (${proposerOrg})` : ''}`;
+            } else {
+                proposerBadge.classList.add('hidden');
             }
 
-            for (const item of extras) {
-                if (item.material_type === 'LINK' && item.media_url && isValidHttpUrl(item.media_url)) {
-                    const safeUrl = escapeHtml(item.media_url);
-                    const safeTitle = escapeHtml(item.title || item.media_url);
-                    cards.push(`
-                        <a href="${safeUrl}" target="_blank" rel="noopener noreferrer"
-                            class="flex items-center justify-between p-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-xs text-cyan-200 transition">
-                            <span class="font-semibold">${safeTitle}</span>
-                            <span class="font-mono text-[11px] underline">Buka Link ↗</span>
-                        </a>
-                    `);
-                } else if (item.material_type === 'IMAGE' && item.media_url && isValidHttpUrl(item.media_url)) {
-                    const safeUrl = escapeHtml(item.media_url);
-                    const safeTitle = escapeHtml(item.title || 'Lampiran Gambar');
-                    cards.push(`
-                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
-                            <div class="text-xs font-semibold text-cyan-300">${safeTitle}</div>
+            document.getElementById('voteScheduleTitle').textContent = schedule.title || '-';
+
+            // Structured Narrative Sections
+            const objectiveVal = String(schedule.voting_objective || linkedProposal?.voting_objective || '').trim();
+            if (objectiveVal) {
+                objectiveBox.classList.remove('hidden');
+                objectiveText.textContent = objectiveVal;
+            } else {
+                objectiveBox.classList.add('hidden');
+            }
+
+            const subjectVal = String(schedule.voting_subject_detail || linkedProposal?.voting_subject_detail || '').trim();
+            if (subjectVal) {
+                subjectBox.classList.remove('hidden');
+                subjectText.textContent = subjectVal;
+            } else {
+                subjectBox.classList.add('hidden');
+            }
+
+            document.getElementById('voteScheduleDesc').textContent = schedule.description || linkedProposal?.voting_description || '-';
+
+            if (narratives.length > 0) {
+                narrativesListEl.classList.remove('hidden');
+                narrativesListEl.innerHTML = narratives.map((n) => `
+                    <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">${escapeHtml(n.title)}</div>
+                        <p class="text-xs sm:text-sm text-slate-200 whitespace-pre-line leading-relaxed">${escapeHtml(n.content)}</p>
+                    </div>
+                `).join('');
+            } else {
+                narrativesListEl.classList.add('hidden');
+                narrativesListEl.innerHTML = '';
+            }
+
+            // Multi-Media Cards (Links, Photos, Videos, Audios)
+            const totalPreviews = 1 + (objectiveVal ? 1 : 0) + (subjectVal ? 1 : 0) + narratives.length + mediaItems.length;
+            previewBadge.classList.remove('hidden');
+            previewBadge.textContent = `${totalPreviews} Objek Preview`;
+
+            if (mediaItems.length === 0) {
+                attachmentsWrapper.classList.add('hidden');
+                attachmentsGrid.innerHTML = '';
+                return;
+            }
+
+            attachmentsWrapper.classList.remove('hidden');
+            const counts = {
+                LINK: mediaItems.filter((m) => m.kind === 'LINK').length,
+                IMAGE: mediaItems.filter((m) => m.kind === 'IMAGE').length,
+                VIDEO: mediaItems.filter((m) => m.kind === 'VIDEO').length,
+                AUDIO: mediaItems.filter((m) => m.kind === 'AUDIO').length
+            };
+            const summaryParts = [];
+            if (counts.IMAGE) summaryParts.push(`${counts.IMAGE} Foto`);
+            if (counts.VIDEO) summaryParts.push(`${counts.VIDEO} Video`);
+            if (counts.AUDIO) summaryParts.push(`${counts.AUDIO} Audio`);
+            if (counts.LINK) summaryParts.push(`${counts.LINK} Link`);
+            attachmentSummary.textContent = summaryParts.join(' • ');
+
+            attachmentsGrid.innerHTML = mediaItems.map((item, idx) => {
+                const safeUrl = escapeHtml(item.url);
+                const safeTitle = escapeHtml(item.title || `Lampiran #${idx + 1}`);
+
+                if (item.kind === 'IMAGE') {
+                    return `
+                        <div class="bg-slate-950 border border-cyan-500/35 rounded-xl p-3 space-y-2 flex flex-col justify-between">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-cyan-300 truncate">FOTO: ${safeTitle}</span>
+                                <button type="button" data-lightbox-url="${safeUrl}" data-lightbox-title="${safeTitle}"
+                                    class="open-lightbox-btn px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 text-[11px] font-semibold shrink-0">
+                                    Perbesar
+                                </button>
+                            </div>
                             <img src="${safeUrl}" alt="${safeTitle}" loading="lazy"
-                                class="w-full max-h-96 object-contain rounded-lg bg-black/50 border border-slate-800" />
+                                data-lightbox-url="${safeUrl}" data-lightbox-title="${safeTitle}"
+                                class="open-lightbox-btn cursor-zoom-in w-full max-h-72 object-contain rounded-lg bg-black/60 border border-slate-800 hover:border-cyan-400/60 transition" />
                         </div>
-                    `);
-                } else if (item.material_type === 'VIDEO' && item.media_url && isValidHttpUrl(item.media_url)) {
-                    const safeUrl = escapeHtml(item.media_url);
-                    const safeTitle = escapeHtml(item.title || 'Lampiran Video');
-                    cards.push(`
-                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
-                            <div class="text-xs font-semibold text-purple-300">${safeTitle}</div>
-                            <video src="${safeUrl}" controls preload="metadata"
-                                class="w-full max-h-96 rounded-lg bg-black border border-slate-800"></video>
+                    `;
+                }
+
+                if (item.kind === 'VIDEO') {
+                    return `
+                        <div class="bg-slate-950 border border-purple-500/35 rounded-xl p-3 space-y-2 flex flex-col justify-between">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-purple-300 truncate">VIDEO: ${safeTitle}</span>
+                                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer"
+                                    class="text-[11px] font-mono text-purple-200 underline shrink-0">Tab Baru ↗</a>
+                            </div>
+                            <video src="${safeUrl}" controls playsinline preload="metadata"
+                                class="w-full max-h-72 rounded-lg bg-black border border-slate-800"></video>
                         </div>
-                    `);
-                } else if (item.material_type === 'AUDIO' && item.media_url && isValidHttpUrl(item.media_url)) {
-                    const safeUrl = escapeHtml(item.media_url);
-                    const safeTitle = escapeHtml(item.title || 'Lampiran Audio');
-                    cards.push(`
-                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
-                            <div class="text-xs font-semibold text-emerald-300">${safeTitle}</div>
+                    `;
+                }
+
+                if (item.kind === 'AUDIO') {
+                    return `
+                        <div class="sm:col-span-2 bg-slate-950 border border-emerald-500/35 rounded-xl p-3.5 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-emerald-300 truncate">AUDIO / REKAMAN: ${safeTitle}</span>
+                                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer"
+                                    class="text-[11px] font-mono text-emerald-200 underline shrink-0">Unduh / Buka ↗</a>
+                            </div>
                             <audio src="${safeUrl}" controls preload="metadata" class="w-full"></audio>
                         </div>
-                    `);
+                    `;
                 }
-            }
 
-            attachmentsGrid.innerHTML = cards.join('');
+                return `
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer"
+                        class="sm:col-span-2 flex items-center justify-between gap-3 p-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/35 text-xs text-cyan-200 transition">
+                        <div class="min-w-0">
+                            <div class="font-bold text-cyan-200 truncate">LINK: ${safeTitle}</div>
+                            <div class="text-[11px] font-mono text-slate-400 truncate">${safeUrl}</div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-100 font-mono text-[11px] font-bold shrink-0">Buka ↗</span>
+                    </a>
+                `;
+            }).join('');
+
+            attachmentsGrid.querySelectorAll('.open-lightbox-btn').forEach((el) => {
+                el.addEventListener('click', () => {
+                    const url = el.getAttribute('data-lightbox-url') || '';
+                    const title = el.getAttribute('data-lightbox-title') || 'Pratinjau Gambar';
+                    openImageLightbox(url, title);
+                });
+            });
         }
 
         async function evaluateBoothAccess() {
@@ -2051,21 +2323,36 @@
             isReloadingSchedules = true;
 
             try {
-                const [schedRes, matRes] = await Promise.all([
+                const [schedRes, matRes, propRes] = await Promise.all([
                     supabase.from('voting_schedules').select('*').order('start_time', { ascending: false }),
-                    supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true })
+                    supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true }),
+                    supabase.from('voting_proposals').select('*').not('linked_schedule_id', 'is', null)
                 ]);
 
                 schedules = schedRes.data || [];
-                const grouped = new Map();
+
+                const groupedMaterials = new Map();
                 if (!matRes.error && Array.isArray(matRes.data)) {
                     for (const m of matRes.data) {
                         const key = String(m.schedule_id);
-                        if (!grouped.has(key)) grouped.set(key, []);
-                        grouped.get(key).push(m);
+                        if (!groupedMaterials.has(key)) groupedMaterials.set(key, []);
+                        groupedMaterials.get(key).push(m);
                     }
                 }
-                scheduleMaterialsMap = grouped;
+                scheduleMaterialsMap = groupedMaterials;
+
+                const propMap = new Map();
+                if (!propRes.error && Array.isArray(propRes.data)) {
+                    for (const p of propRes.data) {
+                        if (p.linked_schedule_id) {
+                            propMap.set(String(p.linked_schedule_id), p);
+                        }
+                        if (p.id) {
+                            propMap.set(String(p.id), p);
+                        }
+                    }
+                }
+                proposalsByScheduleMap = propMap;
 
                 renderScheduleOptions();
                 renderAdminScheduleCards();
@@ -2093,6 +2380,7 @@
 
         const unsubSched = subscribeTableChanges('rt-main-sched', 'voting_schedules', loadSchedulesAndMaterials);
         const unsubMat = subscribeTableChanges('rt-main-mat', 'schedule_materials', loadSchedulesAndMaterials);
+        const unsubProp = subscribeTableChanges('rt-main-prop', 'voting_proposals', loadSchedulesAndMaterials);
         const unsubVotes = subscribeTableChanges('rt-main-votes', 'votes', evaluateBoothAccess);
         const unsubMembers = subscribeTableChanges('rt-main-members', 'members', evaluateBoothAccess);
         const unsubSettings = subscribeTableChanges('rt-main-settings', 'app_settings', loadRegistrationSetting);
@@ -2121,6 +2409,7 @@
             window.removeEventListener('focus', handleWindowFocus);
             unsubSched();
             unsubMat();
+            unsubProp();
             unsubVotes();
             unsubMembers();
             unsubSettings();
@@ -2157,3 +2446,4 @@
     </script>
 </body>
 </html>
+
