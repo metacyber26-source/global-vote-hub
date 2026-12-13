@@ -1631,13 +1631,11 @@
                 });
             };
 
-            // 1. Primary document_url from schedule
             if (schedule.document_url && isValidHttpUrl(schedule.document_url)) {
                 const docKind = detectMaterialKind('LINK', 'Dokumen Utama Proposal', schedule.document_url);
                 registerMedia(docKind, 'Dokumen / Referensi Utama Proposal', schedule.document_url);
             }
 
-            // 2. Materials stored in schedule_materials (supports multiple links, photos, videos, audios, narratives)
             for (const item of rawMaterials) {
                 const kind = detectMaterialKind(item.material_type, item.title, item.media_url, item.mime_type);
                 if (kind === 'NARRATIVE') {
@@ -1654,7 +1652,6 @@
                 }
             }
 
-            // 3. Fallback / Enrichment from linked voting_proposals if attachments_json or reference_link exist
             if (linkedProposal) {
                 if (linkedProposal.reference_link && isValidHttpUrl(linkedProposal.reference_link)) {
                     const refKind = detectMaterialKind('LINK', linkedProposal.reference_link_title, linkedProposal.reference_link);
@@ -1709,7 +1706,6 @@
 
             const { linkedProposal, narratives, mediaItems } = buildUnifiedPreviewItems(schedule);
 
-            // Header Metadata
             const categoryLabel = schedule.category || linkedProposal?.voting_category || 'Tata Kelola Global';
             catBadge.textContent = categoryLabel;
 
@@ -1724,7 +1720,6 @@
 
             document.getElementById('voteScheduleTitle').textContent = schedule.title || '-';
 
-            // Structured Narrative Sections
             const objectiveVal = String(schedule.voting_objective || linkedProposal?.voting_objective || '').trim();
             if (objectiveVal) {
                 objectiveBox.classList.remove('hidden');
@@ -1756,7 +1751,6 @@
                 narrativesListEl.innerHTML = '';
             }
 
-            // Multi-Media Cards (Links, Photos, Videos, Audios)
             const totalPreviews = 1 + (objectiveVal ? 1 : 0) + (subjectVal ? 1 : 0) + narratives.length + mediaItems.length;
             previewBadge.classList.remove('hidden');
             previewBadge.textContent = `${totalPreviews} Objek Preview`;
@@ -2308,10 +2302,10 @@
                 }).join('');
 
             const urlId = getScheduleIdFromUrl();
-            if (prevValue && schedules.some(s => String(s.id) === String(prevValue))) {
-                scheduleSelect.value = prevValue;
-            } else if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
+            if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
                 scheduleSelect.value = urlId;
+            } else if (prevValue && schedules.some(s => String(s.id) === String(prevValue))) {
+                scheduleSelect.value = prevValue;
             } else {
                 const activeFirst = schedules.find(s => getScheduleStatus(s.start_time, s.end_time) === 'ACTIVE');
                 scheduleSelect.value = activeFirst ? activeFirst.id : (schedules[0]?.id || '');
@@ -2446,4 +2440,3 @@
     </script>
 </body>
 </html>
-
