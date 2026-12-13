@@ -189,13 +189,26 @@
             feeInput.disabled = true;
         }
 
-        // Autofill jika pemilih sudah login
-        const activeVoter = getVoterSession();
-        if (activeVoter) {
-            document.getElementById('propName').value = activeVoter.fullName || '';
-            document.getElementById('propUsername').value = activeVoter.username || activeVoter.piUsername || '';
-            document.getElementById('propWallet').value = activeVoter.walletAddress || '';
+        function applyVoterAutofill() {
+            const activeVoter = getVoterSession();
+            if (!activeVoter) return;
+            const nameEl = document.getElementById('propName');
+            const userEl = document.getElementById('propUsername');
+            const walletEl = document.getElementById('propWallet');
+
+            if (nameEl && !nameEl.value.trim()) nameEl.value = activeVoter.fullName || '';
+            if (userEl && !userEl.value.trim()) userEl.value = activeVoter.username || activeVoter.piUsername || '';
+            if (walletEl && !walletEl.value.trim()) walletEl.value = activeVoter.walletAddress || '';
         }
+
+        applyVoterAutofill();
+
+        window.addEventListener('focus', applyVoterAutofill);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                applyVoterAutofill();
+            }
+        });
 
         function formatBytes(bytes) {
             if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -375,6 +388,7 @@
             videoEl.playsInline = true;
             videoEl.preload = 'auto';
 
+            let audioCtx = null;
             try {
                 videoEl.src = videoUrl;
                 await new Promise((resolve, reject) => {
@@ -399,7 +413,6 @@
                 const canvasStream = canvas.captureStream(24);
                 const combinedTracks = [...canvasStream.getVideoTracks()];
 
-                let audioCtx = null;
                 try {
                     const mediaStream = typeof videoEl.captureStream === 'function'
                         ? videoEl.captureStream()
@@ -652,6 +665,36 @@
             });
         }
 
+        // Insert dengan fallback otomatis jika ada kolom opsional yang belum ada di schema cache
+        async function insertProposalWithSchemaFallback(rawPayload) {
+            const candidatePayload = { ...rawPayload };
+            const optionalColumns = [
+                'payment_status',
+                'payment_txid',
+                'voting_fee_pi',
+                'reference_link',
+                'reference_link_title',
+                'attachments_json'
+            ];
+
+            for (let attempt = 0; attempt <= optionalColumns.length; attempt++) {
+                const { error } = await supabase.from('voting_proposals').insert([candidatePayload]);
+                if (!error) return;
+
+                const msg = String(error.message || '');
+                const missingColMatch = msg.match(/Could not find the '([^']+)' column/i);
+                if (missingColMatch && missingColMatch[1]) {
+                    const colName = missingColMatch[1];
+                    if (Object.prototype.hasOwnProperty.call(candidatePayload, colName)) {
+                        delete candidatePayload[colName];
+                        continue;
+                    }
+                }
+
+                throw new Error(error.message);
+            }
+        }
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isSubmitting) return;
@@ -731,8 +774,7 @@
                     approval_status: 'PENDING'
                 };
 
-                const { error } = await supabase.from('voting_proposals').insert([payload]);
-                if (error) throw new Error(error.message);
+                await insertProposalWithSchemaFallback(payload);
 
                 // Sinkronisasi cadangan ke antrean app_settings
                 await supabase.from('app_settings').upsert({
@@ -752,11 +794,7 @@
                     feeInput.value = '0';
                     feeInput.disabled = true;
                 }
-                if (activeVoter) {
-                    document.getElementById('propName').value = activeVoter.fullName || '';
-                    document.getElementById('propUsername').value = activeVoter.username || activeVoter.piUsername || '';
-                    document.getElementById('propWallet').value = activeVoter.walletAddress || '';
-                }
+                applyVoterAutofill();
 
                 feedback.className = 'text-xs text-emerald-400 font-bold';
                 feedback.textContent = `Pengajuan ${proposalCode} berhasil dikirim! Admin akan meninjau dan menjadwalkan voting Anda.`;
