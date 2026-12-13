@@ -319,7 +319,7 @@
                 </div>
             </div>
 
-            <!-- Kartu Kontrol Agenda Voting (Khusus Admin) dipindah ke bawah tombol Konfirmasi & Kunci Suara -->
+            <!-- Kartu Kontrol Agenda Voting (Khusus Admin) diletakkan di bawah tombol Konfirmasi & Kunci Suara -->
             <div id="adminScheduleControlSection" class="hidden pt-4 border-t border-slate-800/90 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Kartu Kontrol Agenda Voting (Khusus Admin)</span>
@@ -439,7 +439,6 @@
         let isAppBooted = false;
         let indexCountdownInterval = null;
         const inFlightPortalDeleteIds = new Set();
-        const inFlightWalkSyncKeys = new Set();
         let activePaymentLock = null;
 
         let draftChoice = null;
@@ -1134,6 +1133,14 @@
             return piUser;
         }
 
+        function formatDatabaseError(error, fallbackMessage) {
+            const rawMsg = String(error?.message || fallbackMessage || '');
+            if (/cw\.seq_no|cumulative_walk\.seq_no/i.test(rawMsg)) {
+                return 'Kolom seq_no tidak ada pada tabel cumulative_walk (gunakan step_index). Jalankan skrip SQL Supabase yang disediakan.';
+            }
+            return rawMsg || fallbackMessage;
+        }
+
         async function deleteScheduleDependentRecords(cleanId) {
             const steps = [
                 () => supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId),
@@ -1144,16 +1151,9 @@
             ];
 
             for (const runStep of steps) {
-                try {
-                    const { error } = await runStep();
-                    if (error && !/does not exist|42703|42P01/i.test(error.message || '')) {
-                        throw new Error(error.message);
-                    }
-                } catch (stepErr) {
-                    const msg = String(stepErr?.message || '');
-                    if (/cw\.seq_no/i.test(msg)) {
-                        throw new Error('Trigger database pada cumulative_walk mereferensikan cw.seq_no (seharusnya step_index).');
-                    }
+                const { error } = await runStep();
+                if (error && !/does not exist|42703|42P01/i.test(error.message || '')) {
+                    throw new Error(formatDatabaseError(error, 'Gagal membersihkan data turunan agenda voting.'));
                 }
             }
         }
@@ -1188,11 +1188,7 @@
 
                 const { error } = await supabase.from('voting_schedules').delete().eq('id', cleanId);
                 if (error) {
-                    const errMsg = String(error.message || 'Gagal menghapus agenda voting.');
-                    if (/cw\.seq_no/i.test(errMsg)) {
-                        throw new Error('Gagal menghapus: trigger/query database memakai cw.seq_no yang tidak ada (gunakan kolom step_index pada tabel cumulative_walk).');
-                    }
-                    throw new Error(errMsg);
+                    throw new Error(formatDatabaseError(error, 'Gagal menghapus agenda voting.'));
                 }
 
                 schedules = schedules.filter((s) => String(s.id) !== cleanId);
@@ -1795,66 +1791,6 @@
             renderLevels();
         });
 
-        async function syncCumulativeWalkSafely(voteId, scheduleId, memberId, choice, stars, score) {
-            if (!isSupabaseConfigured || !isValidUuid(scheduleId) || !isValidUuid(memberId)) return;
-            const syncKey = isValidUuid(voteId)
-                ? `vote:${voteId.trim()}`
-                : `pair:${scheduleId.trim()}:${memberId.trim()}`;
-
-            if (inFlightWalkSyncKeys.has(syncKey)) return;
-            inFlightWalkSyncKeys.add(syncKey);
-
-            try {
-                if (isValidUuid(voteId)) {
-                    const { data: existing, error: lookupError } = await supabase
-                        .from('cumulative_walk')
-                        .select('id')
-                        .eq('vote_id', voteId.trim())
-                        .maybeSingle();
-                    if (lookupError || existing) return;
-                } else {
-                    const { data: existingPair, error: pairErr } = await supabase
-                        .from('cumulative_walk')
-                        .select('id')
-                        .eq('schedule_id', scheduleId.trim())
-                        .eq('member_id', memberId.trim())
-                        .maybeSingle();
-                    if (pairErr || existingPair) return;
-                }
-
-                const { data: latestRow, error: latestError } = await supabase
-                    .from('cumulative_walk')
-                    .select('step_index, cumulative_score')
-                    .eq('schedule_id', scheduleId.trim())
-                    .order('step_index', { ascending: false, nullsFirst: false })
-                    .limit(1)
-                    .maybeSingle();
-                if (latestError) return;
-
-                const safeStepScore = Number.isFinite(Number(score)) ? Number(score) : 0;
-                const safePrevStep = Number.isFinite(Number(latestRow?.step_index)) ? Number(latestRow.step_index) : 0;
-                const safePrevTotal = Number.isFinite(Number(latestRow?.cumulative_score)) ? Number(latestRow.cumulative_score) : 0;
-                const nextStep = safePrevStep + 1;
-                const nextTotal = safePrevTotal + safeStepScore;
-
-                await supabase.from('cumulative_walk').insert([{
-                    schedule_id: scheduleId.trim(),
-                    member_id: memberId.trim(),
-                    vote_id: isValidUuid(voteId) ? voteId.trim() : null,
-                    step_index: nextStep,
-                    step_score: safeStepScore,
-                    cumulative_score: nextTotal,
-                    main_choice: choice,
-                    intensity_level: Number.isFinite(Number(stars)) ? Number(stars) : 1,
-                    recorded_at: new Date().toISOString()
-                }]);
-            } catch {
-                // Database trigger handles cumulative walk when available
-            } finally {
-                inFlightWalkSyncKeys.delete(syncKey);
-            }
-        }
-
         document.getElementById('confirmFinalVoteBtn').addEventListener('click', async () => {
             if (isVoteSubmitting || !enforcePiBrowserAccess()) return;
 
@@ -1900,7 +1836,7 @@
                 const cleanScheduleId = String(selectedSchedule.id).trim();
                 const cleanMemberId = resolvedMemberUuid.trim();
 
-                const { data: insertedRow, error } = await supabase
+                const { error } = await supabase
                     .from('votes')
                     .insert([{
                         schedule_id: cleanScheduleId,
@@ -1909,9 +1845,7 @@
                         intensity_level: draftStars,
                         weight_score: weightScore,
                         tx_hash: txProof
-                    }])
-                    .select('id')
-                    .maybeSingle();
+                    }]);
 
                 if (error) {
                     submitVoteStatus.className = 'text-xs text-rose-400';
@@ -1921,19 +1855,10 @@
                     } else if (error.code === '22P02') {
                         submitVoteStatus.textContent = 'Gagal: Format UUID tidak valid pada data suara. Silakan login ulang.';
                     } else {
-                        submitVoteStatus.textContent = 'Gagal menyimpan suara: ' + error.message;
+                        submitVoteStatus.textContent = 'Gagal menyimpan suara: ' + formatDatabaseError(error, error.message);
                     }
                     return;
                 }
-
-                await syncCumulativeWalkSafely(
-                    insertedRow?.id,
-                    cleanScheduleId,
-                    cleanMemberId,
-                    draftChoice,
-                    draftStars,
-                    weightScore
-                );
 
                 submitVoteStatus.className = 'text-xs text-emerald-400';
                 submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen!';
