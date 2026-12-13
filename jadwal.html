@@ -27,7 +27,7 @@
         <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
                 <span id="connectionDot" class="h-2.5 w-2.5 rounded-full bg-neoncyan" title="Status Koneksi"></span>
-                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300" data-i18n="nav_schedule">Jadwal Voting</span>
+                <span id="navScheduleTitle" class="font-bold tracking-wider text-sm sm:text-base text-cyan-300">Jadwal Voting</span>
                 <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">WEB3</span>
                 <span id="adminRoleBadge" class="hidden text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-bold">
                     ADMIN AKTIF
@@ -54,7 +54,7 @@
             <a href="kesimpulan.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_conclusion">Kesimpulan</a>
         </nav>
 
-        <!-- ANTREAN & RIWAYAT PENGAJUAN VOTING MASUK (PENGUJIAN JASA VOTING -> JADWAL) -->
+        <!-- ANTREAN & RIWAYAT PENGAJUAN VOTING MASUK -->
         <section id="incomingProposalsSection" class="bg-cybercard border border-amber-500/40 rounded-2xl p-4 sm:p-6 space-y-4 shadow-lg shadow-amber-950/20">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -92,7 +92,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                     <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal &amp; Materi Voting</h1>
-                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung. Seluruh data tersinkronisasi langsung ke Bilik Suara dan Berita Acara.</p>
+                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung (narasi, beberapa link, foto, video, dan audio). Seluruh preview langsung muncul di Bilik Suara.</p>
                 </div>
                 <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
             </div>
@@ -144,8 +144,8 @@
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label for="descriptionInput" class="block text-xs font-semibold text-cyan-300 mb-1">Ringkasan / Deskripsi Pokok Materi Voting *</label>
-                    <textarea id="descriptionInput" rows="4" required placeholder="Tuliskan pokok permasalahan, latar belakang, dan detail materi yang akan divoting..."
+                    <label for="descriptionInput" class="block text-xs font-semibold text-cyan-300 mb-1">Narasi / Deskripsi Pokok Materi Voting *</label>
+                    <textarea id="descriptionInput" rows="4" required placeholder="Tuliskan pokok permasalahan, latar belakang, dan detail narasi materi yang akan divoting..."
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
                 </div>
 
@@ -198,53 +198,60 @@
                     </div>
                 </div>
 
-                <!-- Lampiran Materi Pendukung -->
+                <!-- Lampiran Materi Pendukung (Multi-Link, Multi-Image, Multi-Video, Multi-Audio) -->
                 <div class="sm:col-span-2 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h2 class="text-sm font-bold text-purple-300">Lampiran Materi Pendukung (Opsional)</h2>
-                            <p class="text-[11px] text-slate-400">Dukung tautan eksternal serta file Gambar, Video, dan Audio (maks. 50 MB sebelum kompresi).</p>
+                            <h2 class="text-sm font-bold text-purple-300">Lampiran Preview Objek Voting (Multi-Format)</h2>
+                            <p class="text-[11px] text-slate-400">Dukung beberapa tautan, banyak foto/gambar, beberapa video, dan audio sekaligus (maks. 50 MB per file sebelum kompresi).</p>
                         </div>
                         <span class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-purple-500/15 text-purple-200 border border-purple-500/30">
-                            LINK • IMG • VIDEO • AUDIO
+                            MULTI LINK • IMG • VIDEO • AUDIO
                         </span>
                     </div>
 
                     <!-- Pratinjau otomatis Link, Gambar, Video, Audio yang ditransfer dari Pengajuan Voting -->
                     <div id="preattachedProposalMediaBox" class="hidden space-y-3 bg-slate-900/90 border border-emerald-500/30 rounded-xl p-3.5"></div>
 
+                    <!-- Dynamic Extra Links List -->
+                    <div class="space-y-2 bg-slate-900/60 border border-slate-800 rounded-xl p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-cyan-300">Daftar Link Materi Tambahan</span>
+                            <button type="button" id="addExtraLinkRowBtn"
+                                class="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-[11px] font-bold">
+                                + Tambah Link Lain
+                            </button>
+                        </div>
+                        <div id="extraLinksContainer" class="space-y-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 extra-link-row">
+                                <input type="url" placeholder="https://drive.google.com/... atau https://..."
+                                    class="extra-link-url w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                                <input type="text" placeholder="Label / Judul Link (Contoh: Whitepaper / Galeri)"
+                                    class="extra-link-title w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="materialLinkInput" class="block text-xs font-semibold text-slate-300 mb-1">Link Materi Tambahan (URL)</label>
-                            <input id="materialLinkInput" type="url" placeholder="https://drive.google.com/... atau https://..."
-                                class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2 text-sm text-white" />
-                        </div>
-
-                        <div>
-                            <label for="materialLinkTitleInput" class="block text-xs font-semibold text-slate-300 mb-1">Label / Judul Link Materi</label>
-                            <input id="materialLinkTitleInput" type="text" placeholder="Contoh: Proposal Lengkap / Whitepaper"
-                                class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2 text-sm text-white" />
-                        </div>
-
-                        <div>
-                            <label for="imageFileInput" class="block text-xs font-semibold text-cyan-300 mb-1">Upload Gambar / Foto (JPG, PNG, WEBP, GIF)</label>
-                            <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                            <label for="imageFileInput" class="block text-xs font-semibold text-cyan-300 mb-1">Upload Gambar / Foto (Bisa pilih banyak sekaligus)</label>
+                            <input id="imageFileInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"
                                 class="w-full rounded-xl bg-slate-900 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-200 hover:file:bg-cyan-500/30 text-xs text-slate-300 px-2.5 py-2" />
-                            <div id="imagePreviewBox" class="mt-2 hidden"></div>
+                            <div id="imagePreviewBox" class="mt-2 hidden space-y-2"></div>
                         </div>
 
                         <div>
-                            <label for="videoFileInput" class="block text-xs font-semibold text-purple-300 mb-1">Upload Video (MP4, WEBM, OGG)</label>
-                            <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/ogg"
+                            <label for="videoFileInput" class="block text-xs font-semibold text-purple-300 mb-1">Upload Video (Bisa pilih banyak sekaligus)</label>
+                            <input id="videoFileInput" type="file" multiple accept="video/mp4,video/webm,video/ogg,video/quicktime"
                                 class="w-full rounded-xl bg-slate-900 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-500/20 file:text-purple-200 hover:file:bg-purple-500/30 text-xs text-slate-300 px-2.5 py-2" />
-                            <div id="videoPreviewBox" class="mt-2 hidden"></div>
+                            <div id="videoPreviewBox" class="mt-2 hidden space-y-2"></div>
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label for="audioFileInput" class="block text-xs font-semibold text-emerald-300 mb-1">Upload Audio / Rekaman Suara (MP3, WAV, OGG, WEBM, M4A)</label>
-                            <input id="audioFileInput" type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac"
+                            <label for="audioFileInput" class="block text-xs font-semibold text-emerald-300 mb-1">Upload Audio / Rekaman Suara (Bisa pilih banyak sekaligus)</label>
+                            <input id="audioFileInput" type="file" multiple accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac"
                                 class="w-full rounded-xl bg-slate-900 border border-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/20 file:text-emerald-200 hover:file:bg-emerald-500/30 text-xs text-slate-300 px-2.5 py-2" />
-                            <div id="audioPreviewBox" class="mt-2 hidden"></div>
+                            <div id="audioPreviewBox" class="mt-2 hidden space-y-2"></div>
                         </div>
                     </div>
                 </div>
@@ -280,7 +287,7 @@
         </section>
     </main>
 
-    <!-- Custom Confirmation & Input Modal (Pi Browser Safe - Replaces window.confirm/prompt) -->
+    <!-- Custom Confirmation & Input Modal (Pi Browser Safe) -->
     <div id="actionConfirmModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-cybercard border border-rose-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between">
@@ -336,7 +343,7 @@
         const inFlightDeleteScheduleIds = new Set();
         const inFlightProposalActionIds = new Set();
 
-        const compressedMediaState = { image: null, video: null, audio: null };
+        const compressedMediaState = { image: [], video: [], audio: [] };
         const activeObjectUrls = new Set();
 
         const scheduleForm = document.getElementById('scheduleForm');
@@ -359,8 +366,7 @@
         const endTimeInput = document.getElementById('endTimeInput');
         const rewardInput = document.getElementById('rewardInput');
         const docUrlInput = document.getElementById('docUrlInput');
-        const materialLinkInput = document.getElementById('materialLinkInput');
-        const materialLinkTitleInput = document.getElementById('materialLinkTitleInput');
+        const extraLinksContainer = document.getElementById('extraLinksContainer');
 
         const schedProposerNameInput = document.getElementById('schedProposerNameInput');
         const schedProposerOrgInput = document.getElementById('schedProposerOrgInput');
@@ -373,9 +379,6 @@
         const videoPreviewBox = document.getElementById('videoPreviewBox');
         const audioPreviewBox = document.getElementById('audioPreviewBox');
 
-        // =========================================================================
-        // 0. ADMIN PRIVILEGE GUARD & CUSTOM CONFIRMATION MODAL (PI BROWSER SAFE)
-        // =========================================================================
         function checkAdminPrivilege() {
             try {
                 if (typeof isAdminAuthenticated === 'function' && isAdminAuthenticated()) {
@@ -466,6 +469,10 @@
 
         function applySafeTranslations() {
             if (typeof applyTranslations === 'function') applyTranslations();
+            const titleEl = document.getElementById('navScheduleTitle');
+            if (titleEl) {
+                titleEl.textContent = safeTranslate('nav_schedule', getLang() === 'en' ? 'Voting Schedule' : 'Jadwal Voting');
+            }
         }
 
         async function executeWithNetworkRetry(operationFn, maxAttempts = 3) {
@@ -503,7 +510,7 @@
         }
 
         function isValidHttpUrl(rawUrl) {
-            if (!rawUrl) return true;
+            if (!rawUrl) return false;
             try {
                 const parsed = new URL(rawUrl);
                 return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -522,9 +529,35 @@
             return 'LINK';
         }
 
-        // =========================================================================
-        // 1. AUTO-FILL PENGAJUAN -> JADWAL (ONE-WAY TRANSFER: PROPOSAL TO SCHEDULE)
-        // =========================================================================
+        function addExtraLinkRow(urlVal = '', titleVal = '') {
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 extra-link-row items-center';
+            row.innerHTML = `
+                <input type="url" value="${escapeHtml(urlVal)}" placeholder="https://..."
+                    class="extra-link-url sm:col-span-6 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                <input type="text" value="${escapeHtml(titleVal)}" placeholder="Label / Judul Link"
+                    class="extra-link-title sm:col-span-5 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                <button type="button" class="remove-link-row-btn sm:col-span-1 px-2 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/35 text-xs font-bold">✕</button>
+            `;
+            row.querySelector('.remove-link-row-btn').addEventListener('click', () => row.remove());
+            extraLinksContainer.appendChild(row);
+        }
+
+        document.getElementById('addExtraLinkRowBtn').addEventListener('click', () => addExtraLinkRow());
+
+        function collectExtraLinks() {
+            const rows = extraLinksContainer.querySelectorAll('.extra-link-row');
+            const results = [];
+            rows.forEach((row) => {
+                const url = row.querySelector('.extra-link-url')?.value.trim() || '';
+                const title = row.querySelector('.extra-link-title')?.value.trim() || '';
+                if (url && isValidHttpUrl(url)) {
+                    results.push({ url, title: title || 'Tautan Materi' });
+                }
+            });
+            return results;
+        }
+
         function renderTransferredProposalMedia(mediaList) {
             const preBox = document.getElementById('preattachedProposalMediaBox');
             if (!preBox) return;
@@ -585,7 +618,7 @@
 
             preBox.innerHTML = `
                 <div class="text-[11px] font-bold text-emerald-300">
-                    Materi &amp; Media Otomatis Terisi dari Pengajuan (${mediaList.length} item siap masuk ke Jadwal):
+                    Materi &amp; Media Otomatis Terisi dari Pengajuan (${mediaList.length} item siap tampil di Bilik Suara):
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     ${cardsHtml}
@@ -608,8 +641,11 @@
             const refLink = (proposal.reference_link || '').trim();
             const refTitle = (proposal.reference_link_title || '').trim();
             docUrlInput.value = refLink;
-            materialLinkInput.value = refLink;
-            materialLinkTitleInput.value = refTitle || (refLink ? 'Dokumen / Link Materi Pengajuan' : '');
+
+            const firstUrlInput = extraLinksContainer.querySelector('.extra-link-url');
+            const firstTitleInput = extraLinksContainer.querySelector('.extra-link-title');
+            if (firstUrlInput) firstUrlInput.value = refLink;
+            if (firstTitleInput) firstTitleInput.value = refTitle || (refLink ? 'Dokumen / Link Materi Pengajuan' : '');
 
             schedProposerNameInput.value = proposal.proposer_name || '';
             schedProposerOrgInput.value = proposal.proposer_organization || '';
@@ -662,9 +698,6 @@
             );
         }
 
-        // =========================================================================
-        // 2. LOAD, RENDER & DELETE ANTREAN PENGAJUAN
-        // =========================================================================
         async function deleteProposalRecord(proposal) {
             const propKey = String(proposal.id || proposal._queueKey || proposal.proposal_code);
             if (!propKey || inFlightProposalActionIds.has(propKey)) return;
@@ -1052,9 +1085,6 @@
             scheduleForm.reset();
         });
 
-        // =========================================================================
-        // 3. KOMPRESI MEDIA & HELPER UPLOAD
-        // =========================================================================
         function formatBytes(bytes) {
             if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
             const units = ['B', 'KB', 'MB', 'GB'];
@@ -1069,9 +1099,9 @@
 
         function resetMediaPreviews() {
             clearObjectUrls();
-            compressedMediaState.image = null;
-            compressedMediaState.video = null;
-            compressedMediaState.audio = null;
+            compressedMediaState.image = [];
+            compressedMediaState.video = [];
+            compressedMediaState.audio = [];
             [imagePreviewBox, videoPreviewBox, audioPreviewBox].forEach((box) => {
                 box.innerHTML = '';
                 box.classList.add('hidden');
@@ -1114,59 +1144,70 @@
             });
         }
 
-        function bindMediaPreview(fileInput, previewBox, kind) {
+        function bindMultiMediaPreview(fileInput, previewBox, kind) {
             fileInput.addEventListener('change', async () => {
                 previewBox.innerHTML = '';
                 previewBox.classList.add('hidden');
-                compressedMediaState[kind] = null;
+                compressedMediaState[kind] = [];
 
-                const rawFile = fileInput.files && fileInput.files[0];
-                if (!rawFile) return;
+                const rawFiles = Array.from(fileInput.files || []);
+                if (!rawFiles.length) return;
 
-                if (rawFile.size > MAX_RAW_MEDIA_BYTES) {
-                    setFeedback(`Ukuran file "${rawFile.name}" melebihi batas 50 MB.`, 'error');
+                const validFiles = [];
+                for (const rawFile of rawFiles) {
+                    if (rawFile.size > MAX_RAW_MEDIA_BYTES) {
+                        setFeedback(`Ukuran file "${rawFile.name}" melebihi batas 50 MB dan dilewati.`, 'warning');
+                        continue;
+                    }
+                    validFiles.push(rawFile);
+                }
+
+                if (!validFiles.length) {
                     fileInput.value = '';
                     return;
                 }
 
                 previewBox.classList.remove('hidden');
-                previewBox.innerHTML = `<div class="text-[11px] text-cyan-300 animate-pulse">Mengoptimalkan ukuran ${escapeHtml(rawFile.name)}...</div>`;
+                previewBox.innerHTML = `<div class="text-[11px] text-cyan-300 animate-pulse">Memproses ${validFiles.length} file ${kind}...</div>`;
 
-                const processedFile = kind === 'image' ? await compressImageFile(rawFile) : rawFile;
-                compressedMediaState[kind] = processedFile;
-
-                const objectUrl = URL.createObjectURL(processedFile);
-                activeObjectUrls.add(objectUrl);
-
-                const sizeBadge = `<div class="text-[10px] text-emerald-400 mb-1">Siap unggah: ${formatBytes(processedFile.size)}</div>`;
-                if (kind === 'image') {
-                    previewBox.innerHTML = `${sizeBadge}<img src="${escapeHtml(objectUrl)}" alt="Preview" class="max-h-36 rounded-lg border border-slate-700 object-cover" />`;
-                } else if (kind === 'video') {
-                    previewBox.innerHTML = `${sizeBadge}<video src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full max-h-40 rounded-lg border border-slate-700 bg-black"></video>`;
-                } else {
-                    previewBox.innerHTML = `${sizeBadge}<audio src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full"></audio>`;
+                const processedList = [];
+                for (const rawFile of validFiles) {
+                    const processed = kind === 'image' ? await compressImageFile(rawFile) : rawFile;
+                    processedList.push(processed);
                 }
+                compressedMediaState[kind] = processedList;
+
+                previewBox.innerHTML = processedList.map((processedFile) => {
+                    const objectUrl = URL.createObjectURL(processedFile);
+                    activeObjectUrls.add(objectUrl);
+                    const label = `<div class="text-[10px] text-emerald-400 mb-1 truncate">${escapeHtml(processedFile.name)} (${formatBytes(processedFile.size)})</div>`;
+
+                    if (kind === 'image') {
+                        return `<div class="bg-slate-950 p-2 rounded-lg border border-slate-800">${label}<img src="${escapeHtml(objectUrl)}" alt="Preview" class="max-h-36 rounded-lg border border-slate-700 object-cover" /></div>`;
+                    }
+                    if (kind === 'video') {
+                        return `<div class="bg-slate-950 p-2 rounded-lg border border-slate-800">${label}<video src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full max-h-40 rounded-lg border border-slate-700 bg-black"></video></div>`;
+                    }
+                    return `<div class="bg-slate-950 p-2 rounded-lg border border-slate-800">${label}<audio src="${escapeHtml(objectUrl)}" controls preload="metadata" class="w-full"></audio></div>`;
+                }).join('');
             });
         }
 
-        bindMediaPreview(imageFileInput, imagePreviewBox, 'image');
-        bindMediaPreview(videoFileInput, videoPreviewBox, 'video');
-        bindMediaPreview(audioFileInput, audioPreviewBox, 'audio');
+        bindMultiMediaPreview(imageFileInput, imagePreviewBox, 'image');
+        bindMultiMediaPreview(videoFileInput, videoPreviewBox, 'video');
+        bindMultiMediaPreview(audioFileInput, audioPreviewBox, 'audio');
 
-        async function uploadMediaFile(scheduleId, materialType, file) {
+        async function uploadMediaFile(scheduleId, materialType, file, index = 0) {
             const safeName = String(file.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
-            const storagePath = `${scheduleId}/${materialType.toLowerCase()}-${Date.now()}-${safeName}`;
+            const storagePath = `${scheduleId}/${materialType.toLowerCase()}-${Date.now()}-${index}-${safeName}`;
             const { error: uploadError } = await executeWithNetworkRetry(() =>
                 supabase.storage.from(MATERIAL_BUCKET).upload(storagePath, file, { contentType: file.type || undefined, upsert: false })
             );
-            if (uploadError) throw new Error(`Upload ${materialType.toLowerCase()} gagal: ${uploadError.message}`);
+            if (uploadError) throw new Error(`Upload ${materialType.toLowerCase()} (${file.name}) gagal: ${uploadError.message}`);
             const { data: publicData } = supabase.storage.from(MATERIAL_BUCKET).getPublicUrl(storagePath);
             return { publicUrl: publicData?.publicUrl || null, storagePath, mimeType: file.type || null };
         }
 
-        // =========================================================================
-        // 4. HARDENED TOPIC DELETE & RENDER DAFTAR JADWAL AKTIF
-        // =========================================================================
         async function deleteScheduleCascade(scheduleId, scheduleTitle) {
             const cleanId = String(scheduleId || '').trim();
             if (!cleanId || inFlightDeleteScheduleIds.has(cleanId)) return;
@@ -1242,7 +1283,7 @@
                 blocks.push(`
                     <a href="${escapeHtml(schedule.document_url)}" target="_blank" rel="noopener noreferrer"
                         class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-200 border border-purple-500/30 hover:bg-purple-500/25">
-                        <span>Link Dokumen Utama</span>
+                        <span>Link Dokumen Utama ↗</span>
                     </a>
                 `);
             }
@@ -1253,7 +1294,7 @@
                     blocks.push(`
                         <a href="${escapeHtml(mat.media_url)}" target="_blank" rel="noopener noreferrer"
                             class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-200 border border-cyan-500/30 hover:bg-cyan-500/25">
-                            <span>Link: ${escapeHtml(mat.title || mat.media_url)}</span>
+                            <span>Link: ${escapeHtml(mat.title || mat.media_url)} ↗</span>
                         </a>
                     `);
                 } else if (kind === 'IMAGE' && mat.media_url) {
@@ -1346,6 +1387,8 @@
                                 <div class="flex flex-col items-end gap-1 shrink-0">${renderBadge(item.computedStatus)}</div>
                             </div>
                             ${item.proposer_name ? `<div class="text-[11px] font-mono text-amber-300">Pengaju: ${escapeHtml(item.proposer_name)} (${escapeHtml(item.proposer_organization || '-')})</div>` : ''}
+                            ${item.voting_objective ? `<div class="text-[11px] text-cyan-200"><strong class="text-cyan-400">Tujuan:</strong> ${escapeHtml(item.voting_objective)}</div>` : ''}
+                            ${item.voting_subject_detail ? `<div class="text-[11px] text-purple-200"><strong class="text-purple-400">Objek:</strong> ${escapeHtml(item.voting_subject_detail)}</div>` : ''}
                             <p class="text-xs text-slate-300 whitespace-pre-line">${escapeHtml(item.description)}</p>
                             ${mediaHtml}
                             <div class="text-[11px] font-mono text-cyan-300/90 space-y-0.5 pt-1">
@@ -1404,9 +1447,6 @@
             }
         }
 
-        // =========================================================================
-        // 5. SIMPAN JADWAL & TRANSFER OTOMATIS PENGAJUAN -> JADWAL -> BERITA ACARA
-        // =========================================================================
         scheduleForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isSubmitting) return;
@@ -1422,8 +1462,7 @@
             const rewardRaw = rewardInput.value.trim();
             const rewardVal = parseFloat(rewardRaw);
             const docUrl = docUrlInput.value.trim() || null;
-            const extraLink = materialLinkInput.value.trim() || null;
-            const extraLinkTitle = materialLinkTitleInput.value.trim() || null;
+            const extraLinks = collectExtraLinks();
 
             const proposerName = schedProposerNameInput.value.trim() || activeApprovedProposal?.proposer_name || null;
             const proposerOrg = schedProposerOrgInput.value.trim() || activeApprovedProposal?.proposer_organization || null;
@@ -1529,12 +1568,12 @@
                     });
                 };
 
-                if (extraLink && isValidHttpUrl(extraLink)) {
+                for (const lk of extraLinks) {
                     pushUniqueMaterial({
                         schedule_id: createdSchedule.id,
                         material_type: 'LINK',
-                        title: extraLinkTitle || 'Tautan Materi',
-                        media_url: extraLink,
+                        title: lk.title,
+                        media_url: lk.url,
                         storage_path: null,
                         mime_type: 'text/uri-list'
                     });
@@ -1554,38 +1593,49 @@
                     }
                 }
 
-                const imageFile = compressedMediaState.image || (imageFileInput.files && imageFileInput.files[0]) || null;
-                const videoFile = compressedMediaState.video || (videoFileInput.files && videoFileInput.files[0]) || null;
-                const audioFile = compressedMediaState.audio || (audioFileInput.files && audioFileInput.files[0]) || null;
+                const imageFiles = compressedMediaState.image.length
+                    ? compressedMediaState.image
+                    : Array.from(imageFileInput.files || []);
+                const videoFiles = compressedMediaState.video.length
+                    ? compressedMediaState.video
+                    : Array.from(videoFileInput.files || []);
+                const audioFiles = compressedMediaState.audio.length
+                    ? compressedMediaState.audio
+                    : Array.from(audioFileInput.files || []);
 
-                if (imageFile) {
-                    const up = await uploadMediaFile(createdSchedule.id, 'IMAGE', imageFile);
+                for (let i = 0; i < imageFiles.length; i++) {
+                    const f = imageFiles[i];
+                    const up = await uploadMediaFile(createdSchedule.id, 'IMAGE', f, i);
                     pushUniqueMaterial({
                         schedule_id: createdSchedule.id,
                         material_type: 'IMAGE',
-                        title: imageFile.name,
+                        title: f.name,
                         media_url: up.publicUrl,
                         storage_path: up.storagePath,
                         mime_type: up.mimeType
                     });
                 }
-                if (videoFile) {
-                    const up = await uploadMediaFile(createdSchedule.id, 'VIDEO', videoFile);
+
+                for (let i = 0; i < videoFiles.length; i++) {
+                    const f = videoFiles[i];
+                    const up = await uploadMediaFile(createdSchedule.id, 'VIDEO', f, i);
                     pushUniqueMaterial({
                         schedule_id: createdSchedule.id,
                         material_type: 'VIDEO',
-                        title: videoFile.name,
+                        title: f.name,
                         media_url: up.publicUrl,
                         storage_path: up.storagePath,
                         mime_type: up.mimeType
                     });
                 }
-                if (audioFile) {
-                    const up = await uploadMediaFile(createdSchedule.id, 'AUDIO', audioFile);
+
+                for (let i = 0; i < audioFiles.length; i++) {
+                    const f = audioFiles[i];
+                    const up = await uploadMediaFile(createdSchedule.id, 'AUDIO', f, i);
                     pushUniqueMaterial({
                         schedule_id: createdSchedule.id,
                         material_type: 'AUDIO',
-                        title: audioFile.name,
+                        title: f.name,
                         media_url: up.publicUrl,
                         storage_path: up.storagePath,
                         mime_type: up.mimeType
@@ -1593,7 +1643,12 @@
                 }
 
                 if (materialRows.length > 0) {
-                    await executeWithNetworkRetry(() => supabase.from('schedule_materials').insert(materialRows));
+                    const { error: matInsertErr } = await executeWithNetworkRetry(() =>
+                        supabase.from('schedule_materials').insert(materialRows)
+                    );
+                    if (matInsertErr) {
+                        throw new Error(`Jadwal dibuat, tetapi lampiran preview gagal disimpan: ${matInsertErr.message}`);
+                    }
                 }
 
                 if (activeApprovedProposal) {
@@ -1637,10 +1692,18 @@
                 renderTransferredProposalMedia([]);
 
                 scheduleForm.reset();
+                extraLinksContainer.innerHTML = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 extra-link-row">
+                        <input type="url" placeholder="https://drive.google.com/... atau https://..."
+                            class="extra-link-url w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                        <input type="text" placeholder="Label / Judul Link (Contoh: Whitepaper / Galeri)"
+                            class="extra-link-title w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                    </div>
+                `;
                 resetMediaPreviews();
 
                 await Promise.all([loadSchedules(), loadPendingProposals()]);
-                setFeedback('Jadwal beserta link, gambar, video, dan audio berhasil disimpan & terhubung ke Bilik Suara serta Berita Acara!', 'success');
+                setFeedback('Jadwal beserta seluruh preview (narasi, link, foto, video, dan audio) berhasil disimpan & langsung tayang di Bilik Suara!', 'success');
             } catch (err) {
                 setFeedback(`Gagal menyimpan: ${err.message}`, 'error');
             } finally {
