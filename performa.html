@@ -1,525 +1,77 @@
-<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Performa Komulatif & Bonus Pi - Global Vote Hub</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        cyberbg: '#070b14',
-                        cybercard: '#0f172a',
-                        cyberborder: '#1e293b',
-                        neoncyan: '#06b6d4',
-                        neonpurple: '#a855f7'
-                    }
-                }
-            }
-        };
-    </script>
-</head>
-<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
-    <header class="sticky top-0 z-30 bg-cybercard/95 backdrop-blur border-b border-cyberborder px-4 py-3">
-        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <span class="h-2.5 w-2.5 rounded-full bg-neoncyan"></span>
-                <span class="font-bold tracking-wider text-sm sm:text-base text-cyan-300">Performa Komulatif & Bonus Pi</span>
-                <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">PI SDK PAY</span>
-            </div>
-            <div id="headerControls" class="flex flex-wrap items-center gap-2 text-xs">
-                <a href="anggota.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-200 font-semibold">Daftar Anggota</a>
-                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold">Partisipasi & Pi Pay</a>
-                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200">Halaman Utama</a>
-            </div>
-        </div>
-    </header>
+-- 1. Pastikan setting_value mendukung boolean/jsonb secara aman
+DO $$
+DECLARE
+    col_type text;
+BEGIN
+    SELECT data_type INTO col_type
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'app_settings'
+      AND column_name = 'setting_value';
 
-    <!-- Pi Browser Guard -->
-    <section id="piBrowserGuardScreen" class="hidden max-w-xl mx-auto px-4 py-12">
-        <div class="bg-cybercard border border-amber-500/40 rounded-2xl p-6 space-y-4 shadow-2xl">
-            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                PI BROWSER REQUIRED
-            </span>
-            <h1 class="text-lg sm:text-xl font-extrabold text-white">Akses Khusus di Dalam Pi Browser</h1>
-            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Halaman <strong>Performa Komulatif & Bonus Pi</strong> hanya dapat diakses secara resmi melalui <strong>Pi Browser</strong>.
-            </p>
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
-                <code id="piAppUrlDisplay" class="text-xs font-mono text-cyan-300 break-all"></code>
-                <button type="button" id="copyPiUrlBtn"
-                    class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-semibold shrink-0">
-                    Salin URL
-                </button>
-            </div>
-            <div id="copyUrlFeedback" class="hidden text-xs text-emerald-400"></div>
-        </div>
-    </section>
+    IF col_type = 'boolean' THEN
+        INSERT INTO public.app_settings (setting_key, setting_value, updated_by)
+        VALUES ('registration_enabled', true, 'system')
+        ON CONFLICT (setting_key) DO NOTHING;
+    ELSE
+        INSERT INTO public.app_settings (setting_key, setting_value, updated_by)
+        VALUES ('registration_enabled', 'true'::jsonb, 'system')
+        ON CONFLICT (setting_key) DO NOTHING;
+    END IF;
+END $$;
 
-    <main id="mainWorkspace" class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <!-- Ringkasan KPI -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
-                <div class="text-xs text-slate-400">Total Kolam Bonus</div>
-                <div id="kpiBonusPool" class="text-xl font-extrabold font-mono text-cyan-300 mt-1">1000.00 pi</div>
-                <div id="kpiBonusDiff" class="text-[11px] text-emerald-400 mt-0.5">Terdistribusi: 1000.00 pi</div>
-            </div>
-            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
-                <div class="text-xs text-slate-400">Anggota Dinilai</div>
-                <div id="kpiMemberCount" class="text-xl font-extrabold font-mono text-white mt-1">0</div>
-                <div id="kpiActiveCount" class="text-[11px] text-slate-400 mt-0.5">Aktif: 0</div>
-            </div>
-            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
-                <div class="text-xs text-slate-400">Rata-rata Performa Komulatif</div>
-                <div id="kpiAvgPerf" class="text-xl font-extrabold font-mono text-purple-300 mt-1">0.00</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">Skala 0.00 – 100.00</div>
-            </div>
-            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
-                <div class="text-xs text-slate-400">Bobot Sesi Terbaru (Alpha)</div>
-                <div id="kpiAlphaLabel" class="text-xl font-extrabold font-mono text-amber-300 mt-1">0.35</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">Histori sebelumnya: 0.65</div>
-            </div>
-        </section>
+-- 2. View kumulatif performa peserta
+CREATE OR REPLACE VIEW public.member_performance_summary AS
+SELECT
+    m.id AS member_id,
+    m.member_code,
+    COALESCE(m.username, m.pi_username, '-') AS username,
+    m.full_name,
+    m.chapter,
+    m.governance_role,
+    m.status,
+    COUNT(v.id)::INTEGER AS total_participations,
+    COALESCE(SUM(CASE WHEN v.main_choice = 'AGREE' THEN 1 ELSE 0 END), 0)::INTEGER AS total_agree,
+    COALESCE(SUM(CASE WHEN v.main_choice = 'NEUTRAL' THEN 1 ELSE 0 END), 0)::INTEGER AS total_neutral,
+    COALESCE(SUM(CASE WHEN v.main_choice = 'DISAGREE' THEN 1 ELSE 0 END), 0)::INTEGER AS total_disagree,
+    COALESCE(SUM(v.weight_score), 0)::INTEGER AS cumulative_score,
+    COALESCE(ROUND(AVG(v.weight_score)::numeric, 2), 0) AS average_score,
+    COALESCE(ROUND(AVG(v.intensity_level)::numeric, 2), 0) AS average_intensity,
+    COALESCE(SUM(CASE WHEN v.is_rewarded THEN s.reward_amount ELSE 0 END), 0)::NUMERIC(14,4) AS total_reward_pi,
+    MAX(v.voted_at) AS last_voted_at,
+    (
+        SELECT s2.title
+        FROM public.votes v2
+        JOIN public.voting_schedules s2 ON s2.id = v2.schedule_id
+        WHERE v2.member_id = m.id
+        ORDER BY v2.voted_at DESC
+        LIMIT 1
+    ) AS last_event_title,
+    (
+        SELECT v3.main_choice
+        FROM public.votes v3
+        WHERE v3.member_id = m.id
+        ORDER BY v3.voted_at DESC
+        LIMIT 1
+    ) AS last_choice
+FROM public.members m
+LEFT JOIN public.votes v ON v.member_id = m.id
+LEFT JOIN public.voting_schedules s ON s.id = v.schedule_id
+GROUP BY m.id, m.member_code, m.username, m.pi_username, m.full_name, m.chapter, m.governance_role, m.status;
 
-        <!-- Pengaturan Parameter & Bonus -->
-        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-white">Kalkulator, Rekap & Pembayaran Bonus Pi</h1>
-                    <p class="text-xs text-slate-400">
-                        Performa komulatif menggabungkan histori sebelumnya dan sesi saat ini. Setiap nominal bonus dikirim dengan presisi 2 desimal (0.00).
-                    </p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" id="syncSupabaseBtn"
-                        class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-bold">
-                        Sinkron Data DB
-                    </button>
-                    <button type="button" id="saveAllocationsBtn"
-                        class="px-3.5 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-500/40 text-xs font-bold">
-                        Simpan Rekap Bonus
-                    </button>
-                    <button type="button" id="resetDemoBtn"
-                        class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">
-                        Muat Data Contoh
-                    </button>
-                </div>
-            </div>
+-- 3. Indexes
+CREATE INDEX IF NOT EXISTS idx_votes_schedule_id ON public.votes(schedule_id);
+CREATE INDEX IF NOT EXISTS idx_votes_member_id ON public.votes(member_id);
+CREATE INDEX IF NOT EXISTS idx_materials_schedule_id ON public.schedule_materials(schedule_id);
+CREATE INDEX IF NOT EXISTS idx_proposals_status ON public.voting_proposals(approval_status);
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                <div>
-                    <label for="bonusPoolInput" class="block text-xs text-cyan-300 mb-1">Total Bonus (Pi)</label>
-                    <input id="bonusPoolInput" type="number" step="0.01" min="0" value="1000.00"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm font-mono text-white" />
-                </div>
-                <div>
-                    <label for="alphaInput" class="block text-xs text-purple-300 mb-1">Alpha (Bobot Sesi Baru: 0.10 – 0.80)</label>
-                    <input id="alphaInput" type="number" step="0.05" min="0.10" max="0.80" value="0.35"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-sm font-mono text-white" />
-                </div>
-                <div>
-                    <label for="searchMemberInput" class="block text-xs text-slate-300 mb-1">Cari Anggota</label>
-                    <input id="searchMemberInput" type="search" placeholder="Kode (#999), username, atau nama..."
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white" />
-                </div>
-            </div>
-
-            <div id="statusBanner" class="hidden text-xs rounded-xl px-3.5 py-2.5 border"></div>
-        </section>
-
-        <!-- Tabel Performa Komulatif & Bonus -->
-        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-base sm:text-lg font-bold text-white">Rincian Performa & Pembayaran Bonus</h2>
-                <span class="text-xs text-slate-400">Klik "Bayar Bonus Pi" untuk memproses nominal presisi 2 desimal melalui Pi SDK.</span>
-            </div>
-
-            <div class="overflow-x-auto rounded-xl border border-slate-800">
-                <table class="w-full text-left text-xs sm:text-sm">
-                    <thead class="bg-slate-950 text-cyan-300 border-b border-slate-800">
-                        <tr>
-                            <th class="py-3 px-3">Anggota</th>
-                            <th class="py-3 px-3">Peran & Status</th>
-                            <th class="py-3 px-3">Performa Sebelumnya</th>
-                            <th class="py-3 px-3">Skor Sesi Ini (0–100)</th>
-                            <th class="py-3 px-3">Performa Komulatif</th>
-                            <th class="py-3 px-3">Porsi (%)</th>
-                            <th class="py-3 px-3 text-right">Bonus (0.00)</th>
-                            <th class="py-3 px-3 text-right">Pembayaran Pi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="performanceTableBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
-                </table>
-            </div>
-        </section>
-    </main>
-
-    <script type="module">
-        import { supabase, subscribeTableChanges, escapeHtml } from './js/config.js';
-        import { getAdminSession } from './js/auth-guard.js';
-
-        let performanceRows = [];
-        let isSyncingPerf = false;
-        let isSavingPerf = false;
-        let piUser = null;
-        const activeBonusLocks = new Set();
-
-        const bonusPoolInput = document.getElementById('bonusPoolInput');
-        const alphaInput = document.getElementById('alphaInput');
-        const searchMemberInput = document.getElementById('searchMemberInput');
-        const performanceTableBody = document.getElementById('performanceTableBody');
-        const statusBanner = document.getElementById('statusBanner');
-
-        function isPiBrowserOnly() {
-            const ua = String(navigator.userAgent || '');
-            return /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
-        }
-
-        function enforcePiBrowserAccess() {
-            const allowed = isPiBrowserOnly();
-            const urlDisplay = document.getElementById('piAppUrlDisplay');
-            if (urlDisplay) {
-                urlDisplay.textContent = window.location.origin || 'https://global-vote-hub.vercel.app';
-            }
-            const guard = document.getElementById('piBrowserGuardScreen');
-            const workspace = document.getElementById('mainWorkspace');
-            const controls = document.getElementById('headerControls');
-
-            if (!allowed) {
-                workspace?.classList.add('hidden');
-                controls?.classList.add('hidden');
-                guard?.classList.remove('hidden');
-                return false;
-            }
-            guard?.classList.add('hidden');
-            workspace?.classList.remove('hidden');
-            controls?.classList.remove('hidden');
-            if (window.Pi && typeof window.Pi.init === 'function') {
-                try { window.Pi.init({ version: '2.0', sandbox: false }); } catch (_) {}
-            }
-            return true;
-        }
-
-        function showStatus(type, msg) {
-            statusBanner.classList.remove('hidden');
-            if (type === 'success') {
-                statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-emerald-500/15 border-emerald-500/40 text-emerald-200';
-            } else if (type === 'warning') {
-                statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-amber-500/15 border-amber-500/40 text-amber-200';
-            } else {
-                statusBanner.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-rose-500/15 border-rose-500/40 text-rose-200';
-            }
-            statusBanner.textContent = msg;
-        }
-
-        function computeAllocations() {
-            const pool = Math.max(0, parseFloat(bonusPoolInput.value) || 0);
-            const alpha = Math.min(0.8, Math.max(0.1, parseFloat(alphaInput.value) || 0.35));
-            document.getElementById('kpiAlphaLabel').textContent = alpha.toFixed(2);
-            document.getElementById('kpiBonusPool').textContent = `${pool.toFixed(2)} pi`;
-
-            const activeRows = performanceRows.filter(r => r.status === 'ACTIVE');
-            let sumCumulative = 0;
-
-            for (const row of performanceRows) {
-                const prev = Math.min(100, Math.max(0, Number(row.prev_perf || 0)));
-                const curr = Math.min(100, Math.max(0, Number(row.session_score || 0)));
-                row.cumulative_perf = Number(((1 - alpha) * prev + alpha * curr).toFixed(2));
-                if (row.status === 'ACTIVE') {
-                    sumCumulative += row.cumulative_perf;
-                }
-            }
-
-            let distributedSum = 0;
-            for (const row of performanceRows) {
-                if (row.status !== 'ACTIVE' || sumCumulative <= 0) {
-                    row.share_pct = 0;
-                    row.bonus_amount = 0;
-                } else {
-                    const ratio = row.cumulative_perf / sumCumulative;
-                    row.share_pct = Number((ratio * 100).toFixed(2));
-                    row.bonus_amount = Number((pool * ratio).toFixed(2));
-                    distributedSum += row.bonus_amount;
-                }
-            }
-
-            const avgPerf = performanceRows.length
-                ? (performanceRows.reduce((s, r) => s + r.cumulative_perf, 0) / performanceRows.length).toFixed(2)
-                : '0.00';
-
-            document.getElementById('kpiMemberCount').textContent = String(performanceRows.length);
-            document.getElementById('kpiActiveCount').textContent = `Aktif: ${activeRows.length}`;
-            document.getElementById('kpiAvgPerf').textContent = avgPerf;
-            document.getElementById('kpiBonusDiff').textContent = `Terdistribusi: ${distributedSum.toFixed(2)} pi`;
-        }
-
-        function renderPerformanceTable() {
-            computeAllocations();
-            const q = searchMemberInput.value.trim().toLowerCase();
-            const filtered = q
-                ? performanceRows.filter(r =>
-                    (r.member_code || '').toLowerCase().includes(q) ||
-                    (r.username || '').toLowerCase().includes(q) ||
-                    (r.full_name || '').toLowerCase().includes(q)
-                )
-                : performanceRows;
-
-            if (!filtered.length) {
-                performanceTableBody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada data anggota untuk penilaian performa.</td></tr>`;
-                return;
-            }
-
-            performanceTableBody.innerHTML = filtered.map((r) => {
-                const isActive = r.status === 'ACTIVE';
-                const canPay = isActive && r.bonus_amount > 0 && !r.is_bonus_paid;
-                return `
-                    <tr class="hover:bg-slate-800/40">
-                        <td class="py-2.5 px-3">
-                            <div class="font-mono font-bold text-cyan-300">${escapeHtml(r.member_code)} <span class="text-amber-300">@${escapeHtml(r.username || '-')}</span></div>
-                            <div class="text-white text-xs">${escapeHtml(r.full_name)}</div>
-                        </td>
-                        <td class="py-2.5 px-3 text-xs">
-                            <div class="text-slate-300">${escapeHtml(r.governance_role || 'MEMBER')}</div>
-                            <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                                ${isActive ? 'Aktif' : 'Blokir'}
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3 font-mono text-xs text-slate-300">${Number(r.prev_perf).toFixed(2)}</td>
-                        <td class="py-2.5 px-3">
-                            <input type="number" min="0" max="100" step="0.5" data-score-id="${escapeHtml(String(r.member_id))}" value="${Number(r.session_score)}"
-                                class="session-score-input w-20 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-white" />
-                        </td>
-                        <td class="py-2.5 px-3 font-mono font-bold text-purple-300">${Number(r.cumulative_perf).toFixed(2)}</td>
-                        <td class="py-2.5 px-3 font-mono text-xs text-slate-300">${Number(r.share_pct).toFixed(2)}%</td>
-                        <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-300">${Number(r.bonus_amount).toFixed(2)}</td>
-                        <td class="py-2.5 px-3 text-right">
-                            <button type="button" data-pay-bonus-id="${escapeHtml(String(r.member_id))}" ${canPay ? '' : 'disabled'}
-                                class="pay-bonus-btn px-3 py-1 rounded-lg text-xs font-bold ${r.is_bonus_paid
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                    : (canPay
-                                        ? 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/50'
-                                        : 'bg-slate-800/60 text-slate-500 border border-slate-800')}">
-                                ${r.is_bonus_paid ? 'Lunas' : 'Bayar Bonus Pi'}
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            document.querySelectorAll('.session-score-input').forEach((inp) => {
-                inp.addEventListener('change', () => {
-                    const id = inp.getAttribute('data-score-id');
-                    const row = performanceRows.find(x => String(x.member_id) === String(id));
-                    if (!row) return;
-                    row.session_score = Math.min(100, Math.max(0, parseFloat(inp.value) || 0));
-                    renderPerformanceTable();
-                });
-            });
-
-            document.querySelectorAll('.pay-bonus-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const id = btn.getAttribute('data-pay-bonus-id');
-                    if (id) payMemberBonus(id);
-                });
-            });
-        }
-
-        async function payMemberBonus(memberId) {
-            if (!enforcePiBrowserAccess() || activeBonusLocks.has(memberId)) return;
-            const row = performanceRows.find(x => String(x.member_id) === String(memberId));
-            if (!row || row.is_bonus_paid || row.bonus_amount <= 0) return;
-
-            if (!window.Pi || typeof window.Pi.createPayment !== 'function') {
-                showStatus('error', 'Pi SDK tidak tersedia di browser ini.');
-                return;
-            }
-
-            activeBonusLocks.add(memberId);
-            try {
-                if (!piUser) {
-                    const auth = await window.Pi.authenticate(['username', 'payments'], () => {});
-                    piUser = auth?.user || null;
-                }
-
-                const amount = Number(row.bonus_amount.toFixed(2));
-                showStatus('warning', `Memproses pembayaran bonus ${amount.toFixed(2)} Pi untuk ${row.member_code}...`);
-
-                await new Promise((resolve, reject) => {
-                    let done = false;
-                    window.Pi.createPayment({
-                        amount,
-                        memo: `Bonus Performa ${row.member_code}`,
-                        metadata: { memberId: row.member_id, memberCode: row.member_code, bonusAmount: amount }
-                    }, {
-                        onReadyForServerApproval: async () => {},
-                        onReadyForServerCompletion: async (paymentId, txid) => {
-                            if (done) return;
-                            done = true;
-                            row.is_bonus_paid = true;
-                            row.tx_hash = txid || paymentId || `BONUS-${Date.now()}`;
-                            resolve(row.tx_hash);
-                        },
-                        onCancel: () => { if (!done) { done = true; reject(new Error('Pembayaran dibatalkan')); } },
-                        onError: (err) => { if (!done) { done = true; reject(new Error(err?.message || 'Gagal memproses Pi Payment')); } }
-                    });
-                });
-
-                await savePerformanceSnapshot(true);
-                renderPerformanceTable();
-                showStatus('success', `Bonus ${amount.toFixed(2)} Pi untuk ${row.member_code} berhasil dibayarkan.`);
-            } catch (err) {
-                showStatus('error', `Gagal bayar bonus ${row.member_code}: ${err.message}`);
-            } finally {
-                activeBonusLocks.delete(memberId);
-            }
-        }
-
-        async function savePerformanceSnapshot(silent = false) {
-            if (isSavingPerf) return;
-            isSavingPerf = true;
-            try {
-                const adminUser = getAdminSession()?.username || 'admin';
-                const payload = {
-                    bonus_pool: Number((parseFloat(bonusPoolInput.value) || 0).toFixed(2)),
-                    alpha: Number((parseFloat(alphaInput.value) || 0.35).toFixed(2)),
-                    records: performanceRows.map(r => ({
-                        member_id: r.member_id,
-                        prev_perf: r.cumulative_perf,
-                        session_score: r.session_score,
-                        is_bonus_paid: Boolean(r.is_bonus_paid),
-                        tx_hash: r.tx_hash || null
-                    }))
-                };
-
-                const { error } = await supabase.from('app_settings').upsert({
-                    setting_key: 'performance_ledger_v1',
-                    setting_value: payload,
-                    updated_by: adminUser,
-                    updated_at: new Date().toISOString()
-                }, { onConflict: 'setting_key' });
-
-                if (error) {
-                    if (!silent) showStatus('error', 'Gagal menyimpan rekap bonus: ' + error.message);
-                    return;
-                }
-                if (!silent) showStatus('success', 'Rekap performa & alokasi bonus tersimpan dan tersinkronisasi.');
-            } finally {
-                isSavingPerf = false;
-            }
-        }
-
-        async function syncPerformanceData() {
-            if (isSyncingPerf || !enforcePiBrowserAccess()) return;
-            isSyncingPerf = true;
-            try {
-                const [membersRes, votesRes, schedRes, ledgerRes] = await Promise.all([
-                    supabase.from('members').select('id, member_code, username, pi_username, full_name, governance_role, status').order('created_at', { ascending: true }),
-                    supabase.from('votes').select('member_id, schedule_id, weight_score'),
-                    supabase.from('voting_schedules').select('id'),
-                    supabase.from('app_settings').select('setting_value').eq('setting_key', 'performance_ledger_v1').maybeSingle()
-                ]);
-
-                const members = membersRes.data || [];
-                const votes = votesRes.data || [];
-                const totalSchedules = Math.max(1, (schedRes.data || []).length);
-                const savedLedger = ledgerRes.data?.setting_value || {};
-                const savedRecordsMap = new Map(
-                    (Array.isArray(savedLedger.records) ? savedLedger.records : []).map(item => [String(item.member_id), item])
-                );
-
-                if (savedLedger.bonus_pool !== undefined) bonusPoolInput.value = Number(savedLedger.bonus_pool).toFixed(2);
-                if (savedLedger.alpha !== undefined) alphaInput.value = Number(savedLedger.alpha).toFixed(2);
-
-                const voteCountByMember = new Map();
-                for (const v of votes) {
-                    const key = String(v.member_id);
-                    voteCountByMember.set(key, (voteCountByMember.get(key) || 0) + 1);
-                }
-
-                performanceRows = members.map((m) => {
-                    const key = String(m.id);
-                    const saved = savedRecordsMap.get(key);
-                    const participationCount = voteCountByMember.get(key) || 0;
-                    const derivedScore = Math.min(100, Math.round((participationCount / totalSchedules) * 100));
-
-                    return {
-                        member_id: m.id,
-                        member_code: m.member_code,
-                        username: m.username || m.pi_username || '',
-                        full_name: m.full_name,
-                        governance_role: m.governance_role || 'MEMBER',
-                        status: m.status || 'ACTIVE',
-                        prev_perf: saved ? Number(saved.prev_perf || 0) : derivedScore,
-                        session_score: saved ? Number(saved.session_score ?? derivedScore) : derivedScore,
-                        cumulative_perf: 0,
-                        share_pct: 0,
-                        bonus_amount: 0,
-                        is_bonus_paid: Boolean(saved?.is_bonus_paid),
-                        tx_hash: saved?.tx_hash || null
-                    };
-                });
-
-                renderPerformanceTable();
-            } finally {
-                isSyncingPerf = false;
-            }
-        }
-
-        document.getElementById('syncSupabaseBtn').addEventListener('click', syncPerformanceData);
-        document.getElementById('saveAllocationsBtn').addEventListener('click', () => savePerformanceSnapshot(false));
-        document.getElementById('resetDemoBtn').addEventListener('click', () => {
-            performanceRows.forEach((r, idx) => {
-                r.prev_perf = Math.max(40, 95 - idx * 5);
-                r.session_score = Math.max(50, 98 - idx * 4);
-                r.is_bonus_paid = false;
-            });
-            renderPerformanceTable();
-            showStatus('warning', 'Data contoh dimuat sementara. Klik Simpan Rekap Bonus untuk menyinkronkan ke database.');
-        });
-        document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
-            const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
-            const feedback = document.getElementById('copyUrlFeedback');
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(targetUrl);
-                feedback.classList.remove('hidden');
-                feedback.textContent = 'URL berhasil disalin. Tempelkan di Pi Browser.';
-            }
-        });
-
-        bonusPoolInput.addEventListener('input', renderPerformanceTable);
-        alphaInput.addEventListener('input', renderPerformanceTable);
-        searchMemberInput.addEventListener('input', renderPerformanceTable);
-
-        const unsubPerfMembers = subscribeTableChanges('rt-perf-members', 'members', syncPerformanceData);
-        const unsubPerfVotes = subscribeTableChanges('rt-perf-votes', 'votes', syncPerformanceData);
-        const unsubPerfSchedules = subscribeTableChanges('rt-perf-schedules', 'voting_schedules', syncPerformanceData);
-        const unsubPerfSettings = subscribeTableChanges('rt-perf-settings', 'app_settings', syncPerformanceData);
-
-        const handlePerfVisibility = () => {
-            if (document.visibilityState === 'visible' && enforcePiBrowserAccess()) syncPerformanceData();
-        };
-        const handlePerfFocus = () => {
-            if (enforcePiBrowserAccess()) syncPerformanceData();
-        };
-        document.addEventListener('visibilitychange', handlePerfVisibility);
-        window.addEventListener('focus', handlePerfFocus);
-        window.addEventListener('beforeunload', () => {
-            document.removeEventListener('visibilitychange', handlePerfVisibility);
-            window.removeEventListener('focus', handlePerfFocus);
-            unsubPerfMembers();
-            unsubPerfVotes();
-            unsubPerfSchedules();
-            unsubPerfSettings();
-        }, { once: true });
-
-        if (enforcePiBrowserAccess()) {
-            syncPerformanceData();
-        }
-    </script>
-</body>
-</html>
-
+-- 4. Realtime publication (aman bila tabel sudah terdaftar)
+DO $$
+BEGIN
+    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.members; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.voting_proposals; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.voting_schedules; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.schedule_materials; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.votes; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings; EXCEPTION WHEN OTHERS THEN NULL; END;
+END $$;
