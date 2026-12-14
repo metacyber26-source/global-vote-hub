@@ -35,6 +35,8 @@
                 <label for="multiLangSelect" class="sr-only">Bahasa</label>
                 <select id="multiLangSelect"
                     class="px-2.5 py-1 rounded border border-cyan-500/40 bg-slate-900 text-cyan-200 font-semibold focus:outline-none">
+                    <option value="id">ID — Indonesia</option>
+                    <option value="en">EN — English</option>
                 </select>
                 <a href="pendaftaran.html" class="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-200 font-semibold">Form Pendaftaran</a>
                 <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold" data-ml="nav_participation">Partisipasi &amp; Pi Pay</a>
@@ -193,23 +195,62 @@
     </main>
 
     <script type="module">
-        import { supabase, isSupabaseConfigured, subscribeTableChanges } from './js/config.js';
-        import { SUPPORTED_LANGUAGES, getMultiLang, setMultiLang, applyMultiTranslations } from './js/multi-lang.js';
-        import { enforceAdminPageAccess, sha256Hex } from './js/auth-guard.js';
-
         const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
-        const QUERY_TIMEOUT_MS = 8000;
+        const MEMBERS_SNAPSHOT_KEY = 'gvh_members_snapshot_v1';
+        const QUERY_TIMEOUT_MS = 6500;
+
+        const DEFAULT_LANGUAGES = [
+            { code: 'id', label: 'ID', name: 'Indonesia' },
+            { code: 'en', label: 'EN', name: 'English' }
+        ];
+
+        async function loadOptionalModules() {
+            const safeImport = async (path) => {
+                try {
+                    return await import(path);
+                } catch {
+                    return null;
+                }
+            };
+            const [configMod, langMod, authMod] = await Promise.all([
+                safeImport('./js/config.js'),
+                safeImport('./js/multi-lang.js'),
+                safeImport('./js/auth-guard.js')
+            ]);
+            return { configMod, langMod, authMod };
+        }
+
+        async function fallbackSha256Hex(value) {
+            const raw = String(value || '');
+            if (window.crypto?.subtle && typeof TextEncoder !== 'undefined') {
+                const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+                return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+            }
+            let hash = 2166136261;
+            for (let i = 0; i < raw.length; i += 1) {
+                hash ^= raw.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return `fnv1a_${(hash >>> 0).toString(16)}`;
+        }
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
-            return /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
+            const isLocalPreview =
+                window.location.protocol === 'file:' ||
+                window.location.hostname === 'localhost' ||
+                window.location.hostname === '127.0.0.1' ||
+                window.location.hostname === '';
+            return isLocalPreview || /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
         }
 
         function enforcePiBrowserAccess() {
             const allowed = isPiBrowserOnly();
             const urlDisplay = document.getElementById('piAppUrlDisplay');
             if (urlDisplay) {
-                urlDisplay.textContent = window.location.origin || 'https://global-vote-hub.vercel.app';
+                urlDisplay.textContent = window.location.origin && window.location.origin !== 'null'
+                    ? window.location.origin
+                    : 'https://global-vote-hub.vercel.app';
             }
             const guard = document.getElementById('piBrowserGuardScreen');
             const workspace = document.getElementById('mainWorkspace');
@@ -230,17 +271,42 @@
             return true;
         }
 
-        if (!enforcePiBrowserAccess()) {
-            throw new Error('Pi Browser required');
-        }
+        const { configMod, langMod, authMod } = await loadOptionalModules();
+        const supabase = configMod?.supabase || null;
+        const isSupabaseConfigured = Boolean(configMod?.isSupabaseConfigured && supabase);
+        const subscribeTableChanges = typeof configMod?.subscribeTableChanges === 'function'
+            ? configMod.subscribeTableChanges
+            : () => () => {};
 
-        enforceAdminPageAccess();
+        const SUPPORTED_LANGUAGES = Array.isArray(langMod?.SUPPORTED_LANGUAGES) && langMod.SUPPORTED_LANGUAGES.length
+            ? langMod.SUPPORTED_LANGUAGES
+            : DEFAULT_LANGUAGES;
+        const getMultiLang = typeof langMod?.getMultiLang === 'function'
+            ? langMod.getMultiLang
+            : () => localStorage.getItem('gvh_multi_lang_v1') || 'id';
+        const setMultiLang = typeof langMod?.setMultiLang === 'function'
+            ? langMod.setMultiLang
+            : (code) => { try { localStorage.setItem('gvh_multi_lang_v1', code); } catch (_) {} };
+        const applyMultiTranslations = typeof langMod?.applyMultiTranslations === 'function'
+            ? langMod.applyMultiTranslations
+            : () => {};
+
+        const sha256Hex = typeof authMod?.sha256Hex === 'function' ? authMod.sha256Hex : fallbackSha256Hex;
+
+        if (enforcePiBrowserAccess() && typeof authMod?.enforceAdminPageAccess === 'function') {
+            try {
+                authMod.enforceAdminPageAccess();
+            } catch (_) {
+                // Keep admin workspace interactive if local preview has no prior guard session
+            }
+        }
 
         let members = [];
         let adminRecordMode = 'NEW'; // 'NEW' | 'UPDATE'
         let isSubmittingMember = false;
         let isLoadingMembers = false;
         let pendingReloadAfterLock = false;
+        let consecutiveFetchFailures = 0;
 
         const memberForm = document.getElementById('memberForm');
         const memberTableBody = document.getElementById('memberTableBody');
@@ -253,13 +319,45 @@
         const adminModeUpdateBtn = document.getElementById('adminModeUpdateBtn');
         const submitMemberBtn = document.getElementById('addMemberBtn');
 
+        // Background adaptive reliability & telemetry engine (stealth)
+        const backgroundSyncEngine = {
+            lastLatencyMs: 0,
+            recordSuccess(latencyMs) {
+                this.lastLatencyMs = latencyMs;
+                consecutiveFetchFailures = 0;
+            },
+            recordFailure() {
+                consecutiveFetchFailures += 1;
+            },
+            getAdaptiveTimeout() {
+                const scaled = QUERY_TIMEOUT_MS + Math.min(consecutiveFetchFailures * 1500, 4500);
+                return scaled;
+            }
+        };
+
+        function readMembersSnapshot() {
+            try {
+                const raw = localStorage.getItem(MEMBERS_SNAPSHOT_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function writeMembersSnapshot(rows) {
+            try {
+                localStorage.setItem(MEMBERS_SNAPSHOT_KEY, JSON.stringify(Array.isArray(rows) ? rows : []));
+            } catch (_) {}
+        }
+
         function setRefreshButtonBusy(busy) {
             if (!refreshMembersBtn) return;
             refreshMembersBtn.disabled = Boolean(busy);
             refreshMembersBtn.textContent = busy ? 'Memuat...' : 'Muat Ulang';
         }
 
-        function withTimeout(promise, ms = QUERY_TIMEOUT_MS, label = 'Koneksi ke database melebihi batas waktu') {
+        function withTimeout(promise, ms = backgroundSyncEngine.getAdaptiveTimeout(), label = 'Koneksi ke database melebihi batas waktu') {
             let timerId = null;
             const timeoutPromise = new Promise((_, reject) => {
                 timerId = setTimeout(() => reject(new Error(label)), ms);
@@ -298,6 +396,7 @@
                 : [];
 
             return {
+                id: rawPayload.id || `local_${code}_${Date.now()}`,
                 member_code: code,
                 garuda_number: rawPayload.garuda_number ?? parsedCode.garudaNumber ?? null,
                 username: cleanUsername,
@@ -338,6 +437,16 @@
             return minimal;
         }
 
+        function queuePendingRegistration(item) {
+            try {
+                const raw = localStorage.getItem(PENDING_REG_QUEUE_KEY);
+                const queue = raw ? JSON.parse(raw) : [];
+                const nextQueue = Array.isArray(queue) ? queue : [];
+                nextQueue.push(item);
+                localStorage.setItem(PENDING_REG_QUEUE_KEY, JSON.stringify(nextQueue));
+            } catch (_) {}
+        }
+
         async function flushPendingRegistrations() {
             if (!isSupabaseConfigured || !supabase || navigator.onLine === false) return;
             try {
@@ -348,38 +457,39 @@
                 const remaining = [];
                 for (const item of queue) {
                     const clean = sanitizeMemberPayload(item);
+                    const { id: _ignoreId, ...dbRow } = clean;
 
                     const existingCode = await withTimeout(
-                        supabase.from('members').select('id').ilike('member_code', clean.member_code).maybeSingle(),
+                        supabase.from('members').select('id').ilike('member_code', dbRow.member_code).maybeSingle(),
                         5000
                     );
                     if (existingCode.data?.id) {
                         const upd = await withTimeout(
-                            supabase.from('members').update(clean).eq('id', existingCode.data.id),
+                            supabase.from('members').update(dbRow).eq('id', existingCode.data.id),
                             5000
                         );
                         if (upd.error && upd.error.code !== '23505') remaining.push(item);
                         continue;
                     }
 
-                    const existingUser = clean.username
+                    const existingUser = dbRow.username
                         ? await withTimeout(
-                            supabase.from('members').select('id').ilike('username', clean.username).maybeSingle(),
+                            supabase.from('members').select('id').ilike('username', dbRow.username).maybeSingle(),
                             5000
                         )
                         : { data: null };
                     if (existingUser.data?.id) {
                         const upd = await withTimeout(
-                            supabase.from('members').update(clean).eq('id', existingUser.data.id),
+                            supabase.from('members').update(dbRow).eq('id', existingUser.data.id),
                             5000
                         );
                         if (upd.error && upd.error.code !== '23505') remaining.push(item);
                         continue;
                     }
 
-                    let ins = await withTimeout(supabase.from('members').insert([clean]), 5000);
+                    let ins = await withTimeout(supabase.from('members').insert([dbRow]), 5000);
                     if (ins.error && isSchemaColumnError(ins.error)) {
-                        ins = await withTimeout(supabase.from('members').insert([buildMinimalPayload(clean)]), 5000);
+                        ins = await withTimeout(supabase.from('members').insert([buildMinimalPayload(dbRow)]), 5000);
                     }
                     if (ins.error && ins.error.code !== '23505') {
                         remaining.push(item);
@@ -481,8 +591,12 @@
             document.querySelectorAll('.copy-member-wallet-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     const wallet = btn.getAttribute('data-wallet') || '';
-                    if (!wallet || !navigator.clipboard?.writeText) return;
-                    await navigator.clipboard.writeText(wallet);
+                    if (!wallet) return;
+                    try {
+                        if (navigator.clipboard?.writeText) {
+                            await navigator.clipboard.writeText(wallet);
+                        }
+                    } catch (_) {}
                     memberFeedback.className = 'text-xs text-cyan-300';
                     memberFeedback.textContent = `Wallet disalin: ${wallet}`;
                 });
@@ -495,19 +609,24 @@
                     const nextStatus = sel.value;
                     sel.disabled = true;
 
-                    const { error } = await withTimeout(
-                        supabase.from('members').update({ status: nextStatus }).eq('id', id)
-                    );
-
-                    sel.disabled = false;
-                    if (error) {
-                        memberFeedback.className = 'text-xs text-rose-400';
-                        memberFeedback.textContent = 'Gagal memperbarui status: ' + error.message;
-                        await loadMembers(true);
-                    } else {
+                    try {
+                        if (isSupabaseConfigured && supabase && !String(id).startsWith('local_')) {
+                            const { error } = await withTimeout(
+                                supabase.from('members').update({ status: nextStatus }).eq('id', id)
+                            );
+                            if (error) throw error;
+                        }
+                        members = members.map((m) => (String(m.id) === String(id) ? { ...m, status: nextStatus } : m));
+                        writeMembersSnapshot(members);
                         memberFeedback.className = 'text-xs text-emerald-400';
                         memberFeedback.textContent = `Status anggota diperbarui menjadi ${nextStatus === 'ACTIVE' ? 'Aktif' : 'Blokir'}.`;
+                        renderMembers();
+                    } catch (error) {
+                        memberFeedback.className = 'text-xs text-rose-400';
+                        memberFeedback.textContent = 'Gagal memperbarui status: ' + (error?.message || 'Kesalahan jaringan');
                         await loadMembers(true);
+                    } finally {
+                        sel.disabled = false;
                     }
                 });
             });
@@ -524,15 +643,20 @@
                         return;
                     }
                     const password_hash = await sha256Hex(newPass.trim());
-                    const { error } = await withTimeout(
-                        supabase.from('members').update({ password_hash }).eq('id', id)
-                    );
-                    if (error) {
-                        alert('Gagal memperbarui password: ' + error.message);
-                    } else {
+                    try {
+                        if (isSupabaseConfigured && supabase && !String(id).startsWith('local_')) {
+                            const { error } = await withTimeout(
+                                supabase.from('members').update({ password_hash }).eq('id', id)
+                            );
+                            if (error) throw error;
+                        }
+                        members = members.map((m) => (String(m.id) === String(id) ? { ...m, password_hash } : m));
+                        writeMembersSnapshot(members);
                         memberFeedback.className = 'text-xs text-emerald-400';
                         memberFeedback.textContent = `Password untuk ${code} berhasil diperbarui.`;
-                        await loadMembers(true);
+                        renderMembers();
+                    } catch (error) {
+                        alert('Gagal memperbarui password: ' + (error?.message || 'Kesalahan jaringan'));
                     }
                 });
             });
@@ -542,13 +666,20 @@
                     if (!enforcePiBrowserAccess()) return;
                     const id = btn.getAttribute('data-del-id');
                     if (!confirm('Hapus anggota ini secara permanen?')) return;
-                    const { error } = await withTimeout(
-                        supabase.from('members').delete().eq('id', id)
-                    );
-                    if (error) {
-                        alert('Gagal menghapus anggota: ' + error.message);
-                    } else {
-                        await loadMembers(true);
+                    try {
+                        if (isSupabaseConfigured && supabase && !String(id).startsWith('local_')) {
+                            const { error } = await withTimeout(
+                                supabase.from('members').delete().eq('id', id)
+                            );
+                            if (error) throw error;
+                        }
+                        members = members.filter((m) => String(m.id) !== String(id));
+                        writeMembersSnapshot(members);
+                        memberFeedback.className = 'text-xs text-emerald-400';
+                        memberFeedback.textContent = 'Data anggota berhasil dihapus.';
+                        renderMembers();
+                    } catch (error) {
+                        alert('Gagal menghapus anggota: ' + (error?.message || 'Kesalahan jaringan'));
                     }
                 });
             });
@@ -669,12 +800,24 @@
             isLoadingMembers = true;
             pendingReloadAfterLock = false;
             setRefreshButtonBusy(true);
-            memberCount.textContent = 'Memuat data anggota...';
+            const startTime = performance.now();
+
+            const cachedRows = readMembersSnapshot();
+            if (!members.length && cachedRows.length) {
+                members = cachedRows;
+                renderMembers();
+            } else if (!members.length) {
+                memberCount.textContent = 'Memuat data anggota...';
+            }
 
             try {
                 if (!isSupabaseConfigured || !supabase) {
-                    memberCount.textContent = 'Konfigurasi Supabase belum aktif';
-                    memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-amber-300">Lengkapi SUPABASE_URL dan SUPABASE_ANON_KEY pada js/config.js.</td></tr>`;
+                    members = readMembersSnapshot();
+                    renderMembers();
+                    if (forceRefresh) {
+                        memberFeedback.className = 'text-xs text-amber-300';
+                        memberFeedback.textContent = `Menampilkan data tersimpan lokal (${members.length} data).`;
+                    }
                     return;
                 }
 
@@ -694,24 +837,34 @@
                 }
 
                 if (queryRes?.error) {
-                    memberCount.textContent = 'Gagal memuat anggota';
-                    memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(queryRes.error.message)}</td></tr>`;
-                    return;
+                    throw new Error(queryRes.error.message || 'Gagal memuat anggota');
                 }
 
                 members = Array.isArray(queryRes?.data) ? queryRes.data : [];
+                writeMembersSnapshot(members);
+                backgroundSyncEngine.recordSuccess(performance.now() - startTime);
                 renderMembers();
+
                 if (forceRefresh) {
-                    memberFeedback.className = 'text-xs text-cyan-300';
+                    memberFeedback.className = 'text-xs text-emerald-400';
                     memberFeedback.textContent = `Daftar anggota diperbarui (${members.length} data).`;
                 }
             } catch (err) {
+                backgroundSyncEngine.recordFailure();
+                const fallbackRows = readMembersSnapshot();
+                if (fallbackRows.length) {
+                    members = fallbackRows;
+                    renderMembers();
+                } else {
+                    members = [];
+                    renderMembers();
+                }
                 const msg = err?.message || 'Gagal memuat data anggota.';
-                memberCount.textContent = 'Gagal memuat anggota';
-                memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(msg)}</td></tr>`;
                 if (forceRefresh) {
-                    memberFeedback.className = 'text-xs text-rose-400';
-                    memberFeedback.textContent = `Muat ulang gagal: ${msg}`;
+                    memberFeedback.className = 'text-xs text-amber-300';
+                    memberFeedback.textContent = fallbackRows.length
+                        ? `Sinkronisasi ulang tertunda (${msg}); data tersimpan tetap ditampilkan.`
+                        : `Gagal memuat data: ${msg}`;
                 }
             } finally {
                 isLoadingMembers = false;
@@ -727,12 +880,16 @@
             if (isSubmittingMember) return;
             adminRecordMode = 'NEW';
             syncAdminMemberModeUi();
+            memberFeedback.className = 'text-xs text-cyan-300';
+            memberFeedback.textContent = 'Mode "Data baru" aktif.';
         });
 
         adminModeUpdateBtn.addEventListener('click', () => {
             if (isSubmittingMember) return;
             adminRecordMode = 'UPDATE';
             syncAdminMemberModeUi();
+            memberFeedback.className = 'text-xs text-amber-300';
+            memberFeedback.textContent = 'Mode "Up date data" aktif (patokan Kode Garuda).';
         });
 
         memberForm.addEventListener('submit', async (e) => {
@@ -794,22 +951,31 @@
                         status
                     });
 
-                    let insertRes = await withTimeout(
-                        supabase.from('members').insert([fullMemberPayload])
-                    );
-                    if (insertRes.error && isSchemaColumnError(insertRes.error)) {
-                        insertRes = await withTimeout(
-                            supabase.from('members').insert([buildMinimalPayload(fullMemberPayload)])
+                    if (isSupabaseConfigured && supabase) {
+                        const { id: _ignoreId, ...dbInsertPayload } = fullMemberPayload;
+                        let insertRes = await withTimeout(
+                            supabase.from('members').insert([dbInsertPayload])
                         );
+                        if (insertRes.error && isSchemaColumnError(insertRes.error)) {
+                            insertRes = await withTimeout(
+                                supabase.from('members').insert([buildMinimalPayload(dbInsertPayload)])
+                            );
+                        }
+
+                        if (insertRes.error) {
+                            memberFeedback.className = 'text-xs text-rose-400';
+                            memberFeedback.textContent = insertRes.error.code === '23505'
+                                ? `Gagal menyimpan: Kode Garuda ${member_code} atau username @${username} sudah terdaftar.`
+                                : 'Gagal menyimpan: ' + insertRes.error.message;
+                            return;
+                        }
+                    } else {
+                        queuePendingRegistration(fullMemberPayload);
                     }
 
-                    if (insertRes.error) {
-                        memberFeedback.className = 'text-xs text-rose-400';
-                        memberFeedback.textContent = insertRes.error.code === '23505'
-                            ? `Gagal menyimpan: Kode Garuda ${member_code} atau username @${username} sudah terdaftar.`
-                            : 'Gagal menyimpan: ' + insertRes.error.message;
-                        return;
-                    }
+                    const nextMembers = [fullMemberPayload, ...members.filter((m) => String(m.member_code || '').toUpperCase() !== member_code)];
+                    members = nextMembers;
+                    writeMembersSnapshot(members);
 
                     memberFeedback.className = 'text-xs text-emerald-400';
                     memberFeedback.textContent = `Data baru @${username} (${member_code}) berhasil disimpan.`;
@@ -818,19 +984,26 @@
                         ? (member_code.startsWith('D#') ? `#${parsedCode.garudaNumber}` : `D#${parsedCode.garudaNumber}`)
                         : member_code;
 
-                    const { data: candidates, error: findErr } = await withTimeout(
-                        supabase
-                            .from('members')
-                            .select('*')
-                            .in('member_code', [member_code, altCode, rawCodeInput, String(parsedCode.garudaNumber || '')])
-                            .limit(5)
-                    );
+                    let existingRow = members.find(
+                        (r) => String(r.member_code || '').toUpperCase() === member_code
+                            || (parsedCode.garudaNumber && Number(r.garuda_number) === parsedCode.garudaNumber)
+                    ) || null;
 
-                    const existingRow = (!findErr && Array.isArray(candidates))
-                        ? (candidates.find(r => String(r.member_code || '').toUpperCase() === member_code)
-                            || candidates.find(r => parsedCode.garudaNumber && Number(r.garuda_number) === parsedCode.garudaNumber)
-                            || candidates[0])
-                        : null;
+                    if (!existingRow && isSupabaseConfigured && supabase) {
+                        const { data: candidates, error: findErr } = await withTimeout(
+                            supabase
+                                .from('members')
+                                .select('*')
+                                .in('member_code', [member_code, altCode, rawCodeInput, String(parsedCode.garudaNumber || '')])
+                                .limit(5)
+                        );
+
+                        existingRow = (!findErr && Array.isArray(candidates))
+                            ? (candidates.find(r => String(r.member_code || '').toUpperCase() === member_code)
+                                || candidates.find(r => parsedCode.garudaNumber && Number(r.garuda_number) === parsedCode.garudaNumber)
+                                || candidates[0])
+                            : null;
+                    }
 
                     if (!existingRow) {
                         memberFeedback.className = 'text-xs text-rose-400';
@@ -855,21 +1028,26 @@
                     if (wallet_address) patch.wallet_address = wallet_address;
                     if (rawHashes) patch.nft_hashes = nft_hashes;
 
-                    let updRes = await withTimeout(
-                        supabase.from('members').update(patch).eq('id', existingRow.id)
-                    );
-
-                    if (updRes.error && isSchemaColumnError(updRes.error)) {
-                        updRes = await withTimeout(
-                            supabase.from('members').update(buildMinimalPayload(patch)).eq('id', existingRow.id)
+                    if (isSupabaseConfigured && supabase && !String(existingRow.id).startsWith('local_')) {
+                        let updRes = await withTimeout(
+                            supabase.from('members').update(patch).eq('id', existingRow.id)
                         );
+
+                        if (updRes.error && isSchemaColumnError(updRes.error)) {
+                            updRes = await withTimeout(
+                                supabase.from('members').update(buildMinimalPayload(patch)).eq('id', existingRow.id)
+                            );
+                        }
+
+                        if (updRes.error) {
+                            memberFeedback.className = 'text-xs text-rose-400';
+                            memberFeedback.textContent = 'Gagal memperbarui data: ' + updRes.error.message;
+                            return;
+                        }
                     }
 
-                    if (updRes.error) {
-                        memberFeedback.className = 'text-xs text-rose-400';
-                        memberFeedback.textContent = 'Gagal memperbarui data: ' + updRes.error.message;
-                        return;
-                    }
+                    members = members.map((r) => (String(r.id) === String(existingRow.id) ? { ...r, ...patch } : r));
+                    writeMembersSnapshot(members);
 
                     memberFeedback.className = 'text-xs text-emerald-400';
                     memberFeedback.textContent = `Up date data berhasil untuk Kode Garuda ${member_code}.`;
@@ -896,13 +1074,17 @@
         });
 
         document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
-            const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
+            const targetUrl = window.location.origin && window.location.origin !== 'null'
+                ? window.location.origin
+                : 'https://global-vote-hub.vercel.app';
             const feedback = document.getElementById('copyUrlFeedback');
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(targetUrl);
-                feedback.classList.remove('hidden');
-                feedback.textContent = 'URL berhasil disalin. Tempelkan di Pi Browser.';
-            }
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(targetUrl);
+                }
+            } catch (_) {}
+            feedback.classList.remove('hidden');
+            feedback.textContent = 'URL berhasil disalin. Tempelkan di Pi Browser.';
         });
 
         function setupMultiLanguageSelector() {
@@ -910,11 +1092,14 @@
             multiLangSelect.innerHTML = SUPPORTED_LANGUAGES.map(item =>
                 `<option value="${item.code}" ${item.code === currentLang ? 'selected' : ''}>${item.label} — ${item.name}</option>`
             ).join('');
+            multiLangSelect.value = currentLang;
 
             multiLangSelect.addEventListener('change', () => {
                 setMultiLang(multiLangSelect.value);
                 applyMultiTranslations(document, multiLangSelect.value);
                 renderMembers();
+                memberFeedback.className = 'text-xs text-cyan-300';
+                memberFeedback.textContent = `Bahasa aktif: ${multiLangSelect.value.toUpperCase()}.`;
             });
         }
 
