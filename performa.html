@@ -41,8 +41,8 @@
     </header>
 
     <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        <!-- Kartu Ringkasan Ekosistem Kumulatif -->
-        <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <!-- Kartu Ringkasan Ekosistem Kumulatif & Kolom Isian Manual Alokasi Bonus -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
                 <div class="text-xs text-slate-400">Total Agenda Voting</div>
                 <div id="perfTotalSchedules" class="text-2xl font-extrabold text-cyan-300 mt-1">0</div>
@@ -59,9 +59,28 @@
                 <div class="text-xs text-slate-400">Akumulasi Reward Pi</div>
                 <div id="perfTotalPi" class="text-2xl font-extrabold text-emerald-300 mt-1">0 Pi</div>
             </div>
-            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4 col-span-2 sm:col-span-1">
+            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
                 <div class="text-xs text-slate-400">Reward Cair (Lunas)</div>
                 <div id="perfTotalPaidPi" class="text-2xl font-extrabold text-amber-300 mt-1">0 Pi</div>
+            </div>
+
+            <!-- KOLOM ISIAN MANUAL PEMBAGIAN BONUS (AREA KOTAK HIJAU) -->
+            <div class="bg-cybercard border border-emerald-500/45 rounded-2xl p-3.5 flex flex-col justify-between shadow-md shadow-emerald-950/20">
+                <label for="bonusPoolManualInput" class="block text-[11px] font-bold text-emerald-300 leading-tight">
+                    Alokasi Bonus (Pi)
+                </label>
+                <div class="mt-1.5 flex items-center gap-1.5">
+                    <input id="bonusPoolManualInput" type="number" step="0.0001" min="0" inputmode="decimal"
+                        placeholder="0.0000"
+                        class="w-full rounded-xl bg-slate-950 border border-emerald-500/50 focus:border-neoncyan focus:outline-none px-2.5 py-1.5 text-sm font-mono font-extrabold text-emerald-200" />
+                    <button type="button" id="applyBonusPoolBtn"
+                        class="shrink-0 px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold transition">
+                        Bagi
+                    </button>
+                </div>
+                <div id="bonusAllocationStatusText" class="text-[10px] font-mono text-slate-400 mt-1 truncate">
+                    Proporsional berbasis indeks performa
+                </div>
             </div>
         </section>
 
@@ -97,7 +116,7 @@
                 <div>
                     <h1 class="text-base sm:text-lg font-bold text-white">Rekapitulasi Performa Terakhir &amp; Kumulatif Peserta</h1>
                     <p class="text-xs text-slate-400">
-                        Setiap suara baru dan pembayaran reward Pi otomatis diakumulasikan dengan seluruh riwayat partisipasi sebelumnya.
+                        Setiap suara baru, pembayaran reward Pi, dan pembagian bonus otomatis diakumulasikan secara adil berdasarkan indeks performa masing-masing anggota.
                     </p>
                 </div>
                 <input id="perfSearchInput" type="search" placeholder="Cari kode (#999), username, tier, atau nama..."
@@ -117,6 +136,7 @@
                             <th class="py-3 px-3">Indeks Performa</th>
                             <th class="py-3 px-3">Reward Kumulatif (Pi)</th>
                             <th class="py-3 px-3">Voting Terakhir</th>
+                            <th class="py-3 px-3 text-emerald-300">Perolehan Bonus (Pi)</th>
                         </tr>
                     </thead>
                     <tbody id="performanceTableBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
@@ -131,6 +151,15 @@
         const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
         const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
         const SHARED_PAYOUT_SYNC_KEY = 'gvh_payout_ledger_sync_v1';
+        const SHARED_BONUS_POOL_KEY = 'gvh_bonus_pool_allocations_v1';
+        const SHARED_BROADCAST_CHANNEL = 'gvh_realtime_bridge_v1';
+
+        let bridgeChannel = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                bridgeChannel = new BroadcastChannel(SHARED_BROADCAST_CHANNEL);
+            }
+        } catch (_) {}
 
         let performanceRows = [];
         let allSchedulesOrdered = [];
@@ -138,11 +167,39 @@
         let allMembersCache = [];
         let paidVoteIdSet = new Set();
         let schedulesMap = new Map();
+        let bonusPoolByScope = new Map();
+        let persistBonusTimer = null;
 
         const tableBody = document.getElementById('performanceTableBody');
         const searchInput = document.getElementById('perfSearchInput');
         const scheduleFilterSelect = document.getElementById('perfScheduleFilterSelect');
         const recentSchedulesBar = document.getElementById('perfRecentSchedulesBar');
+        const bonusPoolManualInput = document.getElementById('bonusPoolManualInput');
+        const applyBonusPoolBtn = document.getElementById('applyBonusPoolBtn');
+        const bonusAllocationStatusText = document.getElementById('bonusAllocationStatusText');
+
+        function loadLocalBonusPoolMap() {
+            try {
+                const raw = localStorage.getItem(SHARED_BONUS_POOL_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                if (parsed && typeof parsed === 'object') {
+                    for (const [k, v] of Object.entries(parsed)) {
+                        const num = Number(v);
+                        if (Number.isFinite(num) && num >= 0) {
+                            bonusPoolByScope.set(String(k), num);
+                        }
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function saveLocalBonusPoolMap() {
+            try {
+                const obj = {};
+                bonusPoolByScope.forEach((v, k) => { obj[k] = v; });
+                localStorage.setItem(SHARED_BONUS_POOL_KEY, JSON.stringify(obj));
+            } catch (_) {}
+        }
 
         function sortSchedulesNewestFirst(list) {
             return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
@@ -191,6 +248,100 @@
                 BRONZE: 'bg-orange-900/30 text-orange-300 border-orange-600/40'
             };
             return `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold border ${styles[t] || styles.BRONZE}">${escapeHtml(t)}</span>`;
+        }
+
+        /**
+         * Menghitung distribusi bonus proporsional adil berdasarkan Indeks Performa masing-masing anggota
+         * menggunakan metode pembulatan 7 desimal (Pi) + rekonsiliasi sisa terkecil agar total 100% presisi.
+         */
+        function allocateFairBonusDistribution(rows, totalBonusPoolPi) {
+            const normalizedPool = Math.round(Math.max(0, Number(totalBonusPoolPi || 0)) * 1e7) / 1e7;
+            if (!Array.isArray(rows) || rows.length === 0 || normalizedPool <= 0) {
+                return rows.map((r) => ({
+                    ...r,
+                    bonus_share_pct: 0,
+                    bonus_earned_pi: 0
+                }));
+            }
+
+            const totalPerfWeight = rows.reduce((sum, r) => sum + Math.max(0, Number(r.performance_index || 0)), 0);
+            const fallbackEqualWeight = rows.length;
+
+            let allocatedSum = 0;
+            const enriched = rows.map((r) => {
+                const weight = totalPerfWeight > 0 ? Math.max(0, Number(r.performance_index || 0)) : 1;
+                const denominator = totalPerfWeight > 0 ? totalPerfWeight : fallbackEqualWeight;
+                const exactRatio = weight / denominator;
+                const rawShare = normalizedPool * exactRatio;
+                const roundedPi = Math.floor(rawShare * 1e7) / 1e7;
+                const remainder = rawShare - roundedPi;
+                allocatedSum = Math.round((allocatedSum + roundedPi) * 1e7) / 1e7;
+
+                return {
+                    ...r,
+                    _remainder: remainder,
+                    bonus_share_pct: Number((exactRatio * 100).toFixed(2)),
+                    bonus_earned_pi: roundedPi
+                };
+            });
+
+            // Rekonsiliasi sisa unit terkecil (0.0000001 Pi) kepada anggota dengan remainder terbesar
+            let residualUnits = Math.round((normalizedPool - allocatedSum) * 1e7);
+            if (residualUnits > 0) {
+                const byRemainderDesc = [...enriched].sort((a, b) => {
+                    if (b._remainder !== a._remainder) return b._remainder - a._remainder;
+                    return b.performance_index - a.performance_index;
+                });
+                for (let i = 0; i < residualUnits && i < byRemainderDesc.length; i++) {
+                    byRemainderDesc[i].bonus_earned_pi = Math.round((byRemainderDesc[i].bonus_earned_pi + 1e-7) * 1e7) / 1e7;
+                }
+            }
+
+            return enriched.map(({ _remainder, ...cleanRow }) => cleanRow);
+        }
+
+        async function persistBonusAllocationToDatabase(scopeKey, totalBonusPi) {
+            const cleanScope = String(scopeKey || 'ALL');
+            const cleanBonus = Math.round(Math.max(0, Number(totalBonusPi || 0)) * 1e7) / 1e7;
+            bonusPoolByScope.set(cleanScope, cleanBonus);
+            saveLocalBonusPoolMap();
+
+            try {
+                const { error: rpcErr } = await supabase.rpc('distribute_performance_bonus', {
+                    p_scope_key: cleanScope,
+                    p_total_bonus_pi: cleanBonus,
+                    p_updated_by: 'admin'
+                });
+
+                if (rpcErr) {
+                    const schedUuid = cleanScope !== 'ALL' ? cleanScope : null;
+                    await supabase
+                        .from('bonus_allocations')
+                        .upsert([{
+                            scope_key: cleanScope,
+                            schedule_id: schedUuid,
+                            total_bonus_pi: cleanBonus,
+                            updated_by: 'admin',
+                            updated_at: new Date().toISOString()
+                        }], { onConflict: 'scope_key' });
+                }
+
+                if (bridgeChannel) {
+                    bridgeChannel.postMessage({
+                        type: 'BONUS_ALLOCATED',
+                        scopeKey: cleanScope,
+                        totalBonusPi: cleanBonus,
+                        ts: Date.now()
+                    });
+                }
+                bonusAllocationStatusText.textContent = cleanBonus > 0
+                    ? `Tersimpan: ${cleanBonus.toFixed(4)} Pi terbagi adil`
+                    : 'Proporsional berbasis indeks performa';
+            } catch (_) {
+                bonusAllocationStatusText.textContent = cleanBonus > 0
+                    ? `Aktif lokal: ${cleanBonus.toFixed(4)} Pi terbagi adil`
+                    : 'Proporsional berbasis indeks performa';
+            }
         }
 
         function renderRecentSchedulesCards() {
@@ -249,7 +400,7 @@
             let globalTotalPi = 0;
             let globalPaidPi = 0;
 
-            performanceRows = allMembersCache.map((m) => {
+            const baseRows = allMembersCache.map((m) => {
                 const userVotes = votesByMember.get(String(m.id)) || [];
                 const votesCast = userVotes.length;
                 const agreeVotes = userVotes.filter((v) => v.main_choice === 'AGREE').length;
@@ -315,6 +466,14 @@
                 return b.total_votes_cast - a.total_votes_cast;
             });
 
+            // Ambil alokasi bonus aktif untuk filter saat ini
+            const currentPoolValue = Number(bonusPoolByScope.get(selectedSchedFilter) || 0);
+            if (document.activeElement !== bonusPoolManualInput) {
+                bonusPoolManualInput.value = currentPoolValue > 0 ? String(currentPoolValue) : '';
+            }
+
+            performanceRows = allocateFairBonusDistribution(baseRows, currentPoolValue);
+
             document.getElementById('perfTotalSchedules').textContent = String(allSchedulesOrdered.length);
             document.getElementById('perfTotalMembers').textContent = String(allMembersCache.length);
             document.getElementById('perfTotalVotes').textContent = String(filteredVotes.length);
@@ -329,8 +488,11 @@
                     highlightBox.classList.remove('hidden');
                     document.getElementById('myPerfUserLabel').textContent = `${myData.member_code} (@${myData.username})`;
                     document.getElementById('myPerfTierBadge').textContent = `${myData.tier_badge} • ${myData.performance_index} PTS`;
+                    const bonusInfo = myData.bonus_earned_pi > 0
+                        ? ` | Perolehan Bonus: ${Number(myData.bonus_earned_pi).toFixed(4)} Pi (${myData.bonus_share_pct}%)`
+                        : '';
                     document.getElementById('myPerfSummaryText').textContent =
-                        `Total Partisipasi Kumulatif: ${myData.total_votes_cast} dari ${myData.total_schedules_available} acara (${myData.participation_rate_pct}%) | Skor Bersih Kumulatif: ${myData.cumulative_weight_score > 0 ? '+' : ''}${myData.cumulative_weight_score} | Akumulasi Reward: ${myData.total_reward_earned_pi.toFixed(4)} Pi (Cair: ${myData.total_reward_paid_pi.toFixed(4)} Pi).`;
+                        `Total Partisipasi Kumulatif: ${myData.total_votes_cast} dari ${myData.total_schedules_available} acara (${myData.participation_rate_pct}%) | Skor Bersih Kumulatif: ${myData.cumulative_weight_score > 0 ? '+' : ''}${myData.cumulative_weight_score} | Akumulasi Reward: ${myData.total_reward_earned_pi.toFixed(4)} Pi (Cair: ${myData.total_reward_paid_pi.toFixed(4)} Pi)${bonusInfo}.`;
                 }
             }
 
@@ -350,7 +512,7 @@
                 : performanceRows;
 
             if (!filtered.length) {
-                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada data performa peserta.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">Belum ada data performa peserta.</td></tr>`;
                 return;
             }
 
@@ -361,6 +523,8 @@
                 const lastTime = r.last_voted_at
                     ? new Date(r.last_voted_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })
                     : '-';
+                const bonusAmount = Number(r.bonus_earned_pi || 0);
+                const bonusPct = Number(r.bonus_share_pct || 0);
 
                 return `
                     <tr class="hover:bg-slate-800/40 align-middle">
@@ -397,6 +561,10 @@
                             <div class="text-xs text-slate-200 truncate" title="${escapeHtml(lastSchedTitle)}">${escapeHtml(lastSchedTitle)}</div>
                             <div class="text-[10px] font-mono text-slate-400">${escapeHtml(lastTime)}</div>
                         </td>
+                        <td class="py-2.5 px-3 font-mono whitespace-nowrap bg-emerald-950/20">
+                            <div class="text-emerald-300 font-extrabold">${bonusAmount.toFixed(4)} Pi</div>
+                            <div class="text-[10px] text-emerald-400/80">Porsi: ${bonusPct.toFixed(2)}%</div>
+                        </td>
                     </tr>
                 `;
             }).join('');
@@ -407,7 +575,7 @@
             const urlParams = new URLSearchParams(window.location.search);
             const urlSchedId = urlParams.get('schedule_id') || urlParams.get('id') || '';
 
-            const [membersRes, schedRes, votesRes, distRes] = await Promise.all([
+            const [membersRes, schedRes, votesRes, distRes, bonusRes] = await Promise.all([
                 supabase.from('members').select('id, member_code, username, pi_username, full_name, status'),
                 supabase
                     .from('voting_schedules')
@@ -420,7 +588,10 @@
                     .order('voted_at', { ascending: true }),
                 supabase
                     .from('reward_distributions')
-                    .select('vote_id')
+                    .select('vote_id'),
+                supabase
+                    .from('bonus_allocations')
+                    .select('scope_key, total_bonus_pi')
             ]);
 
             allMembersCache = membersRes.data || [];
@@ -430,6 +601,15 @@
                 if (s?.id && !mergedSchedMap.has(String(s.id))) {
                     mergedSchedMap.set(String(s.id), s);
                 }
+            }
+
+            if (!bonusRes.error && Array.isArray(bonusRes.data)) {
+                for (const row of bonusRes.data) {
+                    if (row?.scope_key) {
+                        bonusPoolByScope.set(String(row.scope_key), Number(row.total_bonus_pi || 0));
+                    }
+                }
+                saveLocalBonusPoolMap();
             }
 
             allSchedulesOrdered = sortSchedulesNewestFirst(Array.from(mergedSchedMap.values()));
@@ -456,16 +636,51 @@
             computeAndRenderRows();
         }
 
+        function handleBonusPoolInputChange(immediatePersist = false) {
+            const scopeKey = scheduleFilterSelect.value || 'ALL';
+            const parsedVal = parseFloat(bonusPoolManualInput.value);
+            const cleanVal = Number.isFinite(parsedVal) && parsedVal >= 0
+                ? Math.round(parsedVal * 1e7) / 1e7
+                : 0;
+
+            bonusPoolByScope.set(scopeKey, cleanVal);
+            saveLocalBonusPoolMap();
+            computeAndRenderRows();
+
+            if (persistBonusTimer) clearTimeout(persistBonusTimer);
+            if (immediatePersist) {
+                persistBonusAllocationToDatabase(scopeKey, cleanVal);
+            } else {
+                persistBonusTimer = setTimeout(() => {
+                    persistBonusAllocationToDatabase(scopeKey, cleanVal);
+                }, 450);
+            }
+        }
+
+        bonusPoolManualInput.addEventListener('input', () => handleBonusPoolInputChange(false));
+        applyBonusPoolBtn.addEventListener('click', () => handleBonusPoolInputChange(true));
+
         searchInput.addEventListener('input', renderPerformanceTable);
         scheduleFilterSelect.addEventListener('change', computeAndRenderRows);
+
+        if (bridgeChannel) {
+            bridgeChannel.onmessage = (event) => {
+                if (['SCHEDULES_SYNCED', 'PAYOUT_COMPLETED', 'BONUS_ALLOCATED'].includes(event?.data?.type)) {
+                    loadLocalBonusPoolMap();
+                    loadCumulativePerformance();
+                }
+            };
+        }
 
         const unsubVotes = subscribeTableChanges('rt-perf-votes', 'votes', loadCumulativePerformance);
         const unsubSched = subscribeTableChanges('rt-perf-sched', 'voting_schedules', loadCumulativePerformance);
         const unsubMembers = subscribeTableChanges('rt-perf-members', 'members', loadCumulativePerformance);
         const unsubDist = subscribeTableChanges('rt-perf-dist', 'reward_distributions', loadCumulativePerformance);
+        const unsubBonus = subscribeTableChanges('rt-perf-bonus', 'bonus_allocations', loadCumulativePerformance);
 
         const handleStorageSync = (e) => {
-            if ([SHARED_SCHEDULES_CACHE_KEY, SHARED_ACTIVE_TOPIC_KEY, SHARED_PAYOUT_SYNC_KEY].includes(e.key)) {
+            if ([SHARED_SCHEDULES_CACHE_KEY, SHARED_ACTIVE_TOPIC_KEY, SHARED_PAYOUT_SYNC_KEY, SHARED_BONUS_POOL_KEY].includes(e.key)) {
+                loadLocalBonusPoolMap();
                 loadCumulativePerformance();
             }
         };
@@ -473,14 +688,18 @@
         window.addEventListener('focus', loadCumulativePerformance);
         window.addEventListener('storage', handleStorageSync);
         window.addEventListener('beforeunload', () => {
+            if (persistBonusTimer) clearTimeout(persistBonusTimer);
+            if (bridgeChannel) { try { bridgeChannel.close(); } catch (_) {} }
             window.removeEventListener('focus', loadCumulativePerformance);
             window.removeEventListener('storage', handleStorageSync);
             unsubVotes();
             unsubSched();
             unsubMembers();
             unsubDist();
+            unsubBonus();
         });
 
+        loadLocalBonusPoolMap();
         loadCumulativePerformance();
     </script>
 </body>
