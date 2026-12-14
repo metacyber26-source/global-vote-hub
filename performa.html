@@ -31,6 +31,7 @@
                 <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">REAL-TIME LEDGER</span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs">
+                <a href="jadwal.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-200 font-semibold">Jadwal &amp; Materi</a>
                 <a href="anggota.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Daftar Anggota</a>
                 <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200">Partisipasi</a>
                 <a href="kesimpulan.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200">Kesimpulan</a>
@@ -41,7 +42,7 @@
 
     <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
         <!-- Kartu Ringkasan Ekosistem Kumulatif -->
-        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div class="bg-cybercard border border-cyberborder rounded-2xl p-4">
                 <div class="text-xs text-slate-400">Total Agenda Voting</div>
                 <div id="perfTotalSchedules" class="text-2xl font-extrabold text-cyan-300 mt-1">0</div>
@@ -58,6 +59,25 @@
                 <div class="text-xs text-slate-400">Akumulasi Reward Pi</div>
                 <div id="perfTotalPi" class="text-2xl font-extrabold text-emerald-300 mt-1">0 Pi</div>
             </div>
+            <div class="bg-cybercard border border-cyberborder rounded-2xl p-4 col-span-2 sm:col-span-1">
+                <div class="text-xs text-slate-400">Reward Cair (Lunas)</div>
+                <div id="perfTotalPaidPi" class="text-2xl font-extrabold text-amber-300 mt-1">0 Pi</div>
+            </div>
+        </section>
+
+        <!-- Ringkasan Jadwal & Materi Voting Terbaru (Terhubung dari jadwal.html) -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-cyan-300">Agenda Voting Terbaru (Terhubung dari Jadwal &amp; Materi)</h2>
+                    <p class="text-[11px] text-slate-400">Agenda terbaru otomatis diposisikan paling atas beserta status partisipasi &amp; pencairan reward.</p>
+                </div>
+                <select id="perfScheduleFilterSelect"
+                    class="rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-1.5 text-xs text-white max-w-xs">
+                    <option value="ALL">Semua Agenda Kumulatif</option>
+                </select>
+            </div>
+            <div id="perfRecentSchedulesBar" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
         </section>
 
         <!-- Sorotan Performa Peserta yang Sedang Login (Jika Ada) -->
@@ -75,9 +95,9 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-base sm:text-lg font-bold text-white">Rekapitulasi Performa Terakhir & Kumulatif Peserta</h1>
+                    <h1 class="text-base sm:text-lg font-bold text-white">Rekapitulasi Performa Terakhir &amp; Kumulatif Peserta</h1>
                     <p class="text-xs text-slate-400">
-                        Setiap suara baru otomatis diakumulasikan dengan seluruh riwayat partisipasi, bobot keputusan, dan reward Pi sebelumnya.
+                        Setiap suara baru dan pembayaran reward Pi otomatis diakumulasikan dengan seluruh riwayat partisipasi sebelumnya.
                     </p>
                 </div>
                 <input id="perfSearchInput" type="search" placeholder="Cari kode (#999), username, tier, atau nama..."
@@ -89,8 +109,8 @@
                     <thead class="bg-slate-950 text-cyan-300 border-b border-slate-800">
                         <tr>
                             <th class="py-3 px-3">Rank</th>
-                            <th class="py-3 px-3">Kode & Tier</th>
-                            <th class="py-3 px-3">Username & Nama</th>
+                            <th class="py-3 px-3">Kode &amp; Tier</th>
+                            <th class="py-3 px-3">Username &amp; Nama</th>
                             <th class="py-3 px-3">Kehadiran Voting</th>
                             <th class="py-3 px-3">Distribusi Pilihan</th>
                             <th class="py-3 px-3">Skor Kumulatif</th>
@@ -106,24 +126,216 @@
     </main>
 
     <script type="module">
-        import { supabase, escapeHtml, getVoterSession, subscribeTableChanges } from './js/config.js';
+        import { supabase, escapeHtml, getVoterSession, subscribeTableChanges, getScheduleStatus } from './js/config.js';
+
+        const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
+        const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
+        const SHARED_PAYOUT_SYNC_KEY = 'gvh_payout_ledger_sync_v1';
 
         let performanceRows = [];
+        let allSchedulesOrdered = [];
+        let allVotesCache = [];
+        let allMembersCache = [];
+        let paidVoteIdSet = new Set();
         let schedulesMap = new Map();
 
         const tableBody = document.getElementById('performanceTableBody');
         const searchInput = document.getElementById('perfSearchInput');
+        const scheduleFilterSelect = document.getElementById('perfScheduleFilterSelect');
+        const recentSchedulesBar = document.getElementById('perfRecentSchedulesBar');
+
+        function sortSchedulesNewestFirst(list) {
+            return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+                const aCreated = a?.created_at ? new Date(a.created_at).getTime() : 0;
+                const bCreated = b?.created_at ? new Date(b.created_at).getTime() : 0;
+                if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && bCreated !== aCreated) {
+                    return bCreated - aCreated;
+                }
+                const aStart = a?.start_time ? new Date(a.start_time).getTime() : 0;
+                const bStart = b?.start_time ? new Date(b.start_time).getTime() : 0;
+                if (Number.isFinite(aStart) && Number.isFinite(bStart) && bStart !== aStart) {
+                    return bStart - aStart;
+                }
+                return String(b?.id || '').localeCompare(String(a?.id || ''));
+            });
+        }
+
+        function readSharedSchedulesFallback() {
+            const merged = new Map();
+            try {
+                const rawCache = localStorage.getItem(SHARED_SCHEDULES_CACHE_KEY);
+                const list = rawCache ? JSON.parse(rawCache) : [];
+                if (Array.isArray(list)) {
+                    for (const item of list) {
+                        if (item?.id) merged.set(String(item.id), item);
+                    }
+                }
+            } catch (_) {}
+            try {
+                const rawSelected = localStorage.getItem(SHARED_ACTIVE_TOPIC_KEY);
+                const ctx = rawSelected ? JSON.parse(rawSelected) : null;
+                if (ctx?.schedule?.id && !merged.has(String(ctx.schedule.id))) {
+                    merged.set(String(ctx.schedule.id), ctx.schedule);
+                }
+            } catch (_) {}
+            return sortSchedulesNewestFirst(Array.from(merged.values()));
+        }
 
         function getTierBadgeHtml(tier) {
             const t = String(tier || 'BRONZE').toUpperCase();
             const styles = {
                 DIAMOND: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
                 PLATINUM: 'bg-purple-500/20 text-purple-200 border-purple-400/50',
-                GOLD: 'bg-amber-500/20 text-amber-200 border-amber-400/50',
+                GOLD: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
                 SILVER: 'bg-slate-400/20 text-slate-200 border-slate-400/40',
                 BRONZE: 'bg-orange-900/30 text-orange-300 border-orange-600/40'
             };
             return `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold border ${styles[t] || styles.BRONZE}">${escapeHtml(t)}</span>`;
+        }
+
+        function renderRecentSchedulesCards() {
+            const topThree = allSchedulesOrdered.slice(0, 3);
+            if (!topThree.length) {
+                recentSchedulesBar.innerHTML = `<div class="col-span-full text-xs text-slate-400">Belum ada agenda voting terdaftar.</div>`;
+                return;
+            }
+
+            recentSchedulesBar.innerHTML = topThree.map((s, idx) => {
+                const status = getScheduleStatus(s.start_time, s.end_time);
+                const statusBadge = status === 'ACTIVE'
+                    ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">BERLANGSUNG</span>`
+                    : (status === 'UPCOMING'
+                        ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">BELUM MULAI</span>`
+                        : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600">SELESAI</span>`);
+
+                const topicVotes = allVotesCache.filter((v) => String(v.schedule_id) === String(s.id));
+                const topicPaidCount = topicVotes.filter((v) => v.is_rewarded || paidVoteIdSet.has(String(v.id))).length;
+
+                return `
+                    <div class="bg-slate-950/90 border ${idx === 0 ? 'border-cyan-500/50' : 'border-slate-800'} rounded-xl p-3 space-y-1.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <span class="text-[10px] font-mono text-cyan-300 font-bold">${idx === 0 ? 'TERBARU #1' : `AGENDA #${idx + 1}`}</span>
+                            ${statusBadge}
+                        </div>
+                        <div class="text-xs font-bold text-white truncate" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</div>
+                        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                            <span>Suara: <strong class="text-white">${topicVotes.length}</strong> (${topicPaidCount} cair)</span>
+                            <span class="text-emerald-300 font-bold">${Number(s.reward_amount || 0)} Pi</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function computeAndRenderRows() {
+            const selectedSchedFilter = scheduleFilterSelect.value || 'ALL';
+            const filteredSchedules = selectedSchedFilter === 'ALL'
+                ? allSchedulesOrdered
+                : allSchedulesOrdered.filter((s) => String(s.id) === String(selectedSchedFilter));
+
+            const filteredVotes = selectedSchedFilter === 'ALL'
+                ? allVotesCache
+                : allVotesCache.filter((v) => String(v.schedule_id) === String(selectedSchedFilter));
+
+            const totalSchedules = filteredSchedules.length;
+
+            const votesByMember = new Map();
+            for (const v of filteredVotes) {
+                const key = String(v.member_id);
+                if (!votesByMember.has(key)) votesByMember.set(key, []);
+                votesByMember.get(key).push(v);
+            }
+
+            let globalTotalPi = 0;
+            let globalPaidPi = 0;
+
+            performanceRows = allMembersCache.map((m) => {
+                const userVotes = votesByMember.get(String(m.id)) || [];
+                const votesCast = userVotes.length;
+                const agreeVotes = userVotes.filter((v) => v.main_choice === 'AGREE').length;
+                const neutralVotes = userVotes.filter((v) => v.main_choice === 'NEUTRAL').length;
+                const disagreeVotes = userVotes.filter((v) => v.main_choice === 'DISAGREE').length;
+                const cumulativeScore = userVotes.reduce((sum, v) => sum + Number(v.weight_score || 0), 0);
+                const avgIntensity = votesCast > 0
+                    ? Number((userVotes.reduce((sum, v) => sum + Number(v.intensity_level || 0), 0) / votesCast).toFixed(2))
+                    : 0;
+                const participationPct = totalSchedules > 0
+                    ? Number(((votesCast / totalSchedules) * 100).toFixed(2))
+                    : 0;
+
+                let earnedPi = 0;
+                let paidPi = 0;
+                for (const v of userVotes) {
+                    const sched = schedulesMap.get(String(v.schedule_id));
+                    const rew = Number(sched?.reward_amount || 0);
+                    earnedPi += rew;
+                    if (v.is_rewarded || paidVoteIdSet.has(String(v.id))) {
+                        paidPi += rew;
+                    }
+                }
+                globalTotalPi += earnedPi;
+                globalPaidPi += paidPi;
+
+                const perfIndex = Number((
+                    (totalSchedules > 0 ? (votesCast / totalSchedules) * 60 : 0) +
+                    (avgIntensity * 5) +
+                    Math.min(votesCast * 2.5, 15)
+                ).toFixed(2));
+
+                let tier = 'BRONZE';
+                if (votesCast >= 10 && participationPct >= 80) tier = 'DIAMOND';
+                else if (votesCast >= 5 && participationPct >= 60) tier = 'PLATINUM';
+                else if (votesCast >= 2) tier = 'GOLD';
+                else if (votesCast >= 1) tier = 'SILVER';
+
+                const lastVote = userVotes.length > 0 ? userVotes[userVotes.length - 1] : null;
+
+                return {
+                    member_id: m.id,
+                    member_code: m.member_code || '-',
+                    username: m.username || m.pi_username || '',
+                    full_name: m.full_name || 'Peserta',
+                    total_schedules_available: totalSchedules,
+                    total_votes_cast: votesCast,
+                    agree_votes: agreeVotes,
+                    neutral_votes: neutralVotes,
+                    disagree_votes: disagreeVotes,
+                    cumulative_weight_score: cumulativeScore,
+                    average_intensity: avgIntensity,
+                    participation_rate_pct: participationPct,
+                    total_reward_earned_pi: earnedPi,
+                    total_reward_paid_pi: paidPi,
+                    performance_index: perfIndex,
+                    tier_badge: tier,
+                    last_voted_schedule_id: lastVote?.schedule_id || null,
+                    last_voted_at: lastVote?.voted_at || null
+                };
+            }).sort((a, b) => {
+                if (b.performance_index !== a.performance_index) return b.performance_index - a.performance_index;
+                return b.total_votes_cast - a.total_votes_cast;
+            });
+
+            document.getElementById('perfTotalSchedules').textContent = String(allSchedulesOrdered.length);
+            document.getElementById('perfTotalMembers').textContent = String(allMembersCache.length);
+            document.getElementById('perfTotalVotes').textContent = String(filteredVotes.length);
+            document.getElementById('perfTotalPi').textContent = `${globalTotalPi.toFixed(4)} Pi`;
+            document.getElementById('perfTotalPaidPi').textContent = `${globalPaidPi.toFixed(4)} Pi`;
+
+            const session = getVoterSession();
+            const highlightBox = document.getElementById('myPerformanceHighlight');
+            if (session && session.memberId) {
+                const myData = performanceRows.find((r) => String(r.member_id) === String(session.memberId));
+                if (myData) {
+                    highlightBox.classList.remove('hidden');
+                    document.getElementById('myPerfUserLabel').textContent = `${myData.member_code} (@${myData.username})`;
+                    document.getElementById('myPerfTierBadge').textContent = `${myData.tier_badge} • ${myData.performance_index} PTS`;
+                    document.getElementById('myPerfSummaryText').textContent =
+                        `Total Partisipasi Kumulatif: ${myData.total_votes_cast} dari ${myData.total_schedules_available} acara (${myData.participation_rate_pct}%) | Skor Bersih Kumulatif: ${myData.cumulative_weight_score > 0 ? '+' : ''}${myData.cumulative_weight_score} | Akumulasi Reward: ${myData.total_reward_earned_pi.toFixed(4)} Pi (Cair: ${myData.total_reward_paid_pi.toFixed(4)} Pi).`;
+                }
+            }
+
+            renderRecentSchedulesCards();
+            renderPerformanceTable();
         }
 
         function renderPerformanceTable() {
@@ -191,126 +403,82 @@
         }
 
         async function loadCumulativePerformance() {
-            const [membersRes, schedRes, votesRes] = await Promise.all([
+            const prevFilter = scheduleFilterSelect.value || 'ALL';
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlSchedId = urlParams.get('schedule_id') || urlParams.get('id') || '';
+
+            const [membersRes, schedRes, votesRes, distRes] = await Promise.all([
                 supabase.from('members').select('id, member_code, username, pi_username, full_name, status'),
-                supabase.from('voting_schedules').select('id, title, reward_amount, start_time'),
-                supabase.from('votes').select('id, schedule_id, member_id, main_choice, intensity_level, weight_score, is_rewarded, voted_at').order('voted_at', { ascending: true })
+                supabase
+                    .from('voting_schedules')
+                    .select('id, title, reward_amount, start_time, end_time, created_at')
+                    .order('created_at', { ascending: false, nullsFirst: false })
+                    .order('start_time', { ascending: false }),
+                supabase
+                    .from('votes')
+                    .select('id, schedule_id, member_id, main_choice, intensity_level, weight_score, is_rewarded, voted_at')
+                    .order('voted_at', { ascending: true }),
+                supabase
+                    .from('reward_distributions')
+                    .select('vote_id')
             ]);
 
-            const membersList = membersRes.data || [];
-            const schedList = schedRes.data || [];
-            const votesList = votesRes.data || [];
-
-            schedulesMap = new Map(schedList.map((s) => [String(s.id), s]));
-            const totalSchedules = schedList.length;
-
-            // Kalkulasi kumulatif real-time langsung dari seluruh histori transaksi voting
-            const votesByMember = new Map();
-            for (const v of votesList) {
-                const key = String(v.member_id);
-                if (!votesByMember.has(key)) votesByMember.set(key, []);
-                votesByMember.get(key).push(v);
-            }
-
-            let globalTotalPi = 0;
-
-            performanceRows = membersList.map((m) => {
-                const userVotes = votesByMember.get(String(m.id)) || [];
-                const votesCast = userVotes.length;
-                const agreeVotes = userVotes.filter((v) => v.main_choice === 'AGREE').length;
-                const neutralVotes = userVotes.filter((v) => v.main_choice === 'NEUTRAL').length;
-                const disagreeVotes = userVotes.filter((v) => v.main_choice === 'DISAGREE').length;
-                const cumulativeScore = userVotes.reduce((sum, v) => sum + Number(v.weight_score || 0), 0);
-                const avgIntensity = votesCast > 0
-                    ? Number((userVotes.reduce((sum, v) => sum + Number(v.intensity_level || 0), 0) / votesCast).toFixed(2))
-                    : 0;
-                const participationPct = totalSchedules > 0
-                    ? Number(((votesCast / totalSchedules) * 100).toFixed(2))
-                    : 0;
-
-                let earnedPi = 0;
-                let paidPi = 0;
-                for (const v of userVotes) {
-                    const sched = schedulesMap.get(String(v.schedule_id));
-                    const rew = Number(sched?.reward_amount || 0);
-                    earnedPi += rew;
-                    if (v.is_rewarded) paidPi += rew;
-                }
-                globalTotalPi += earnedPi;
-
-                const perfIndex = Number((
-                    (totalSchedules > 0 ? (votesCast / totalSchedules) * 60 : 0) +
-                    (avgIntensity * 5) +
-                    Math.min(votesCast * 2.5, 15)
-                ).toFixed(2));
-
-                let tier = 'BRONZE';
-                if (votesCast >= 10 && participationPct >= 80) tier = 'DIAMOND';
-                else if (votesCast >= 5 && participationPct >= 60) tier = 'PLATINUM';
-                else if (votesCast >= 2) tier = 'GOLD';
-                else if (votesCast >= 1) tier = 'SILVER';
-
-                const lastVote = userVotes.length > 0 ? userVotes[userVotes.length - 1] : null;
-
-                return {
-                    member_id: m.id,
-                    member_code: m.member_code || '-',
-                    username: m.username || m.pi_username || '',
-                    full_name: m.full_name || 'Peserta',
-                    total_schedules_available: totalSchedules,
-                    total_votes_cast: votesCast,
-                    agree_votes: agreeVotes,
-                    neutral_votes: neutralVotes,
-                    disagree_votes: disagreeVotes,
-                    cumulative_weight_score: cumulativeScore,
-                    average_intensity: avgIntensity,
-                    participation_rate_pct: participationPct,
-                    total_reward_earned_pi: earnedPi,
-                    total_reward_paid_pi: paidPi,
-                    performance_index: perfIndex,
-                    tier_badge: tier,
-                    last_voted_schedule_id: lastVote?.schedule_id || null,
-                    last_voted_at: lastVote?.voted_at || null
-                };
-            }).sort((a, b) => {
-                if (b.performance_index !== a.performance_index) return b.performance_index - a.performance_index;
-                return b.total_votes_cast - a.total_votes_cast;
-            });
-
-            document.getElementById('perfTotalSchedules').textContent = String(totalSchedules);
-            document.getElementById('perfTotalMembers').textContent = String(membersList.length);
-            document.getElementById('perfTotalVotes').textContent = String(votesList.length);
-            document.getElementById('perfTotalPi').textContent = `${globalTotalPi.toFixed(4)} Pi`;
-
-            // Highlight performa terakhir user yang sedang login
-            const session = getVoterSession();
-            const highlightBox = document.getElementById('myPerformanceHighlight');
-            if (session && session.memberId) {
-                const myData = performanceRows.find((r) => String(r.member_id) === String(session.memberId));
-                if (myData) {
-                    highlightBox.classList.remove('hidden');
-                    document.getElementById('myPerfUserLabel').textContent = `${myData.member_code} (@${myData.username})`;
-                    document.getElementById('myPerfTierBadge').textContent = `${myData.tier_badge} • ${myData.performance_index} PTS`;
-                    document.getElementById('myPerfSummaryText').textContent =
-                        `Total Partisipasi Kumulatif: ${myData.total_votes_cast} dari ${myData.total_schedules_available} acara (${myData.participation_rate_pct}%) | Skor Bersih Kumulatif: ${myData.cumulative_weight_score > 0 ? '+' : ''}${myData.cumulative_weight_score} | Total Akumulasi Reward: ${myData.total_reward_earned_pi.toFixed(4)} Pi.`;
+            allMembersCache = membersRes.data || [];
+            const fallbackScheds = readSharedSchedulesFallback();
+            const mergedSchedMap = new Map();
+            for (const s of [...(schedRes.data || []), ...fallbackScheds]) {
+                if (s?.id && !mergedSchedMap.has(String(s.id))) {
+                    mergedSchedMap.set(String(s.id), s);
                 }
             }
 
-            renderPerformanceTable();
+            allSchedulesOrdered = sortSchedulesNewestFirst(Array.from(mergedSchedMap.values()));
+            schedulesMap = new Map(allSchedulesOrdered.map((s) => [String(s.id), s]));
+            allVotesCache = votesRes.data || [];
+            paidVoteIdSet = new Set([
+                ...allVotesCache.filter((v) => v.is_rewarded).map((v) => String(v.id)),
+                ...(distRes.data || []).map((d) => String(d.vote_id))
+            ]);
+
+            scheduleFilterSelect.innerHTML = `<option value="ALL">Semua Agenda Kumulatif (${allSchedulesOrdered.length})</option>` +
+                allSchedulesOrdered.map((s, idx) =>
+                    `<option value="${escapeHtml(String(s.id))}">${idx === 0 ? '[TERBARU] ' : ''}${escapeHtml(s.title)}</option>`
+                ).join('');
+
+            if (prevFilter !== 'ALL' && allSchedulesOrdered.some((s) => String(s.id) === String(prevFilter))) {
+                scheduleFilterSelect.value = prevFilter;
+            } else if (urlSchedId && allSchedulesOrdered.some((s) => String(s.id) === String(urlSchedId))) {
+                scheduleFilterSelect.value = urlSchedId;
+            } else {
+                scheduleFilterSelect.value = 'ALL';
+            }
+
+            computeAndRenderRows();
         }
 
         searchInput.addEventListener('input', renderPerformanceTable);
+        scheduleFilterSelect.addEventListener('change', computeAndRenderRows);
 
         const unsubVotes = subscribeTableChanges('rt-perf-votes', 'votes', loadCumulativePerformance);
         const unsubSched = subscribeTableChanges('rt-perf-sched', 'voting_schedules', loadCumulativePerformance);
         const unsubMembers = subscribeTableChanges('rt-perf-members', 'members', loadCumulativePerformance);
+        const unsubDist = subscribeTableChanges('rt-perf-dist', 'reward_distributions', loadCumulativePerformance);
+
+        const handleStorageSync = (e) => {
+            if ([SHARED_SCHEDULES_CACHE_KEY, SHARED_ACTIVE_TOPIC_KEY, SHARED_PAYOUT_SYNC_KEY].includes(e.key)) {
+                loadCumulativePerformance();
+            }
+        };
 
         window.addEventListener('focus', loadCumulativePerformance);
+        window.addEventListener('storage', handleStorageSync);
         window.addEventListener('beforeunload', () => {
             window.removeEventListener('focus', loadCumulativePerformance);
+            window.removeEventListener('storage', handleStorageSync);
             unsubVotes();
             unsubSched();
             unsubMembers();
+            unsubDist();
         });
 
         loadCumulativePerformance();
