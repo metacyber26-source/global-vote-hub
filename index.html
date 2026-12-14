@@ -114,7 +114,8 @@
                 <a href="performa.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-emerald-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
                     Performa &amp; Bonus
                 </a>
-                <a href="partisipasi.html" data-i18n="nav_participation" class="px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-purple-300 transition">
+                <a href="partisipasi.html" data-admin-only="true" data-i18n="nav_participation"
+                    class="admin-protected-link px-3 py-2 rounded-xl bg-cybercard hover:border-purple-400 border border-slate-800 text-center font-semibold text-purple-300 transition">
                     Partisipasi &amp; Pi Pay
                 </a>
                 <a href="berita-acara.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
@@ -138,9 +139,9 @@
                         class="px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-amber-500 to-cyan-500 text-slate-950 hover:opacity-90 transition">
                         + Daftar Anggota Baru
                     </a>
-                    <a href="partisipasi.html" data-i18n="nav_participation"
-                        class="px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 transition">
-                        Partisipasi
+                    <a id="voterCardParticipationBtn" href="partisipasi.html" data-admin-only="true" data-i18n="nav_participation"
+                        class="admin-protected-link hidden px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 transition">
+                        Partisipasi &amp; Reward
                     </a>
                     <span id="piNetworkBadge" data-i18n="pi_sdk_ready"
                         class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300">
@@ -503,6 +504,7 @@
         let isReloadingSchedules = false;
         let isAppBooted = false;
         let indexCountdownInterval = null;
+        let pendingAdminRedirectUrl = null;
         const inFlightPortalDeleteIds = new Set();
         let activePaymentLock = null;
         let piSdkInitialized = false;
@@ -520,6 +522,18 @@
             const active = document.activeElement;
             if (!active) return false;
             return active.closest('#voterLoginForm, #adminLoginForm') !== null;
+        }
+
+        function hasVerifiedAdminAccess() {
+            try {
+                if (typeof isAdminAuthenticated === 'function' && isAdminAuthenticated()) {
+                    return true;
+                }
+                const session = typeof getAdminSession === 'function' ? getAdminSession() : null;
+                return Boolean(session && (session.username || session.token || session.authenticated));
+            } catch {
+                return false;
+            }
         }
 
         const CHOICE_LABELS_EN = {
@@ -1109,7 +1123,7 @@
         }
 
         document.getElementById('toggleRegistrationBtn').addEventListener('click', async () => {
-            if (!isAdminAuthenticated()) return;
+            if (!hasVerifiedAdminAccess()) return;
             const toggleBtn = document.getElementById('toggleRegistrationBtn');
             const nextState = !isRegistrationEnabled;
             toggleBtn.disabled = true;
@@ -1185,7 +1199,6 @@
                     }
                     return existsRow.id.trim();
                 }
-                // Stale or non-existent memberId: fall through to lookup by member_code or pi_username.
             }
 
             if (!isSupabaseConfigured) {
@@ -1341,7 +1354,7 @@
 
         async function handleAdminDeleteScheduleFromPortal(scheduleId, scheduleTitle) {
             const cleanId = String(scheduleId || '').trim();
-            if (!cleanId || inFlightPortalDeleteIds.has(cleanId) || !isAdminAuthenticated()) return;
+            if (!cleanId || inFlightPortalDeleteIds.has(cleanId) || !hasVerifiedAdminAccess()) return;
 
             const confirmed = await openPortalConfirmModal(
                 `Hapus permanen topik "${scheduleTitle}" beserta seluruh lampiran materi, riwayat suara, dan data partisipasi terkait?`
@@ -1410,7 +1423,7 @@
             const grid = document.getElementById('adminScheduleCardsGrid');
             if (!grid || !adminScheduleControlSection) return;
 
-            if (!isAdminAuthenticated()) {
+            if (!hasVerifiedAdminAccess()) {
                 adminScheduleControlSection.classList.add('hidden');
                 grid.innerHTML = '';
                 return;
@@ -1450,9 +1463,9 @@
                                     class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 font-semibold transition">
                                     Berita Acara
                                 </a>
-                                <a href="partisipasi.html?schedule_id=${encodedId}"
-                                    class="px-2 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-500/35 font-semibold transition">
-                                    Partisipasi
+                                <a href="partisipasi.html?schedule_id=${encodedId}" data-admin-only="true"
+                                    class="admin-protected-link px-2 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-500/35 font-semibold transition">
+                                    Partisipasi &amp; Reward
                                 </a>
                                 <a href="kesimpulan.html?id=${encodedId}"
                                     class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/35 font-semibold transition">
@@ -1468,6 +1481,8 @@
                 `;
             }).join('');
 
+            syncAdminOnlyElements();
+
             document.querySelectorAll('.portal-admin-delete-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     const id = btn.getAttribute('data-portal-delete-id') || '';
@@ -1482,9 +1497,32 @@
             });
         }
 
+        function syncAdminOnlyElements() {
+            const isAdmin = hasVerifiedAdminAccess();
+            const voterCardPartBtn = document.getElementById('voterCardParticipationBtn');
+
+            document.querySelectorAll('[data-admin-only="true"]').forEach((el) => {
+                if (el.id === 'voterCardParticipationBtn') {
+                    el.classList.toggle('hidden', !isAdmin);
+                } else {
+                    el.classList.toggle('hidden', !isAdmin);
+                }
+                el.setAttribute('aria-hidden', String(!isAdmin));
+                if (!isAdmin) {
+                    el.setAttribute('tabindex', '-1');
+                } else {
+                    el.removeAttribute('tabindex');
+                }
+            });
+
+            if (voterCardPartBtn && !isAdmin) {
+                voterCardPartBtn.classList.add('hidden');
+            }
+        }
+
         function syncAdminUi() {
             const adminSession = getAdminSession();
-            const isAdmin = Boolean(adminSession);
+            const isAdmin = hasVerifiedAdminAccess();
             const adminNavBar = document.getElementById('adminNavBar');
             const openBtn = document.getElementById('openAdminModalBtn');
             const adminLabel = document.getElementById('activeAdminUserLabel');
@@ -1506,8 +1544,23 @@
                 openBtn.textContent = t('nav_admin_panel');
                 openBtn.className = 'px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition';
             }
+
+            syncAdminOnlyElements();
             renderRegistrationButtonsState();
         }
+
+        document.addEventListener('click', (e) => {
+            const protectedLink = e.target.closest('[data-admin-only="true"]');
+            if (!protectedLink) return;
+
+            if (!hasVerifiedAdminAccess()) {
+                e.preventDefault();
+                e.stopPropagation();
+                const targetHref = protectedLink.getAttribute('href');
+                pendingAdminRedirectUrl = targetHref && !targetHref.startsWith('#') ? targetHref : 'partisipasi.html';
+                openAdminModal();
+            }
+        }, true);
 
         function syncVoterUi() {
             const loginForm = document.getElementById('voterLoginForm');
@@ -1535,6 +1588,8 @@
                 loginForm.classList.remove('hidden');
                 authCard.classList.add('hidden');
             }
+
+            syncAdminOnlyElements();
         }
 
         function resetDraft() {
@@ -2264,6 +2319,7 @@
 
         function closeAdminModal() {
             adminModal.classList.add('hidden');
+            pendingAdminRedirectUrl = null;
         }
 
         document.getElementById('toggleAdminPassBtn').addEventListener('click', () => {
@@ -2305,8 +2361,13 @@
                     return;
                 }
 
+                const redirectTarget = pendingAdminRedirectUrl;
                 closeAdminModal();
                 syncAdminUi();
+
+                if (redirectTarget) {
+                    window.location.href = redirectTarget;
+                }
             } catch (err) {
                 adminError.classList.remove('hidden');
                 adminError.textContent = err.message || 'Gagal memverifikasi akses admin.';
@@ -2319,6 +2380,7 @@
 
         document.getElementById('adminLogoutBtn').addEventListener('click', () => {
             logoutAdmin();
+            pendingAdminRedirectUrl = null;
             syncAdminUi();
         });
 
@@ -2472,6 +2534,7 @@
 
             setupMultiLanguageSelector();
             applyTranslations(document, getLang());
+            syncAdminOnlyElements();
             await initPiSdk();
             currentVoter = normalizeVoterRecord(null, getVoterSession());
             if (currentVoter) {
@@ -2481,7 +2544,7 @@
             syncAdminUi();
             await loadRegistrationSetting();
 
-            if (new URLSearchParams(window.location.search).get('admin_required') === '1' && !isAdminAuthenticated()) {
+            if (new URLSearchParams(window.location.search).get('admin_required') === '1' && !hasVerifiedAdminAccess()) {
                 openAdminModal();
             }
 
