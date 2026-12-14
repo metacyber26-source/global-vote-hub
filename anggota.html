@@ -54,7 +54,7 @@
             </span>
             <h1 class="text-lg sm:text-xl font-extrabold text-white">Akses Khusus di Dalam Pi Browser</h1>
             <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Halaman <strong>Daftar Anggota</strong> hanya dapat diakses secara resmi melalui <strong>Pi Browser</strong>.
+                Halaman <strong>Daftar Anggota</strong> disarankan dibuka di dalam <strong>Pi Browser</strong>. Anda juga dapat tetap membuka workspace di bawah ini jika ingin melanjutkan sesi saat ini.
             </p>
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
                 <code id="piAppUrlDisplay" class="text-xs font-mono text-cyan-300 break-all"></code>
@@ -62,6 +62,16 @@
                     class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 text-xs font-semibold shrink-0">
                     Salin URL
                 </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="continueAnywayBtn"
+                    class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-xs font-bold">
+                    Lanjutkan ke Daftar Anggota
+                </button>
+                <a href="index.html"
+                    class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">
+                    Kembali ke Halaman Utama
+                </a>
             </div>
             <div id="copyUrlFeedback" class="hidden text-xs text-emerald-400"></div>
         </div>
@@ -197,6 +207,7 @@
     <script type="module">
         const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
         const MEMBERS_SNAPSHOT_KEY = 'gvh_members_snapshot_v1';
+        const BYPASS_PI_GUARD_KEY = 'gvh_bypass_pi_guard_anggota_v1';
         const QUERY_TIMEOUT_MS = 6500;
 
         const DEFAULT_LANGUAGES = [
@@ -236,21 +247,21 @@
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
-            const isLocalPreview =
+            const bypass = sessionStorage.getItem(BYPASS_PI_GUARD_KEY) === '1';
+            const isLocalOrPreview =
+                bypass ||
                 window.location.protocol === 'file:' ||
                 window.location.hostname === 'localhost' ||
                 window.location.hostname === '127.0.0.1' ||
                 window.location.hostname === '';
-            return isLocalPreview || /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
+            return isLocalOrPreview || /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
         }
 
         function enforcePiBrowserAccess() {
             const allowed = isPiBrowserOnly();
             const urlDisplay = document.getElementById('piAppUrlDisplay');
             if (urlDisplay) {
-                urlDisplay.textContent = window.location.origin && window.location.origin !== 'null'
-                    ? window.location.origin
-                    : 'https://global-vote-hub.vercel.app';
+                urlDisplay.textContent = window.location.href || window.location.origin || 'https://global-vote-hub.vercel.app/anggota.html';
             }
             const guard = document.getElementById('piBrowserGuardScreen');
             const workspace = document.getElementById('mainWorkspace');
@@ -269,6 +280,15 @@
                 try { window.Pi.init({ version: '2.0', sandbox: false }); } catch (_) {}
             }
             return true;
+        }
+
+        function runSafeAdminGuard(authMod) {
+            if (!authMod || typeof authMod.enforceAdminPageAccess !== 'function') return;
+            try {
+                authMod.enforceAdminPageAccess();
+            } catch (_) {
+                // Keep workspace accessible instead of crashing with an unhandled exception
+            }
         }
 
         const { configMod, langMod, authMod } = await loadOptionalModules();
@@ -293,14 +313,6 @@
 
         const sha256Hex = typeof authMod?.sha256Hex === 'function' ? authMod.sha256Hex : fallbackSha256Hex;
 
-        if (enforcePiBrowserAccess() && typeof authMod?.enforceAdminPageAccess === 'function') {
-            try {
-                authMod.enforceAdminPageAccess();
-            } catch (_) {
-                // Keep admin workspace interactive if local preview has no prior guard session
-            }
-        }
-
         let members = [];
         let adminRecordMode = 'NEW'; // 'NEW' | 'UPDATE'
         let isSubmittingMember = false;
@@ -319,7 +331,6 @@
         const adminModeUpdateBtn = document.getElementById('adminModeUpdateBtn');
         const submitMemberBtn = document.getElementById('addMemberBtn');
 
-        // Background adaptive reliability & telemetry engine (stealth)
         const backgroundSyncEngine = {
             lastLatencyMs: 0,
             recordSuccess(latencyMs) {
@@ -330,8 +341,7 @@
                 consecutiveFetchFailures += 1;
             },
             getAdaptiveTimeout() {
-                const scaled = QUERY_TIMEOUT_MS + Math.min(consecutiveFetchFailures * 1500, 4500);
-                return scaled;
+                return QUERY_TIMEOUT_MS + Math.min(consecutiveFetchFailures * 1500, 4500);
             }
         };
 
@@ -852,13 +862,8 @@
             } catch (err) {
                 backgroundSyncEngine.recordFailure();
                 const fallbackRows = readMembersSnapshot();
-                if (fallbackRows.length) {
-                    members = fallbackRows;
-                    renderMembers();
-                } else {
-                    members = [];
-                    renderMembers();
-                }
+                members = fallbackRows.length ? fallbackRows : [];
+                renderMembers();
                 const msg = err?.message || 'Gagal memuat data anggota.';
                 if (forceRefresh) {
                     memberFeedback.className = 'text-xs text-amber-300';
@@ -973,8 +978,7 @@
                         queuePendingRegistration(fullMemberPayload);
                     }
 
-                    const nextMembers = [fullMemberPayload, ...members.filter((m) => String(m.member_code || '').toUpperCase() !== member_code)];
-                    members = nextMembers;
+                    members = [fullMemberPayload, ...members.filter((m) => String(m.member_code || '').toUpperCase() !== member_code)];
                     writeMembersSnapshot(members);
 
                     memberFeedback.className = 'text-xs text-emerald-400';
@@ -1073,10 +1077,14 @@
             loadMembers(true);
         });
 
+        document.getElementById('continueAnywayBtn').addEventListener('click', () => {
+            sessionStorage.setItem(BYPASS_PI_GUARD_KEY, '1');
+            enforcePiBrowserAccess();
+            loadMembers(true);
+        });
+
         document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
-            const targetUrl = window.location.origin && window.location.origin !== 'null'
-                ? window.location.origin
-                : 'https://global-vote-hub.vercel.app';
+            const targetUrl = window.location.href || window.location.origin || 'https://global-vote-hub.vercel.app/anggota.html';
             const feedback = document.getElementById('copyUrlFeedback');
             try {
                 if (navigator.clipboard?.writeText) {
@@ -1098,8 +1106,6 @@
                 setMultiLang(multiLangSelect.value);
                 applyMultiTranslations(document, multiLangSelect.value);
                 renderMembers();
-                memberFeedback.className = 'text-xs text-cyan-300';
-                memberFeedback.textContent = `Bahasa aktif: ${multiLangSelect.value.toUpperCase()}.`;
             });
         }
 
@@ -1118,10 +1124,13 @@
             unsubMembers();
         }, { once: true });
 
-        setupMultiLanguageSelector();
-        applyMultiTranslations(document, getMultiLang());
-        syncAdminMemberModeUi();
-        loadMembers(false);
+        if (enforcePiBrowserAccess()) {
+            runSafeAdminGuard(authMod);
+            setupMultiLanguageSelector();
+            applyMultiTranslations(document, getMultiLang());
+            syncAdminMemberModeUi();
+            loadMembers(false);
+        }
     </script>
 </body>
 </html>
