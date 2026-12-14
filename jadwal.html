@@ -49,8 +49,8 @@
         <nav class="flex flex-wrap gap-2 text-xs">
             <a href="voting.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300" data-i18n="nav_voting">Bilik Suara</a>
             <a href="anggota.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_members">Anggota</a>
-            <a href="partisipasi.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_participation">Partisipasi &amp; Reward</a>
-            <a href="performa.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Performa Kumulatif</a>
+            <a href="partisipasi.html" id="topNavPartisipasiLink" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_participation">Partisipasi &amp; Reward</a>
+            <a href="performa.html" id="topNavPerformaLink" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Performa Kumulatif</a>
             <a href="berita-acara.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_minutes">Berita Acara</a>
             <a href="kesimpulan.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_conclusion">Kesimpulan</a>
         </nav>
@@ -328,7 +328,15 @@
         const ENDED_TOPIC_RETENTION_LIMIT = 10;
         const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
         const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
+        const SHARED_BROADCAST_CHANNEL = 'gvh_realtime_bridge_v1';
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+        let bridgeChannel = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                bridgeChannel = new BroadcastChannel(SHARED_BROADCAST_CHANNEL);
+            }
+        } catch (_) {}
 
         function isStrictUuid(value) {
             return typeof value === 'string' && UUID_REGEX.test(value.trim());
@@ -350,20 +358,38 @@
             });
         }
 
+        function updateTopNavigationLinks(activeSched) {
+            if (!activeSched?.id) return;
+            const encodedId = encodeURIComponent(String(activeSched.id));
+            const partNav = document.getElementById('topNavPartisipasiLink');
+            const perfNav = document.getElementById('topNavPerformaLink');
+            if (partNav) partNav.href = `partisipasi.html?schedule_id=${encodedId}`;
+            if (perfNav) perfNav.href = `performa.html?schedule_id=${encodedId}`;
+        }
+
         function syncSchedulesToSharedBridge(rows, selectedSchedule = null) {
             try {
                 const sorted = sortSchedulesNewestFirst(rows);
                 localStorage.setItem(SHARED_SCHEDULES_CACHE_KEY, JSON.stringify(sorted));
-                if (selectedSchedule && selectedSchedule.id) {
+                const targetSelected = (selectedSchedule && selectedSchedule.id)
+                    ? selectedSchedule
+                    : (sorted[0] || null);
+
+                if (targetSelected && targetSelected.id) {
                     localStorage.setItem(SHARED_ACTIVE_TOPIC_KEY, JSON.stringify({
-                        schedule: selectedSchedule,
+                        schedule: targetSelected,
                         updatedAt: Date.now()
                     }));
-                } else if (sorted.length > 0 && !localStorage.getItem(SHARED_ACTIVE_TOPIC_KEY)) {
-                    localStorage.setItem(SHARED_ACTIVE_TOPIC_KEY, JSON.stringify({
-                        schedule: sorted[0],
-                        updatedAt: Date.now()
-                    }));
+                    updateTopNavigationLinks(targetSelected);
+                }
+
+                if (bridgeChannel) {
+                    bridgeChannel.postMessage({
+                        type: 'SCHEDULES_SYNCED',
+                        schedules: sorted,
+                        selectedSchedule: targetSelected,
+                        ts: Date.now()
+                    });
                 }
             } catch (_) {}
         }
@@ -1442,9 +1468,12 @@
                         </button>
                     </div>
                 ` : `
-                    <div class="pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-                        <span>Kontrol manajemen topik khusus Administrator</span>
-                        <a href="index.html?admin_required=1" class="text-purple-300 hover:underline font-semibold">Login Admin</a>
+                    <div class="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <div class="flex items-center gap-2">
+                            <a href="partisipasi.html?schedule_id=${encodedId}" data-bridge-schedule-id="${safeId}" class="bridge-topic-link text-purple-300 hover:underline font-semibold">Partisipasi ↗</a>
+                            <a href="performa.html?schedule_id=${encodedId}" data-bridge-schedule-id="${safeId}" class="bridge-topic-link text-cyan-300 hover:underline font-semibold">Performa ↗</a>
+                        </div>
+                        <a href="index.html?admin_required=1" class="text-amber-300 hover:underline font-semibold">Login Admin</a>
                     </div>
                 `;
 
@@ -1509,21 +1538,29 @@
                     renderSchedules();
                 }
 
-                const [schedRes, matRes] = await Promise.all([
-                    executeWithNetworkRetry(() =>
+                let schedRes = await executeWithNetworkRetry(() =>
+                    supabase
+                        .from('voting_schedules')
+                        .select('*')
+                        .order('created_at', { ascending: false, nullsFirst: false })
+                        .order('start_time', { ascending: false })
+                );
+
+                if (schedRes.error) {
+                    schedRes = await executeWithNetworkRetry(() =>
                         supabase
                             .from('voting_schedules')
                             .select('*')
-                            .order('created_at', { ascending: false, nullsFirst: false })
                             .order('start_time', { ascending: false })
-                    ),
-                    executeWithNetworkRetry(() =>
-                        supabase
-                            .from('schedule_materials')
-                            .select('*')
-                            .order('sort_order', { ascending: true })
-                    )
-                ]);
+                    );
+                }
+
+                const matRes = await executeWithNetworkRetry(() =>
+                    supabase
+                        .from('schedule_materials')
+                        .select('*')
+                        .order('sort_order', { ascending: true })
+                ).catch(() => ({ error: true, data: [] }));
 
                 if (schedRes.error) {
                     if (!allSchedules.length) {
@@ -1793,7 +1830,6 @@
                     }
                 }
 
-                // Tempatkan jadwal terbaru di urutan paling atas & sinkronkan ke partisipasi.html dan performa.html
                 allSchedules = sortSchedulesNewestFirst([createdSchedule, ...allSchedules.filter((s) => String(s.id) !== String(createdSchedule.id))]);
                 syncSchedulesToSharedBridge(allSchedules, createdSchedule);
                 renderSchedules();
@@ -1873,6 +1909,7 @@
         window.addEventListener('beforeunload', () => {
             clearInterval(clockInterval);
             clearObjectUrls();
+            if (bridgeChannel) { try { bridgeChannel.close(); } catch (_) {} }
             document.removeEventListener('visibilitychange', handleScheduleVisibility);
             window.removeEventListener('focus', handleScheduleFocus);
             unsubProposals();
