@@ -139,7 +139,7 @@
                 </div>
 
                 <div class="lg:col-span-2">
-                    <label class="block text-xs text-slate-300 mb-1">Wilayah Komunitas (Chapter)</label>
+                    <label for="chapterInput" class="block text-xs text-slate-300 mb-1">Wilayah Komunitas (Chapter)</label>
                     <select id="chapterInput"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white font-semibold">
                         <option value="ICP2E JAKARTA">ICP2E JAKARTA</option>
@@ -230,8 +230,10 @@
     <script type="module">
         const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
         const MEMBERS_SNAPSHOT_KEY = 'gvh_members_snapshot_v1';
+        const CHAPTER_PREF_KEY = 'gvh_selected_community_chapter_v1';
         const BYPASS_PI_GUARD_KEY = 'gvh_bypass_pi_guard_anggota_v1';
         const QUERY_TIMEOUT_MS = 6500;
+        const DEFAULT_CHAPTER = 'ICP2E JAKARTA';
 
         const DEFAULT_LANGUAGES = [
             { code: 'id', label: 'ID', name: 'Indonesia' },
@@ -344,6 +346,7 @@
         let isLoadingMembers = false;
         let pendingReloadAfterLock = false;
         let consecutiveFetchFailures = 0;
+        let activeCommunityChapter = DEFAULT_CHAPTER;
 
         const memberForm = document.getElementById('memberForm');
         const memberTableBody = document.getElementById('memberTableBody');
@@ -355,6 +358,7 @@
         const adminModeNewBtn = document.getElementById('adminModeNewBtn');
         const adminModeUpdateBtn = document.getElementById('adminModeUpdateBtn');
         const submitMemberBtn = document.getElementById('addMemberBtn');
+        const chapterInput = document.getElementById('chapterInput');
 
         const backgroundSyncEngine = {
             lastLatencyMs: 0,
@@ -370,6 +374,72 @@
             }
         };
 
+        /**
+         * Normalizes community chapter selection so the chosen chapter is consistently
+         * preserved across form submissions, table rendering, and snapshot sync.
+         */
+        function normalizeCommunityChapter(rawChapter, fallback = activeCommunityChapter || DEFAULT_CHAPTER) {
+            const candidate = String(rawChapter || '').trim().toUpperCase();
+            if (!candidate || candidate === 'INDONESIA') {
+                return String(fallback || DEFAULT_CHAPTER).trim().toUpperCase() || DEFAULT_CHAPTER;
+            }
+            return candidate;
+        }
+
+        function ensureChapterOption(selectEl, chapterValue) {
+            if (!selectEl) return DEFAULT_CHAPTER;
+            const normalized = normalizeCommunityChapter(chapterValue, DEFAULT_CHAPTER);
+            const exists = Array.from(selectEl.options).some(
+                (opt) => String(opt.value || '').toUpperCase() === normalized
+            );
+            if (!exists) {
+                const opt = document.createElement('option');
+                opt.value = normalized;
+                opt.textContent = normalized;
+                selectEl.appendChild(opt);
+            }
+            selectEl.value = normalized;
+            return normalized;
+        }
+
+        function persistCommunityChapterPreference(chapterValue) {
+            const normalized = normalizeCommunityChapter(chapterValue, DEFAULT_CHAPTER);
+            activeCommunityChapter = normalized;
+            try {
+                localStorage.setItem(CHAPTER_PREF_KEY, normalized);
+            } catch (_) {}
+            return normalized;
+        }
+
+        function restoreCommunityChapterPreference() {
+            let saved = DEFAULT_CHAPTER;
+            try {
+                saved = localStorage.getItem(CHAPTER_PREF_KEY) || DEFAULT_CHAPTER;
+            } catch (_) {}
+            const normalized = normalizeCommunityChapter(saved, DEFAULT_CHAPTER);
+            activeCommunityChapter = normalized;
+            return ensureChapterOption(chapterInput, normalized);
+        }
+
+        function resolveMemberChapter(row) {
+            if (!row || typeof row !== 'object') return activeCommunityChapter || DEFAULT_CHAPTER;
+            const explicitChapter = String(row.chapter || row.community_chapter || row.wilayah || '').trim().toUpperCase();
+            if (explicitChapter && explicitChapter !== 'INDONESIA') {
+                return explicitChapter;
+            }
+            const codeKey = String(row.member_code || row.username || row.pi_username || '').toUpperCase();
+            const cachedSnap = readMembersSnapshot().find(
+                (item) => String(item.member_code || item.username || item.pi_username || '').toUpperCase() === codeKey
+            );
+            const cachedChapter = String(cachedSnap?.chapter || '').trim().toUpperCase();
+            if (cachedChapter && cachedChapter !== 'INDONESIA') {
+                return cachedChapter;
+            }
+            return explicitChapter === 'INDONESIA'
+                ? (activeCommunityChapter || DEFAULT_CHAPTER)
+                : (activeCommunityChapter || DEFAULT_CHAPTER);
+        }
+
         function readMembersSnapshot() {
             try {
                 const raw = localStorage.getItem(MEMBERS_SNAPSHOT_KEY);
@@ -382,22 +452,44 @@
 
         function writeMembersSnapshot(rows) {
             try {
-                localStorage.setItem(MEMBERS_SNAPSHOT_KEY, JSON.stringify(Array.isArray(rows) ? rows : []));
+                const normalizedRows = (Array.isArray(rows) ? rows : []).map((row) => ({
+                    ...row,
+                    chapter: resolveMemberChapter(row)
+                }));
+                localStorage.setItem(MEMBERS_SNAPSHOT_KEY, JSON.stringify(normalizedRows));
             } catch (_) {}
         }
 
         function mergeLocalAndRemoteMembers(remoteRows, localRows) {
+            const snapshotRows = readMembersSnapshot();
+            const snapshotMap = new Map();
+            snapshotRows.forEach((row) => {
+                const key = String(row.member_code || row.username || row.id).toUpperCase();
+                snapshotMap.set(key, row);
+            });
+
             const mergedMap = new Map();
             (Array.isArray(remoteRows) ? remoteRows : []).forEach((row) => {
                 const key = String(row.member_code || row.username || row.id).toUpperCase();
-                mergedMap.set(key, row);
+                const snapRow = snapshotMap.get(key);
+                const remoteChapter = String(row.chapter || '').trim().toUpperCase();
+                const snapChapter = String(snapRow?.chapter || '').trim().toUpperCase();
+                const resolvedChapter = (!remoteChapter || remoteChapter === 'INDONESIA') && snapChapter && snapChapter !== 'INDONESIA'
+                    ? snapChapter
+                    : normalizeCommunityChapter(remoteChapter, activeCommunityChapter || DEFAULT_CHAPTER);
+                mergedMap.set(key, { ...row, chapter: resolvedChapter });
             });
+
             (Array.isArray(localRows) ? localRows : []).forEach((row) => {
                 const key = String(row.member_code || row.username || row.id).toUpperCase();
                 if (!mergedMap.has(key)) {
-                    mergedMap.set(key, row);
+                    mergedMap.set(key, {
+                        ...row,
+                        chapter: normalizeCommunityChapter(row.chapter, activeCommunityChapter || DEFAULT_CHAPTER)
+                    });
                 }
             });
+
             return Array.from(mergedMap.values());
         }
 
@@ -451,6 +543,7 @@
                 : [];
             const inferredNftType = rawPayload.delegation_nft_type
                 || (hashes.length === 3 ? 'PIDAY2026_3' : 'GARUDA_1');
+            const normalizedChapter = normalizeCommunityChapter(rawPayload.chapter, activeCommunityChapter || DEFAULT_CHAPTER);
 
             return {
                 id: rawPayload.id || `local_${code}_${Date.now()}`,
@@ -460,7 +553,7 @@
                 pi_username: String(rawPayload.pi_username || cleanUsername).replace(/^@+/, '').trim().toLowerCase(),
                 pi_uid: rawPayload.pi_uid || null,
                 full_name: String(rawPayload.full_name || '').trim(),
-                chapter: String(rawPayload.chapter || 'ICP2E JAKARTA').trim().toUpperCase() || 'ICP2E JAKARTA',
+                chapter: normalizedChapter,
                 governance_role: rawPayload.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER',
                 voter_category: (rawPayload.voter_category === 'DELEGATOR' || parsedCode.isDelegator || code.startsWith('D#'))
                     ? 'DELEGATOR'
@@ -489,6 +582,7 @@
                 wallet_address: payload.wallet_address,
                 status: payload.status
             };
+            if (payload.chapter !== undefined) minimal.chapter = payload.chapter;
             if (payload.username !== undefined) minimal.username = payload.username;
             if (payload.garuda_number !== undefined) minimal.garuda_number = payload.garuda_number;
             return minimal;
@@ -499,7 +593,7 @@
                 const raw = localStorage.getItem(PENDING_REG_QUEUE_KEY);
                 const queue = raw ? JSON.parse(raw) : [];
                 const nextQueue = Array.isArray(queue) ? queue : [];
-                nextQueue.push(item);
+                nextQueue.push(sanitizeMemberPayload(item));
                 localStorage.setItem(PENDING_REG_QUEUE_KEY, JSON.stringify(nextQueue));
             } catch (_) {}
         }
@@ -521,10 +615,16 @@
                         5000
                     );
                     if (existingCode.data?.id) {
-                        const upd = await withTimeout(
+                        let upd = await withTimeout(
                             supabase.from('members').update(dbRow).eq('id', existingCode.data.id),
                             5000
                         );
+                        if (upd.error && isSchemaColumnError(upd.error)) {
+                            upd = await withTimeout(
+                                supabase.from('members').update(buildMinimalPayload(dbRow)).eq('id', existingCode.data.id),
+                                5000
+                            );
+                        }
                         if (upd.error && upd.error.code !== '23505') remaining.push(item);
                         continue;
                     }
@@ -536,10 +636,16 @@
                         )
                         : { data: null };
                     if (existingUser.data?.id) {
-                        const upd = await withTimeout(
+                        let upd = await withTimeout(
                             supabase.from('members').update(dbRow).eq('id', existingUser.data.id),
                             5000
                         );
+                        if (upd.error && isSchemaColumnError(upd.error)) {
+                            upd = await withTimeout(
+                                supabase.from('members').update(buildMinimalPayload(dbRow)).eq('id', existingUser.data.id),
+                                5000
+                            );
+                        }
                         if (upd.error && upd.error.code !== '23505') remaining.push(item);
                         continue;
                     }
@@ -636,15 +742,9 @@
                     document.getElementById('memberPasswordInput').value = '';
                     document.getElementById('walletInput').value = target.wallet_address || '';
 
-                    const chapterSelect = document.getElementById('chapterInput');
-                    const targetChapter = String(target.chapter || 'ICP2E JAKARTA').toUpperCase();
-                    if (!Array.from(chapterSelect.options).some((opt) => opt.value === targetChapter)) {
-                        const opt = document.createElement('option');
-                        opt.value = targetChapter;
-                        opt.textContent = targetChapter;
-                        chapterSelect.appendChild(opt);
-                    }
-                    chapterSelect.value = targetChapter;
+                    const targetChapter = resolveMemberChapter(target);
+                    ensureChapterOption(chapterInput, targetChapter);
+                    persistCommunityChapterPreference(targetChapter);
 
                     document.getElementById('governanceRoleInput').value = target.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER';
                     const hashes = Array.isArray(target.nft_hashes) ? target.nft_hashes : [];
@@ -652,7 +752,7 @@
                     document.getElementById('nftHashesInput').value = hashes.join(', ');
 
                     memberFeedback.className = 'text-xs text-amber-300';
-                    memberFeedback.textContent = `Mode "Up date data" aktif dengan patokan Kode Garuda ${target.member_code}.`;
+                    memberFeedback.textContent = `Mode "Up date data" aktif dengan patokan Kode Garuda ${target.member_code} (${targetChapter}).`;
                     memberForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 });
             });
@@ -685,7 +785,10 @@
                             );
                             if (error) throw error;
                         }
-                        members = members.map((m) => (String(m.id) === String(id) ? { ...m, status: nextStatus } : m));
+                        members = members.map((m) => {
+                            if (String(m.id) !== String(id)) return m;
+                            return { ...m, status: nextStatus, chapter: resolveMemberChapter(m) };
+                        });
                         writeMembersSnapshot(members);
                         memberFeedback.className = 'text-xs text-emerald-400';
                         memberFeedback.textContent = `Status anggota diperbarui menjadi ${nextStatus === 'ACTIVE' ? 'Aktif' : 'Blokir'}.`;
@@ -759,6 +862,7 @@
             const filtered = q
                 ? members.filter(m => {
                     const statusLabel = m.status === 'ACTIVE' ? 'aktif' : 'blokir';
+                    const chapterLabel = resolveMemberChapter(m).toLowerCase();
                     const hashesStr = Array.isArray(m.nft_hashes) ? m.nft_hashes.join(' ').toLowerCase() : '';
                     return (
                         statusLabel.includes(q) ||
@@ -766,7 +870,7 @@
                         (m.pi_username || '').toLowerCase().includes(q) ||
                         (m.member_code || '').toLowerCase().includes(q) ||
                         (m.full_name || '').toLowerCase().includes(q) ||
-                        (m.chapter || '').toLowerCase().includes(q) ||
+                        chapterLabel.includes(q) ||
                         (m.wallet_address || '').toLowerCase().includes(q) ||
                         hashesStr.includes(q)
                     );
@@ -794,6 +898,7 @@
                     ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-purple-500/20 text-purple-200 border border-purple-500/40">DELEGATOR</span>'
                     : '<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">TETAP</span>';
                 const walletVal = m.wallet_address || '';
+                const chapterDisplay = resolveMemberChapter(m);
 
                 return `
                     <tr class="hover:bg-slate-800/40 align-top">
@@ -820,7 +925,7 @@
 
                         <td class="py-2.5 px-3">
                             <div class="font-medium text-white">${escapeHtml(m.full_name)}</div>
-                            <div class="text-[11px] font-mono text-cyan-200/90">${escapeHtml(m.chapter || 'ICP2E JAKARTA')}</div>
+                            <div class="text-[11px] font-mono text-cyan-200/90">${escapeHtml(chapterDisplay)}</div>
                         </td>
 
                         <td class="py-2.5 px-3">
@@ -954,12 +1059,17 @@
             }
         }
 
+        chapterInput?.addEventListener('change', () => {
+            persistCommunityChapterPreference(chapterInput.value);
+        });
+
         adminModeNewBtn.addEventListener('click', () => {
             if (isSubmittingMember) return;
             adminRecordMode = 'NEW';
             syncAdminMemberModeUi();
+            ensureChapterOption(chapterInput, activeCommunityChapter);
             memberFeedback.className = 'text-xs text-cyan-300';
-            memberFeedback.textContent = 'Mode "Data baru" aktif.';
+            memberFeedback.textContent = `Mode "Data baru" aktif (${activeCommunityChapter}).`;
         });
 
         adminModeUpdateBtn.addEventListener('click', () => {
@@ -983,7 +1093,7 @@
             const full_name = document.getElementById('fullNameInput').value.trim();
             const rawPass = document.getElementById('memberPasswordInput').value.trim();
             const wallet_address = document.getElementById('walletInput').value.trim().toUpperCase() || null;
-            const chapter = document.getElementById('chapterInput').value.trim().toUpperCase() || 'ICP2E JAKARTA';
+            const chapter = persistCommunityChapterPreference(chapterInput.value);
             const governance_role = document.getElementById('governanceRoleInput').value || 'MEMBER';
             const delegation_nft_type = document.getElementById('nftTypeInput').value || 'GARUDA_1';
             const rawHashes = document.getElementById('nftHashesInput').value.trim();
@@ -1057,7 +1167,7 @@
                     writeMembersSnapshot(members);
 
                     memberFeedback.className = 'text-xs text-emerald-400';
-                    memberFeedback.textContent = `Data baru @${username} (${member_code}) berhasil disimpan.`;
+                    memberFeedback.textContent = `Data baru @${username} (${member_code} • ${chapter}) berhasil disimpan.`;
                 } else {
                     const altCode = parsedCode.garudaNumber
                         ? (member_code.startsWith('D#') ? `#${parsedCode.garudaNumber}` : `D#${parsedCode.garudaNumber}`)
@@ -1130,11 +1240,11 @@
                     writeMembersSnapshot(members);
 
                     memberFeedback.className = 'text-xs text-emerald-400';
-                    memberFeedback.textContent = `Up date data berhasil untuk Kode Garuda ${member_code}.`;
+                    memberFeedback.textContent = `Up date data berhasil untuk Kode Garuda ${member_code} (${chapter}).`;
                 }
 
                 memberForm.reset();
-                document.getElementById('chapterInput').value = 'ICP2E JAKARTA';
+                ensureChapterOption(chapterInput, chapter);
                 adminRecordMode = 'NEW';
                 syncAdminMemberModeUi();
                 await loadMembers(true);
@@ -1156,6 +1266,7 @@
         document.getElementById('continueAnywayBtn').addEventListener('click', () => {
             sessionStorage.setItem(BYPASS_PI_GUARD_KEY, '1');
             enforcePiBrowserAccess();
+            restoreCommunityChapterPreference();
             loadMembers(true);
         });
 
@@ -1195,6 +1306,10 @@
         const handleStorageSync = (e) => {
             if (e.key === MEMBERS_SNAPSHOT_KEY || e.key === PENDING_REG_QUEUE_KEY) {
                 loadMembers(false);
+            } else if (e.key === CHAPTER_PREF_KEY && e.newValue) {
+                activeCommunityChapter = normalizeCommunityChapter(e.newValue, DEFAULT_CHAPTER);
+                ensureChapterOption(chapterInput, activeCommunityChapter);
+                renderMembers();
             }
         };
 
@@ -1210,6 +1325,7 @@
 
         ensureStableNavigationContext();
         if (enforcePiBrowserAccess()) {
+            restoreCommunityChapterPreference();
             setupMultiLanguageSelector();
             applyMultiTranslations(document, getMultiLang());
             syncAdminMemberModeUi();
