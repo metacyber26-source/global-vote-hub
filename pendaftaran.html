@@ -214,6 +214,51 @@
             };
         }
 
+        async function syncExistingMemberRecord(payload) {
+            const byCode = await supabase
+                .from('members')
+                .select('*')
+                .ilike('member_code', payload.member_code)
+                .limit(1)
+                .maybeSingle();
+
+            const byUser = !byCode.data?.id && payload.username
+                ? await supabase
+                    .from('members')
+                    .select('*')
+                    .ilike('username', payload.username)
+                    .limit(1)
+                    .maybeSingle()
+                : { data: null };
+
+            const target = byCode.data || byUser.data;
+            if (!target?.id) {
+                return { data: null, error: byCode.error || byUser.error || null };
+            }
+
+            let upd = await supabase
+                .from('members')
+                .update(payload)
+                .eq('id', target.id)
+                .select()
+                .single();
+
+            if (upd.error && isSchemaColumnError(upd.error)) {
+                upd = await supabase
+                    .from('members')
+                    .update(buildMinimalMemberPayload(payload))
+                    .eq('id', target.id)
+                    .select()
+                    .single();
+            }
+
+            if (upd.error) {
+                return { data: target, error: upd.error };
+            }
+
+            return { data: upd.data || { ...target, ...payload }, error: null };
+        }
+
         async function insertMemberWithResilience(rawPayload) {
             const payload = sanitizeMemberPayload(rawPayload);
             const fullRes = await supabase
@@ -224,6 +269,10 @@
 
             if (!fullRes.error) {
                 return fullRes;
+            }
+
+            if (fullRes.error.code === '23505') {
+                return await syncExistingMemberRecord(payload);
             }
 
             if (isSchemaColumnError(fullRes.error)) {
@@ -240,6 +289,11 @@
                         error: null
                     };
                 }
+
+                if (fallbackRes.error.code === '23505') {
+                    return await syncExistingMemberRecord(minimalPayload);
+                }
+
                 return fallbackRes;
             }
 
@@ -458,11 +512,11 @@
                     return;
                 }
 
-                const { data: insertedMember, error } = await insertMemberWithResilience(payload);
+                const { data: syncedMember, error } = await insertMemberWithResilience(payload);
 
-                if (error) {
+                if (error || !syncedMember) {
                     const isNetworkFetchFailure =
-                        /failed to fetch|networkerror|load failed|abort/i.test(error.message || '') ||
+                        /failed to fetch|networkerror|load failed|abort/i.test(error?.message || '') ||
                         navigator.onLine === false;
 
                     if (isNetworkFetchFailure) {
@@ -478,24 +532,22 @@
 
                     setFeedbackMessage(
                         'error',
-                        error.code === '23505'
-                            ? `Username @${username} atau Kode Garuda ${parsedCode.code} sudah terdaftar.`
-                            : `Gagal mendaftar: ${error.message}`
+                        `Gagal mendaftar: ${error?.message || 'Data anggota tidak dapat disimpan.'}`
                     );
                     return;
                 }
 
                 await flushPendingRegistrations();
-                setVoterSession(insertedMember, piUid ? { uid: piUid, username } : null);
+                setVoterSession(syncedMember, piUid ? { uid: piUid, username } : null);
                 setFeedbackMessage(
                     'success',
-                    `Pendaftaran berhasil! Akun @${username} (${parsedCode.code}) tercatat di Daftar Anggota & siap untuk Partisipasi.`
+                    `Akun @${username} (${parsedCode.code}) tersinkron ke Daftar Anggota & siap untuk Partisipasi.`
                 );
 
                 if (redirectTimerId) clearTimeout(redirectTimerId);
                 redirectTimerId = setTimeout(() => {
-                    window.location.href = 'index.html';
-                }, 1200);
+                    window.location.href = 'anggota.html';
+                }, 1000);
             } catch (err) {
                 const msg = err?.message || 'Terjadi kesalahan jaringan.';
                 if (/failed to fetch|networkerror|load failed/i.test(msg)) {
