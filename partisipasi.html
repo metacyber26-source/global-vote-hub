@@ -37,11 +37,17 @@
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-left space-y-1.5">
                 <div class="text-[11px] text-slate-400" data-ml="pi_guard_url_label">URL Aplikasi:</div>
                 <div id="piGuardAppUrl" class="text-xs font-mono text-cyan-300 break-all"></div>
-                <button type="button" id="copyPiUrlBtn"
-                    class="mt-1 px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-xs font-semibold"
-                    data-ml="pi_guard_copy">
-                    Salin URL
-                </button>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button type="button" id="copyPiUrlBtn"
+                        class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-xs font-semibold"
+                        data-ml="pi_guard_copy">
+                        Salin URL
+                    </button>
+                    <button type="button" id="dismissPiGuardBtn"
+                        class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold">
+                        Lanjut Mode Pantau
+                    </button>
+                </div>
                 <div id="copyUrlFeedback" class="hidden text-[11px] text-emerald-400"></div>
             </div>
         </div>
@@ -51,8 +57,9 @@
     <header class="sticky top-0 z-30 bg-cybercard/95 backdrop-blur border-b border-cyberborder px-4 py-3">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-                <span class="h-2.5 w-2.5 rounded-full bg-purple-400 animate-pulse"></span>
+                <span id="partConnIndicator" class="h-2.5 w-2.5 rounded-full bg-purple-400 animate-pulse"></span>
                 <span class="font-bold tracking-wider text-sm sm:text-base text-purple-300" data-ml="nav_participation">Partisipasi &amp; Pi Pay</span>
+                <span id="piSessionBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"></span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs">
                 <select id="multiLangSelect" aria-label="Language"
@@ -72,9 +79,15 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div class="flex-1 space-y-1.5">
-                    <label for="partScheduleSelect" class="block text-xs font-semibold text-cyan-300" data-ml="select_topic">
-                        -- Pilih Topik / Jadwal Voting --
-                    </label>
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="partScheduleSelect" class="block text-xs font-semibold text-cyan-300" data-ml="select_topic">
+                            -- Pilih Topik / Jadwal Voting --
+                        </label>
+                        <button type="button" id="refreshScheduleBridgeBtn"
+                            class="text-[11px] px-2.5 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 font-semibold">
+                            Segarkan Jadwal
+                        </button>
+                    </div>
                     <select id="partScheduleSelect"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white">
                     </select>
@@ -122,22 +135,22 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="connectPiBtn"
-                        class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold"
+                        class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold transition"
                         data-ml="connect_pi">
                         Hubungkan Akun Pi
                     </button>
                     <button type="button" id="sendTelegramBtn"
-                        class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs font-bold"
+                        class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs font-bold transition"
                         data-ml="telegram_send_btn">
                         Kirim Pengumuman Telegram
                     </button>
                     <button type="button" id="batchPayBtn"
-                        class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-extrabold text-xs shadow"
+                        class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-extrabold text-xs shadow transition"
                         data-ml="batch_pay">
                         Pembayaran Massal
                     </button>
                     <button type="button" id="resetSelectedTopicBtn"
-                        class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-bold"
+                        class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-bold transition"
                         data-ml="reset_topic_btn">
                         Reset Topik (Admin)
                     </button>
@@ -167,6 +180,39 @@
         </section>
     </main>
 
+    <!-- Custom Admin Auth & Confirmation Modal (Pi Browser Safe) -->
+    <div id="partActionModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-cybercard border border-cyan-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 id="partModalTitle" class="text-base font-bold text-white">Konfirmasi Tindakan</h3>
+                <button type="button" id="partModalCloseBtn" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+            </div>
+            <p id="partModalMessage" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+            <div id="partModalAuthFields" class="hidden space-y-2.5">
+                <div>
+                    <label for="partModalAdminUser" class="block text-xs font-semibold text-cyan-300 mb-1">Username Admin</label>
+                    <input id="partModalAdminUser" type="text" placeholder="admin"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-xs text-white" />
+                </div>
+                <div>
+                    <label for="partModalAdminPass" class="block text-xs font-semibold text-cyan-300 mb-1">Password Admin</label>
+                    <input id="partModalAdminPass" type="password" placeholder="••••••••"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-xs text-white" />
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="partModalCancelBtn"
+                    class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
+                    Batal
+                </button>
+                <button type="button" id="partModalConfirmBtn"
+                    class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script type="module">
         import {
             supabase,
@@ -192,6 +238,14 @@
         const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
         const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
         const SHARED_PAYOUT_SYNC_KEY = 'gvh_payout_ledger_sync_v1';
+        const SHARED_BROADCAST_CHANNEL = 'gvh_realtime_bridge_v1';
+
+        let bridgeChannel = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                bridgeChannel = new BroadcastChannel(SHARED_BROADCAST_CHANNEL);
+            }
+        } catch (_) {}
 
         let schedules = [];
         let currentVotes = [];
@@ -202,11 +256,76 @@
         let activePaymentPromise = null;
         let piSdkReadyFlag = false;
         let cachedPiSession = null;
+        let guardBypassedByUser = false;
         const activeRowPayLocks = new Set();
 
         const scheduleSelect = document.getElementById('partScheduleSelect');
         const tableBody = document.getElementById('participationTableBody');
         const payoutLog = document.getElementById('payoutLog');
+
+        function safeLabel(key, fallback) {
+            try {
+                const val = typeof ml === 'function' ? ml(key) : '';
+                return (!val || val === key) ? fallback : val;
+            } catch {
+                return fallback;
+            }
+        }
+
+        function openPartModal({
+            title = 'Konfirmasi',
+            message = '',
+            confirmLabel = 'Lanjutkan',
+            requireAdminInputs = false
+        }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('partActionModal');
+                const titleEl = document.getElementById('partModalTitle');
+                const msgEl = document.getElementById('partModalMessage');
+                const authFields = document.getElementById('partModalAuthFields');
+                const userInput = document.getElementById('partModalAdminUser');
+                const passInput = document.getElementById('partModalAdminPass');
+                const closeBtn = document.getElementById('partModalCloseBtn');
+                const cancelBtn = document.getElementById('partModalCancelBtn');
+                const confirmBtn = document.getElementById('partModalConfirmBtn');
+
+                titleEl.textContent = title;
+                msgEl.textContent = message;
+                confirmBtn.textContent = confirmLabel;
+
+                if (requireAdminInputs) {
+                    authFields.classList.remove('hidden');
+                    userInput.value = '';
+                    passInput.value = '';
+                } else {
+                    authFields.classList.add('hidden');
+                }
+
+                modal.classList.remove('hidden');
+                if (requireAdminInputs) {
+                    setTimeout(() => userInput.focus(), 50);
+                }
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    closeBtn.removeEventListener('click', onCancel);
+                    cancelBtn.removeEventListener('click', onCancel);
+                    confirmBtn.removeEventListener('click', onConfirm);
+                    resolve(result);
+                };
+
+                const onCancel = () => cleanup({ confirmed: false, username: '', password: '' });
+                const onConfirm = () => cleanup({
+                    confirmed: true,
+                    username: userInput.value.trim(),
+                    password: passInput.value
+                });
+
+                closeBtn.addEventListener('click', onCancel);
+                cancelBtn.addEventListener('click', onCancel);
+                confirmBtn.addEventListener('click', onConfirm);
+            });
+        }
 
         function sortSchedulesNewestFirst(list) {
             return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
@@ -280,25 +399,34 @@
             const hasPiGlobal = Boolean(window.Pi);
             const hasPiUa = /PiBrowser|Pi Network|MinePi/i.test(ua);
             const params = new URLSearchParams(window.location.search);
-            const allowPreview = params.get('preview') === '1' ||
+            const host = window.location.hostname || '';
+            const allowPreview = guardBypassedByUser ||
+                params.get('preview') === '1' ||
                 params.get('pi_preview') === '1' ||
-                ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
-                window.location.hostname.endsWith('.vercel.app');
+                ['localhost', '127.0.0.1'].includes(host) ||
+                host.endsWith('.vercel.app') ||
+                window.top !== window.self;
             return hasPiGlobal || hasPiUa || allowPreview;
         }
 
-        function enforcePiBrowserAccess() {
+        function enforcePiBrowserAccess(showModalOnFail = false) {
             if (isPiBrowserEnvironment()) {
                 document.getElementById('piBrowserGuard').classList.add('hidden');
                 return true;
             }
-            document.getElementById('piGuardAppUrl').textContent = window.location.origin || window.location.href;
-            document.getElementById('piBrowserGuard').classList.remove('hidden');
+            if (showModalOnFail) {
+                document.getElementById('piGuardAppUrl').textContent = window.location.origin || window.location.href;
+                document.getElementById('piBrowserGuard').classList.remove('hidden');
+            }
             return false;
         }
 
         async function initPiSdk() {
-            ensurePiSdkReady();
+            try {
+                if (typeof ensurePiSdkReady === 'function') {
+                    ensurePiSdkReady();
+                }
+            } catch (_) {}
             if (window.Pi && typeof window.Pi.init === 'function' && !piSdkReadyFlag) {
                 const isSandbox = ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
                     window.location.search.includes('pi_sandbox=1');
@@ -327,12 +455,17 @@
                         .eq('id', meta.voteId);
                 }
             });
-            if (!res?.ok) throw new Error(res?.reason || 'Autentikasi Pi gagal.');
+            if (!res?.ok) throw new Error(res?.reason || 'Autentikasi Pi gagal. Buka di Pi Browser untuk transaksi.');
             cachedPiSession = {
                 user: res.piUser,
                 accessToken: res.accessToken,
                 ts: Date.now()
             };
+            const badge = document.getElementById('piSessionBadge');
+            if (badge && res.piUser?.username) {
+                badge.textContent = `@${res.piUser.username}`;
+                badge.classList.remove('hidden');
+            }
             return cachedPiSession;
         }
 
@@ -370,7 +503,7 @@
             if (!sched) {
                 labelEl.textContent = 'Status Jadwal';
                 valEl.textContent = '--:--:--';
-                if (metaEl) metaEl.textContent = '';
+                if (metaEl) metaEl.textContent = 'Belum ada jadwal terpilih.';
                 return;
             }
             persistSelectedTopicBridge(sched);
@@ -382,15 +515,15 @@
             const status = getScheduleStatus(sched.start_time, sched.end_time);
             const now = Date.now();
             if (status === 'ACTIVE') {
-                labelEl.textContent = ml('countdown_active');
+                labelEl.textContent = safeLabel('countdown_active', 'Sedang Berlangsung (Sisa Waktu)');
                 valEl.textContent = formatCountdown(new Date(sched.end_time).getTime() - now);
                 valEl.className = 'text-lg font-mono font-extrabold text-emerald-300 mt-0.5';
             } else if (status === 'UPCOMING') {
-                labelEl.textContent = ml('countdown_upcoming');
+                labelEl.textContent = safeLabel('countdown_upcoming', 'Belum Mulai (Hitung Mundur)');
                 valEl.textContent = formatCountdown(new Date(sched.start_time).getTime() - now);
                 valEl.className = 'text-lg font-mono font-extrabold text-amber-300 mt-0.5';
             } else {
-                labelEl.textContent = ml('countdown_ended');
+                labelEl.textContent = safeLabel('countdown_ended', 'Jadwal Voting Selesai');
                 valEl.textContent = '00:00:00';
                 valEl.className = 'text-lg font-mono font-extrabold text-rose-300 mt-0.5';
             }
@@ -431,13 +564,17 @@
             if (voteRow?.id) {
                 paidVoteIds.add(String(voteRow.id));
             }
+            const syncPayload = {
+                scheduleId: voteRow?.schedule_id || sched?.id || null,
+                voteId: voteRow?.id || null,
+                txid: txRef,
+                ts: Date.now()
+            };
             try {
-                localStorage.setItem(SHARED_PAYOUT_SYNC_KEY, JSON.stringify({
-                    scheduleId: voteRow?.schedule_id || sched?.id || null,
-                    voteId: voteRow?.id || null,
-                    txid: txRef,
-                    ts: Date.now()
-                }));
+                localStorage.setItem(SHARED_PAYOUT_SYNC_KEY, JSON.stringify(syncPayload));
+                if (bridgeChannel) {
+                    bridgeChannel.postMessage({ type: 'PAYOUT_COMPLETED', ...syncPayload });
+                }
             } catch (_) {}
         }
 
@@ -448,9 +585,9 @@
 
             const runFlow = async () => {
                 await initPiSdk();
-                const ready = await waitForPiSdk(4000);
+                const ready = await waitForPiSdk(4500);
                 if (!ready || !window.Pi || typeof window.Pi.createPayment !== 'function') {
-                    throw new Error('Pi SDK belum siap. Pastikan aplikasi dibuka di dalam Pi Browser.');
+                    throw new Error('Pi SDK belum tersedia. Pastikan halaman dibuka di Pi Browser.');
                 }
 
                 const normalizedAmount = Math.round(Number(amountPi) * 1e7) / 1e7;
@@ -472,7 +609,7 @@
                         timeout = setTimeout(() => {
                             if (!settled) {
                                 settled = true;
-                                reject(new Error('Waktu tunggu pembayaran Pi berakhir. Silakan coba kembali.'));
+                                reject(new Error('Waktu tunggu transaksi Pi berakhir. Silakan ulangi pembayaran.'));
                             }
                         }, 300000);
                     };
@@ -521,7 +658,7 @@
                                     });
                                 },
                                 onCancel: () => {
-                                    finishErr(new Error('Pembayaran dibatalkan.'));
+                                    finishErr(new Error('Pembayaran dibatalkan oleh pengguna.'));
                                 },
                                 onError: async (err, incompletePayment) => {
                                     const msg = err?.message || String(err || 'Gagal memproses pembayaran Pi.');
@@ -561,13 +698,17 @@
         }
 
         async function paySingleParticipant(voteId) {
-            if (!enforcePiBrowserAccess()) return;
+            if (!enforcePiBrowserAccess(true)) return;
             const voteKey = String(voteId);
             if (activeRowPayLocks.has(voteKey) || paidVoteIds.has(voteKey)) return;
 
             const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
             const voteRow = currentVotes.find((v) => String(v.id) === voteKey);
-            if (!sched || !voteRow) return;
+            if (!sched || !voteRow) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Pilih topik voting yang valid terlebih dahulu.';
+                return;
+            }
 
             if (voteRow.is_rewarded || paidVoteIds.has(voteKey)) {
                 payoutLog.className = 'text-xs text-amber-300';
@@ -633,9 +774,13 @@
         }
 
         async function runBatchPayout() {
-            if (!enforcePiBrowserAccess() || isBatchPaying) return;
+            if (!enforcePiBrowserAccess(true) || isBatchPaying) return;
             const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
-            if (!sched) return;
+            if (!sched) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Silakan pilih topik voting terlebih dahulu sebelum menjalankan Pembayaran Massal.';
+                return;
+            }
 
             const amountPi = Number(sched.reward_amount || 0);
             if (amountPi <= 0) {
@@ -713,21 +858,40 @@
 
         async function resetSelectedTopicVotes() {
             const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
-            if (!sched) return;
-
-            if (!isAdminAuthenticated()) {
-                const u = prompt('Masukkan Username Admin:');
-                const p = prompt('Masukkan Password Admin:');
-                if (!u || !p) return;
-                const ok = await verifyAdminCredentials(u, p);
-                if (!ok) {
-                    alert('Kredensial Admin tidak valid.');
-                    return;
-                }
+            if (!sched) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Pilih topik voting terlebih dahulu untuk mereset data.';
+                return;
             }
 
-            const confirmed = confirm(`Reset seluruh suara & reward pada topik "${sched.title}"? Tindakan ini tidak dapat dibatalkan.`);
-            if (!confirmed) return;
+            if (!isAdminAuthenticated()) {
+                const authRes = await openPartModal({
+                    title: 'Autentikasi Admin Diperlukan',
+                    message: `Masukkan kredensial Admin untuk mereset suara pada topik "${sched.title}".`,
+                    confirmLabel: 'Verifikasi & Reset',
+                    requireAdminInputs: true
+                });
+                if (!authRes.confirmed) return;
+                if (!authRes.username || !authRes.password) {
+                    payoutLog.className = 'text-xs text-rose-400';
+                    payoutLog.textContent = 'Username dan Password Admin wajib diisi.';
+                    return;
+                }
+                const ok = await verifyAdminCredentials(authRes.username, authRes.password);
+                if (!ok) {
+                    payoutLog.className = 'text-xs text-rose-400';
+                    payoutLog.textContent = 'Kredensial Admin tidak valid.';
+                    return;
+                }
+            } else {
+                const confirmRes = await openPartModal({
+                    title: 'Konfirmasi Reset Topik',
+                    message: `Reset seluruh suara & reward pada topik "${sched.title}"? Tindakan ini tidak dapat dibatalkan.`,
+                    confirmLabel: 'Ya, Reset Topik',
+                    requireAdminInputs: false
+                });
+                if (!confirmRes.confirmed) return;
+            }
 
             const { error } = await supabase.from('votes').delete().eq('schedule_id', sched.id);
             if (error) {
@@ -743,7 +907,16 @@
 
         async function sendTelegramAnnouncement() {
             const sched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
-            if (!sched) return;
+            if (!sched) {
+                payoutLog.className = 'text-xs text-amber-300';
+                payoutLog.textContent = 'Pilih topik voting terlebih dahulu sebelum mengirim pengumuman Telegram.';
+                return;
+            }
+
+            const btn = document.getElementById('sendTelegramBtn');
+            btn.disabled = true;
+            payoutLog.className = 'text-xs text-cyan-300';
+            payoutLog.textContent = 'Menyiapkan pengumuman rekap partisipasi Telegram...';
 
             const text = [
                 `📢 *GLOBAL VOTE HUB — REKAP PARTISIPASI*`,
@@ -753,31 +926,31 @@
                 `• *Status Jadwal:* ${getScheduleStatus(sched.start_time, sched.end_time)}`
             ].join('\n');
 
-            if (!isSupabaseConfigured) {
-                payoutLog.className = 'text-xs text-amber-300';
-                payoutLog.textContent = 'Supabase belum dikonfigurasi.';
-                return;
-            }
-
-            const { data: cfg } = await supabase
-                .from('telegram_config')
-                .select('bot_token, chat_id, enabled')
-                .eq('config_key', 'default')
-                .maybeSingle();
-
-            if (!cfg?.enabled || !cfg?.bot_token || !cfg?.chat_id) {
-                await supabase.from('telegram_announcements').insert([{
-                    schedule_id: sched.id,
-                    event_type: 'PARTICIPATION_SUMMARY',
-                    message_text: text,
-                    delivery_status: 'QUEUED'
-                }]);
-                payoutLog.className = 'text-xs text-amber-300';
-                payoutLog.textContent = 'Pengumuman dicatat ke antrean Telegram (konfigurasi bot belum aktif).';
-                return;
-            }
-
             try {
+                if (!isSupabaseConfigured) {
+                    payoutLog.className = 'text-xs text-amber-300';
+                    payoutLog.textContent = 'Database belum terhubung.';
+                    return;
+                }
+
+                const { data: cfg } = await supabase
+                    .from('telegram_config')
+                    .select('bot_token, chat_id, enabled')
+                    .eq('config_key', 'default')
+                    .maybeSingle();
+
+                if (!cfg?.enabled || !cfg?.bot_token || !cfg?.chat_id) {
+                    await supabase.from('telegram_announcements').insert([{
+                        schedule_id: sched.id,
+                        event_type: 'PARTICIPATION_SUMMARY',
+                        message_text: text,
+                        delivery_status: 'QUEUED'
+                    }]);
+                    payoutLog.className = 'text-xs text-amber-300';
+                    payoutLog.textContent = 'Pengumuman dicatat ke antrean Telegram (konfigurasi bot belum aktif).';
+                    return;
+                }
+
                 const resp = await fetch(`https://api.telegram.org/bot${encodeURIComponent(cfg.bot_token)}/sendMessage`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -797,11 +970,13 @@
                     error_detail: json.ok ? null : String(json.description || 'Telegram API error'),
                     sent_at: json.ok ? new Date().toISOString() : null
                 }]);
-                payoutLog.className = json.ok ? 'text-xs text-emerald-400' : 'text-xs text-rose-400';
+                payoutLog.className = json.ok ? 'text-xs text-emerald-400 font-semibold' : 'text-xs text-rose-400';
                 payoutLog.textContent = json.ok ? 'Pengumuman Telegram berhasil dikirim.' : `Gagal kirim Telegram: ${json.description}`;
             } catch (err) {
                 payoutLog.className = 'text-xs text-rose-400';
                 payoutLog.textContent = `Error jaringan Telegram: ${err.message}`;
+            } finally {
+                btn.disabled = false;
             }
         }
 
@@ -816,12 +991,12 @@
             document.getElementById('statBatchTotalPi').textContent = `${(unpaidList.length * rewardUnit).toFixed(4)} Pi`;
 
             if (!sched) {
-                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Pilih topik voting terlebih dahulu.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada topik voting yang tersedia. Buat jadwal terlebih dahulu di menu Jadwal &amp; Materi.</td></tr>`;
                 return;
             }
 
             if (!currentVotes.length) {
-                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada partisipan yang masuk pada topik ini.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada partisipan yang masuk pada topik "${escapeHtml(sched.title)}".</td></tr>`;
                 return;
             }
 
@@ -856,10 +1031,10 @@
                         <td class="py-2.5 px-3 font-mono text-emerald-300 font-bold whitespace-nowrap">${rewardUnit} Pi</td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             ${isPaid
-                                ? `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(ml('paid_badge'))}</span>`
+                                ? `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(safeLabel('paid_badge', 'LUNAS'))}</span>`
                                 : (isBlocked
                                     ? `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">BLOKIR</span>`
-                                    : `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(ml('pending_badge'))}</span>`)
+                                    : `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(safeLabel('pending_badge', 'PENDING'))}</span>`)
                             }
                         </td>
                         <td class="py-2.5 px-3 font-mono text-xs text-slate-400 max-w-[140px] truncate" title="${escapeHtml(v.tx_hash || '-')}">
@@ -867,10 +1042,10 @@
                         </td>
                         <td class="py-2.5 px-3 text-right whitespace-nowrap">
                             ${isPaid
-                                ? `<span class="text-xs font-mono text-emerald-400">✓ ${escapeHtml(ml('locked_badge'))}</span>`
+                                ? `<span class="text-xs font-mono text-emerald-400">✓ ${escapeHtml(safeLabel('locked_badge', 'TERKUNCI'))}</span>`
                                 : `<button type="button" data-pay-vote-id="${escapeHtml(voteKey)}" ${isRowBusy || isBlocked ? 'disabled' : ''}
                                     class="pay-single-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 disabled:opacity-40 text-cyan-200 border border-cyan-500/40 text-xs font-bold">
-                                    ${escapeHtml(ml('pay_single'))}
+                                    ${escapeHtml(safeLabel('pay_single', 'Bayar Pi'))}
                                    </button>`
                             }
                         </td>
@@ -926,10 +1101,27 @@
         }
 
         async function syncParticipationSchedules(preserveSelection = true) {
-            if (!enforcePiBrowserAccess()) return;
+            enforcePiBrowserAccess(false);
+            const connDot = document.getElementById('partConnIndicator');
             const prevSelected = preserveSelection ? scheduleSelect.value : '';
             const requestedId = resolveRequestedScheduleId();
             const fallbackList = readSharedSchedulesFallback();
+
+            // Tampilkan data jembatan lokal seketika agar dropdown tidak pernah kosong saat memuat
+            if (!schedules.length && fallbackList.length) {
+                schedules = fallbackList;
+                scheduleSelect.innerHTML = `<option value="">${escapeHtml(safeLabel('select_topic', '-- Pilih Topik / Jadwal Voting --'))}</option>` +
+                    schedules.map((s, idx) => {
+                        const statusCode = getScheduleStatus(s.start_time, s.end_time);
+                        const statusText = statusCode === 'ACTIVE' ? 'BERLANGSUNG' : (statusCode === 'UPCOMING' ? 'BELUM MULAI' : 'SELESAI');
+                        return `<option value="${escapeHtml(String(s.id))}">${idx === 0 ? '[TERBARU] ' : ''}${escapeHtml(s.title)} (${statusText} • ${Number(s.reward_amount || 0)} Pi)</option>`;
+                    }).join('');
+                if (requestedId && schedules.some((s) => String(s.id) === String(requestedId))) {
+                    scheduleSelect.value = requestedId;
+                } else {
+                    scheduleSelect.value = String(schedules[0].id);
+                }
+            }
 
             let fetchedSchedules = [];
             if (isSupabaseConfigured) {
@@ -945,8 +1137,18 @@
                         .select('*')
                         .order('start_time', { ascending: false });
                 }
+
+                if (res.error) {
+                    res = await supabase
+                        .from('voting_schedules')
+                        .select('*');
+                }
+
                 if (!res.error && Array.isArray(res.data)) {
                     fetchedSchedules = res.data;
+                    if (connDot) connDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse';
+                } else if (connDot) {
+                    connDot.className = 'h-2.5 w-2.5 rounded-full bg-amber-400';
                 }
             }
 
@@ -962,7 +1164,7 @@
                 localStorage.setItem(SHARED_SCHEDULES_CACHE_KEY, JSON.stringify(schedules));
             } catch (_) {}
 
-            scheduleSelect.innerHTML = `<option value="">${escapeHtml(ml('select_topic'))}</option>` +
+            scheduleSelect.innerHTML = `<option value="">${escapeHtml(safeLabel('select_topic', '-- Pilih Topik / Jadwal Voting --'))}</option>` +
                 schedules.map((s, idx) => {
                     const statusCode = getScheduleStatus(s.start_time, s.end_time);
                     const statusText = statusCode === 'ACTIVE' ? 'BERLANGSUNG' : (statusCode === 'UPCOMING' ? 'BELUM MULAI' : 'SELESAI');
@@ -996,16 +1198,30 @@
             startCountdownLoop();
         });
 
+        document.getElementById('refreshScheduleBridgeBtn').addEventListener('click', async () => {
+            payoutLog.className = 'text-xs text-cyan-300';
+            payoutLog.textContent = 'Menyinkronkan ulang daftar jadwal dari server...';
+            await syncParticipationSchedules(true);
+            payoutLog.className = 'text-xs text-emerald-400';
+            payoutLog.textContent = `Tersinkronisasi (${schedules.length} jadwal voting tersedia).`;
+        });
+
         document.getElementById('connectPiBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('connectPiBtn');
+            btn.disabled = true;
+            payoutLog.className = 'text-xs text-cyan-300';
+            payoutLog.textContent = 'Menghubungkan ke akun Pi Network...';
             try {
                 const auth = await authenticatePi(true);
                 if (auth?.user?.username) {
-                    payoutLog.className = 'text-xs text-emerald-400';
-                    payoutLog.textContent = `Terhubung dengan akun Pi @${auth.user.username}.`;
+                    payoutLog.className = 'text-xs text-emerald-400 font-semibold';
+                    payoutLog.textContent = `Berhasil terhubung dengan akun Pi @${auth.user.username}.`;
                 }
             } catch (err) {
                 payoutLog.className = 'text-xs text-rose-400';
                 payoutLog.textContent = err.message;
+            } finally {
+                btn.disabled = false;
             }
         });
 
@@ -1023,6 +1239,19 @@
             }
         });
 
+        document.getElementById('dismissPiGuardBtn').addEventListener('click', () => {
+            guardBypassedByUser = true;
+            document.getElementById('piBrowserGuard').classList.add('hidden');
+        });
+
+        if (bridgeChannel) {
+            bridgeChannel.onmessage = (event) => {
+                if (event?.data?.type === 'SCHEDULES_SYNCED') {
+                    syncParticipationSchedules(false);
+                }
+            };
+        }
+
         const unsubPartVotes = subscribeTableChanges('rt-part-votes', 'votes', loadParticipationData);
         const unsubPartMembers = subscribeTableChanges('rt-part-members', 'members', loadParticipationData);
         const unsubPartSched = subscribeTableChanges('rt-part-sched', 'voting_schedules', () => syncParticipationSchedules(true));
@@ -1036,6 +1265,7 @@
         };
         const handleCleanup = () => {
             if (countdownIntervalId) clearInterval(countdownIntervalId);
+            if (bridgeChannel) { try { bridgeChannel.close(); } catch (_) {} }
             window.removeEventListener('focus', handleWindowFocus);
             window.removeEventListener('storage', handleStorageSync);
             unsubPartVotes();
