@@ -37,8 +37,8 @@
                     class="px-2.5 py-1 rounded border border-cyan-500/40 bg-slate-900 text-cyan-200 font-semibold focus:outline-none">
                 </select>
                 <a href="pendaftaran.html" class="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-200 font-semibold">Form Pendaftaran</a>
-                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold" data-ml="nav_participation">Partisipasi & Pi Pay</a>
-                <a href="jadwal.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Jadwal & Materi</a>
+                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold" data-ml="nav_participation">Partisipasi &amp; Pi Pay</a>
+                <a href="jadwal.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300">Jadwal &amp; Materi</a>
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-ml="nav_portal">Halaman Utama</a>
             </div>
         </div>
@@ -69,7 +69,7 @@
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-white">Registrasi & Pembaruan Anggota (Admin)</h1>
+                    <h1 class="text-lg sm:text-xl font-bold text-white">Registrasi &amp; Pembaruan Anggota (Admin)</h1>
                     <p class="text-xs text-slate-400">
                         Pilih <strong>Data baru</strong> untuk menyimpan baris baru atau <strong>Up date data</strong> untuk memperbarui data lama dengan patokan <strong>Kode Garuda</strong>.
                     </p>
@@ -126,6 +126,27 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-sm text-white font-mono uppercase" />
                 </div>
 
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Wilayah / Chapter</label>
+                    <input id="chapterInput" type="text" value="Indonesia" placeholder="Contoh: Indonesia / Jawa Timur"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white" />
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Peran Tata Kelola</label>
+                    <select id="governanceRoleInput"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white">
+                        <option value="MEMBER">Member (0.5)</option>
+                        <option value="GROUP_LEADER">Group Leader (1.0)</option>
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2 lg:col-span-4">
+                    <label class="block text-xs text-slate-300 mb-1">Hash NFT Garuda / Delegator (Opsional, pisahkan koma)</label>
+                    <input id="nftHashesInput" type="text" placeholder="Contoh: 0xabc123..., 0xdef456..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs text-white font-mono" />
+                </div>
+
                 <div class="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-3 pt-1">
                     <span id="memberFeedback" class="text-xs"></span>
                     <button type="submit" id="addMemberBtn"
@@ -153,8 +174,8 @@
                             <th class="py-3 px-3">Status</th>
                             <th class="py-3 px-3">Username</th>
                             <th class="py-3 px-3">Kode Garuda</th>
-                            <th class="py-3 px-3">Nama & Chapter</th>
-                            <th class="py-3 px-3">Pi Wallet & Hash NFT</th>
+                            <th class="py-3 px-3">Nama &amp; Chapter</th>
+                            <th class="py-3 px-3">Pi Wallet &amp; Hash NFT</th>
                             <th class="py-3 px-3">Password</th>
                             <th class="py-3 px-3 text-right">Aksi Admin</th>
                         </tr>
@@ -169,6 +190,8 @@
         import { supabase, subscribeTableChanges } from './js/config.js';
         import { SUPPORTED_LANGUAGES, getMultiLang, setMultiLang, applyMultiTranslations } from './js/multi-lang.js';
         import { enforceAdminPageAccess, sha256Hex } from './js/auth-guard.js';
+
+        const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
@@ -223,18 +246,71 @@
 
         function normalizeGarudaCode(rawCode) {
             const cleaned = String(rawCode || '').trim().toUpperCase();
-            if (!cleaned) return { code: '', garudaNumber: null };
+            if (!cleaned) return { code: '', garudaNumber: null, isDelegator: false };
             const isDelegator = cleaned.startsWith('D#') || cleaned.startsWith('D');
             const digitsMatch = cleaned.match(/\d+/);
-            if (!digitsMatch) return { code: cleaned, garudaNumber: null };
+            if (!digitsMatch) return { code: cleaned, garudaNumber: null, isDelegator };
             const num = parseInt(digitsMatch[0], 10);
             if (!Number.isInteger(num) || num < 1 || num > 1000) {
-                return { code: cleaned, garudaNumber: null };
+                return { code: cleaned, garudaNumber: null, isDelegator };
             }
             return {
                 code: isDelegator ? `D#${num}` : `#${num}`,
-                garudaNumber: num
+                garudaNumber: num,
+                isDelegator
             };
+        }
+
+        function isSchemaColumnError(err) {
+            const msg = String(err?.message || '');
+            return err?.code === 'PGRST204' ||
+                /column .* of relation .* does not exist|schema cache|could not find the '.*' column/i.test(msg);
+        }
+
+        function buildMinimalPayload(payload) {
+            const minimal = {
+                member_code: payload.member_code,
+                pi_username: payload.pi_username ?? payload.username ?? null,
+                full_name: payload.full_name,
+                password_hash: payload.password_hash,
+                wallet_address: payload.wallet_address,
+                status: payload.status
+            };
+            if (payload.username !== undefined) minimal.username = payload.username;
+            if (payload.garuda_number !== undefined) minimal.garuda_number = payload.garuda_number;
+            return minimal;
+        }
+
+        async function flushPendingRegistrations() {
+            if (navigator.onLine === false) return;
+            try {
+                const raw = localStorage.getItem(PENDING_REG_QUEUE_KEY);
+                const queue = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(queue) || !queue.length) return;
+
+                const remaining = [];
+                for (const item of queue) {
+                    const clean = { ...item };
+                    delete clean.queued_at;
+                    const { error } = await supabase
+                        .from('members')
+                        .upsert([clean], { onConflict: 'member_code', ignoreDuplicates: true });
+
+                    if (error && isSchemaColumnError(error)) {
+                        const fallback = await supabase
+                            .from('members')
+                            .upsert([buildMinimalPayload(clean)], { onConflict: 'member_code', ignoreDuplicates: true });
+                        if (fallback.error && fallback.error.code !== '23505') {
+                            remaining.push(item);
+                        }
+                    } else if (error && error.code !== '23505') {
+                        remaining.push(item);
+                    }
+                }
+                localStorage.setItem(PENDING_REG_QUEUE_KEY, JSON.stringify(remaining));
+            } catch {
+                // Ignore local storage errors
+            }
         }
 
         function syncAdminMemberModeUi() {
@@ -314,6 +390,9 @@
                     document.getElementById('fullNameInput').value = target.full_name || '';
                     document.getElementById('memberPasswordInput').value = '';
                     document.getElementById('walletInput').value = target.wallet_address || '';
+                    document.getElementById('chapterInput').value = target.chapter || 'Indonesia';
+                    document.getElementById('governanceRoleInput').value = target.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER';
+                    document.getElementById('nftHashesInput').value = Array.isArray(target.nft_hashes) ? target.nft_hashes.join(', ') : '';
 
                     memberFeedback.className = 'text-xs text-amber-300';
                     memberFeedback.textContent = `Mode "Up date data" aktif dengan patokan Kode Garuda ${target.member_code}.`;
@@ -504,6 +583,7 @@
             isLoadingMembers = true;
 
             try {
+                await flushPendingRegistrations();
                 const { data, error } = await supabase
                     .from('members')
                     .select('*')
@@ -546,6 +626,10 @@
             const full_name = document.getElementById('fullNameInput').value.trim();
             const rawPass = document.getElementById('memberPasswordInput').value.trim();
             const wallet_address = document.getElementById('walletInput').value.trim().toUpperCase() || null;
+            const chapter = document.getElementById('chapterInput').value.trim() || 'Indonesia';
+            const governance_role = document.getElementById('governanceRoleInput').value || 'MEMBER';
+            const rawHashes = document.getElementById('nftHashesInput').value.trim();
+            const nft_hashes = rawHashes ? rawHashes.split(',').map((h) => h.trim()).filter(Boolean) : [];
 
             if (!member_code) {
                 memberFeedback.className = 'text-xs text-rose-400';
@@ -581,22 +665,16 @@
                         password_hash,
                         wallet_address,
                         garuda_number: parsedCode.garudaNumber,
+                        chapter,
+                        governance_role,
+                        voter_category: parsedCode.isDelegator ? 'DELEGATOR' : 'REGULAR',
+                        nft_hashes,
                         status
                     };
 
                     let insertRes = await supabase.from('members').insert([fullMemberPayload]);
-                    if (insertRes.error) {
-                        const errText = String(insertRes.error.message || '');
-                        if (/column .* of relation .* does not exist|schema cache|PGRST204/i.test(errText)) {
-                            insertRes = await supabase.from('members').insert([{
-                                member_code,
-                                pi_username: username,
-                                full_name,
-                                password_hash,
-                                wallet_address,
-                                status
-                            }]);
-                        }
+                    if (insertRes.error && isSchemaColumnError(insertRes.error)) {
+                        insertRes = await supabase.from('members').insert([buildMinimalPayload(fullMemberPayload)]);
                     }
 
                     if (insertRes.error) {
@@ -634,7 +712,10 @@
 
                     const patch = {
                         member_code,
-                        status
+                        status,
+                        chapter,
+                        governance_role,
+                        voter_category: parsedCode.isDelegator ? 'DELEGATOR' : 'REGULAR'
                     };
                     if (parsedCode.garudaNumber) patch.garuda_number = parsedCode.garudaNumber;
                     if (username) {
@@ -644,15 +725,23 @@
                     if (full_name) patch.full_name = full_name;
                     if (password_hash) patch.password_hash = password_hash;
                     if (wallet_address) patch.wallet_address = wallet_address;
+                    if (rawHashes) patch.nft_hashes = nft_hashes;
 
-                    const { error: updErr } = await supabase
+                    let updRes = await supabase
                         .from('members')
                         .update(patch)
                         .eq('id', existingRow.id);
 
-                    if (updErr) {
+                    if (updRes.error && isSchemaColumnError(updRes.error)) {
+                        updRes = await supabase
+                            .from('members')
+                            .update(buildMinimalPayload(patch))
+                            .eq('id', existingRow.id);
+                    }
+
+                    if (updRes.error) {
                         memberFeedback.className = 'text-xs text-rose-400';
-                        memberFeedback.textContent = 'Gagal memperbarui data: ' + updErr.message;
+                        memberFeedback.textContent = 'Gagal memperbarui data: ' + updRes.error.message;
                         return;
                     }
 
@@ -661,6 +750,7 @@
                 }
 
                 memberForm.reset();
+                document.getElementById('chapterInput').value = 'Indonesia';
                 adminRecordMode = 'NEW';
                 syncAdminMemberModeUi();
                 await loadMembers();
