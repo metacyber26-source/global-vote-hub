@@ -117,7 +117,7 @@
                 <div>
                     <label class="block text-xs text-amber-300 mb-1">Password Login <span id="adminPassStar">*</span></label>
                     <input id="memberPasswordInput" type="password" required minlength="4" placeholder="Min. 4 karakter"
-                        class="w-full rounded-xl bg-slate-950 border border-amber-400/50 focus:border-amber-400 focus:outline-none px-3 py-2 text-sm text-white" />
+                        class="w-full rounded-xl bg-slate-950 border border-amber-500/50 focus:border-amber-400 focus:outline-none px-3 py-2 text-sm text-white" />
                 </div>
 
                 <div>
@@ -198,7 +198,7 @@
         import { enforceAdminPageAccess, sha256Hex } from './js/auth-guard.js';
 
         const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
-        const QUERY_TIMEOUT_MS = 10000;
+        const QUERY_TIMEOUT_MS = 8000;
 
         function isPiBrowserOnly() {
             const ua = String(navigator.userAgent || '');
@@ -259,17 +259,17 @@
             refreshMembersBtn.textContent = busy ? 'Memuat...' : 'Muat Ulang';
         }
 
-        function withTimeout(promise, ms = QUERY_TIMEOUT_MS, label = 'Permintaan database melebihi batas waktu') {
+        function withTimeout(promise, ms = QUERY_TIMEOUT_MS, label = 'Koneksi ke database melebihi batas waktu') {
             let timerId = null;
             const timeoutPromise = new Promise((_, reject) => {
                 timerId = setTimeout(() => reject(new Error(label)), ms);
             });
-            return Promise.resolve(promise).finally(() => {
+            return Promise.race([
+                Promise.resolve(promise),
+                timeoutPromise
+            ]).finally(() => {
                 if (timerId !== null) clearTimeout(timerId);
-            }).then(
-                (val) => val,
-                (err) => Promise.reject(err)
-            );
+            });
         }
 
         function normalizeGarudaCode(rawCode) {
@@ -339,7 +339,7 @@
         }
 
         async function flushPendingRegistrations() {
-            if (!isSupabaseConfigured || navigator.onLine === false) return;
+            if (!isSupabaseConfigured || !supabase || navigator.onLine === false) return;
             try {
                 const raw = localStorage.getItem(PENDING_REG_QUEUE_KEY);
                 const queue = raw ? JSON.parse(raw) : [];
@@ -672,7 +672,7 @@
             memberCount.textContent = 'Memuat data anggota...';
 
             try {
-                if (!isSupabaseConfigured) {
+                if (!isSupabaseConfigured || !supabase) {
                     memberCount.textContent = 'Konfigurasi Supabase belum aktif';
                     memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-amber-300">Lengkapi SUPABASE_URL dan SUPABASE_ANON_KEY pada js/config.js.</td></tr>`;
                     return;
@@ -687,19 +687,19 @@
                         .order('created_at', { ascending: false, nullsFirst: false })
                 );
 
-                if (queryRes.error) {
+                if (queryRes?.error) {
                     queryRes = await withTimeout(
                         supabase.from('members').select('*')
                     );
                 }
 
-                if (queryRes.error) {
+                if (queryRes?.error) {
                     memberCount.textContent = 'Gagal memuat anggota';
                     memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(queryRes.error.message)}</td></tr>`;
                     return;
                 }
 
-                members = Array.isArray(queryRes.data) ? queryRes.data : [];
+                members = Array.isArray(queryRes?.data) ? queryRes.data : [];
                 renderMembers();
                 if (forceRefresh) {
                     memberFeedback.className = 'text-xs text-cyan-300';
@@ -709,12 +709,16 @@
                 const msg = err?.message || 'Gagal memuat data anggota.';
                 memberCount.textContent = 'Gagal memuat anggota';
                 memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(msg)}</td></tr>`;
+                if (forceRefresh) {
+                    memberFeedback.className = 'text-xs text-rose-400';
+                    memberFeedback.textContent = `Muat ulang gagal: ${msg}`;
+                }
             } finally {
                 isLoadingMembers = false;
                 setRefreshButtonBusy(false);
                 if (pendingReloadAfterLock) {
                     pendingReloadAfterLock = false;
-                    loadMembers(true);
+                    loadMembers(false);
                 }
             }
         }
