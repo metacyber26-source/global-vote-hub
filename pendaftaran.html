@@ -143,6 +143,7 @@
         let piUid = null;
         let isSubmitting = false;
         let isSyncingQueue = false;
+        let redirectTimerId = null;
 
         const form = document.getElementById('registerParticipantForm');
         const feedback = document.getElementById('regFeedback');
@@ -161,6 +162,35 @@
             return { code: isDelegator ? `D#${num}` : `#${num}`, num, isDelegator };
         }
 
+        function sanitizeMemberPayload(rawPayload) {
+            const normalizedCode = normalizeGarudaCode(rawPayload.member_code);
+            const code = normalizedCode.code || String(rawPayload.member_code || '').trim().toUpperCase();
+            const garudaNum = rawPayload.garuda_number ?? normalizedCode.num ?? null;
+            const isDelegator = Boolean(rawPayload.voter_category === 'DELEGATOR' || normalizedCode.isDelegator || code.startsWith('D#'));
+            const cleanUsername = String(rawPayload.username || rawPayload.pi_username || '').replace(/^@/, '').trim().toLowerCase();
+            const hashes = Array.isArray(rawPayload.nft_hashes)
+                ? rawPayload.nft_hashes.map((h) => String(h || '').trim()).filter(Boolean)
+                : [];
+
+            return {
+                member_code: code,
+                garuda_number: garudaNum,
+                username: cleanUsername,
+                pi_username: String(rawPayload.pi_username || cleanUsername).replace(/^@/, '').trim().toLowerCase(),
+                pi_uid: rawPayload.pi_uid || null,
+                full_name: String(rawPayload.full_name || '').trim(),
+                chapter: String(rawPayload.chapter || 'Indonesia').trim() || 'Indonesia',
+                governance_role: rawPayload.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER',
+                voter_category: isDelegator ? 'DELEGATOR' : 'REGULAR',
+                nft_hashes: hashes,
+                delegation_nft_type: rawPayload.delegation_nft_type || null,
+                delegator_owner_username: rawPayload.delegator_owner_username || null,
+                wallet_address: rawPayload.wallet_address ? String(rawPayload.wallet_address).trim().toUpperCase() : null,
+                password_hash: rawPayload.password_hash || null,
+                status: rawPayload.status === 'BLOCKED' ? 'BLOCKED' : 'ACTIVE'
+            };
+        }
+
         function isSchemaColumnError(err) {
             const msg = String(err?.message || '');
             return err?.code === 'PGRST204' ||
@@ -174,13 +204,18 @@
                 username: payload.username,
                 pi_username: payload.pi_username,
                 full_name: payload.full_name,
+                chapter: payload.chapter,
+                governance_role: payload.governance_role,
+                voter_category: payload.voter_category,
+                nft_hashes: payload.nft_hashes,
                 wallet_address: payload.wallet_address,
                 password_hash: payload.password_hash,
                 status: payload.status
             };
         }
 
-        async function insertMemberWithResilience(payload) {
+        async function insertMemberWithResilience(rawPayload) {
+            const payload = sanitizeMemberPayload(rawPayload);
             const fullRes = await supabase
                 .from('members')
                 .insert([payload])
@@ -241,16 +276,52 @@
         }
 
         function enqueuePendingRegistration(payload) {
+            const sanitized = sanitizeMemberPayload(payload);
             const queue = readPendingRegistrations();
             const exists = queue.some(
                 (item) =>
-                    String(item.member_code || '').toUpperCase() === String(payload.member_code || '').toUpperCase() ||
-                    String(item.username || '').toLowerCase() === String(payload.username || '').toLowerCase()
+                    String(item.member_code || '').toUpperCase() === sanitized.member_code ||
+                    String(item.username || '').toLowerCase() === sanitized.username
             );
             if (!exists) {
-                queue.push({ ...payload, queued_at: new Date().toISOString() });
+                queue.push({ ...sanitized, queued_at: new Date().toISOString() });
                 writePendingRegistrations(queue);
             }
+        }
+
+        async function syncQueuedItem(item) {
+            const cleanPayload = sanitizeMemberPayload(item);
+
+            const byCode = await supabase
+                .from('members')
+                .select('id, member_code, username')
+                .ilike('member_code', cleanPayload.member_code)
+                .maybeSingle();
+
+            if (byCode.data?.id) {
+                const upd = await supabase
+                    .from('members')
+                    .update(cleanPayload)
+                    .eq('id', byCode.data.id);
+                return { error: upd.error || null };
+            }
+
+            const byUsername = await supabase
+                .from('members')
+                .select('id, member_code, username')
+                .ilike('username', cleanPayload.username)
+                .maybeSingle();
+
+            if (byUsername.data?.id) {
+                const upd = await supabase
+                    .from('members')
+                    .update(cleanPayload)
+                    .eq('id', byUsername.data.id);
+                return { error: upd.error || null };
+            }
+
+            const ins = await insertMemberWithResilience(cleanPayload);
+            return { error: ins.error || null };
         }
 
         async function flushPendingRegistrations() {
@@ -262,23 +333,8 @@
             try {
                 const remaining = [];
                 for (const item of queue) {
-                    const cleanPayload = { ...item };
-                    delete cleanPayload.queued_at;
-                    const { error } = await supabase
-                        .from('members')
-                        .upsert([cleanPayload], { onConflict: 'member_code', ignoreDuplicates: true });
-
-                    if (error && isSchemaColumnError(error)) {
-                        const fallback = await supabase
-                            .from('members')
-                            .upsert([buildMinimalMemberPayload(cleanPayload)], {
-                                onConflict: 'member_code',
-                                ignoreDuplicates: true
-                            });
-                        if (fallback.error && fallback.error.code !== '23505') {
-                            remaining.push(item);
-                        }
-                    } else if (error && error.code !== '23505') {
+                    const { error } = await syncQueuedItem(item);
+                    if (error && error.code !== '23505') {
                         remaining.push(item);
                     }
                 }
@@ -342,7 +398,7 @@
             e.preventDefault();
             if (isSubmitting) return;
 
-            const username = document.getElementById('regUsername').value.replace(/^@/, '').trim();
+            const username = document.getElementById('regUsername').value.replace(/^@/, '').trim().toLowerCase();
             const parsedCode = normalizeGarudaCode(document.getElementById('regMemberCode').value);
             const fullName = document.getElementById('regFullName').value.trim();
             const chapter = document.getElementById('regChapter').value.trim() || 'Indonesia';
@@ -375,7 +431,7 @@
                     ? rawHashes.split(',').map((h) => h.trim()).filter(Boolean)
                     : [];
 
-                const payload = {
+                const payload = sanitizeMemberPayload({
                     member_code: parsedCode.code,
                     garuda_number: parsedCode.num,
                     username,
@@ -389,7 +445,7 @@
                     wallet_address: wallet,
                     password_hash: passwordHash,
                     status: 'ACTIVE'
-                };
+                });
 
                 if (!isSupabaseConfigured) {
                     const localRecord = { ...payload, id: `local-${Date.now()}` };
@@ -406,7 +462,7 @@
 
                 if (error) {
                     const isNetworkFetchFailure =
-                        /failed to fetch|networkerror|load failed/i.test(error.message || '') ||
+                        /failed to fetch|networkerror|load failed|abort/i.test(error.message || '') ||
                         navigator.onLine === false;
 
                     if (isNetworkFetchFailure) {
@@ -415,7 +471,7 @@
                         setVoterSession(localRecord, piUid ? { uid: piUid, username } : null);
                         setFeedbackMessage(
                             'warn',
-                            'Koneksi ke server terputus (Failed to fetch). Data disimpan sementara dan akan dikirim ulang saat jaringan kembali normal.'
+                            'Koneksi ke server terputus. Data disimpan sementara dan akan dikirim otomatis saat jaringan kembali normal.'
                         );
                         return;
                     }
@@ -436,9 +492,10 @@
                     `Pendaftaran berhasil! Akun @${username} (${parsedCode.code}) tercatat di Daftar Anggota & siap untuk Partisipasi.`
                 );
 
-                setTimeout(() => {
+                if (redirectTimerId) clearTimeout(redirectTimerId);
+                redirectTimerId = setTimeout(() => {
                     window.location.href = 'index.html';
-                }, 900);
+                }, 1200);
             } catch (err) {
                 const msg = err?.message || 'Terjadi kesalahan jaringan.';
                 if (/failed to fetch|networkerror|load failed/i.test(msg)) {
@@ -477,6 +534,7 @@
         const unsubSettings = subscribeTableChanges('rt-reg-settings', 'app_settings', checkRegistrationGate);
 
         window.addEventListener('pagehide', () => {
+            if (redirectTimerId) clearTimeout(redirectTimerId);
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('focus', handleOnline);
             document.removeEventListener('visibilitychange', handleVisibility);
