@@ -109,14 +109,14 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-cyan-300 mb-1">Username <span id="adminUserStar">*</span></label>
+                    <label class="block text-xs text-cyan-300 mb-1">Username Pi <span id="adminUserStar">*</span></label>
                     <input id="usernameInput" type="text" required placeholder="Contoh: ful21"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white font-mono" />
                 </div>
 
                 <div>
                     <label class="block text-xs text-amber-300 mb-1">Kode Garuda (Patokan) *</label>
-                    <input id="memberCodeInput" type="text" required placeholder="Contoh: #999 atau D#999"
+                    <input id="memberCodeInput" type="text" required placeholder="Contoh: #911 atau D#911"
                         class="w-full rounded-xl bg-slate-950 border border-amber-500/50 focus:border-amber-400 focus:outline-none px-3 py-2 text-sm text-white uppercase font-mono" />
                 </div>
 
@@ -138,10 +138,23 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-sm text-white font-mono uppercase" />
                 </div>
 
-                <div>
-                    <label class="block text-xs text-slate-300 mb-1">Wilayah / Chapter</label>
-                    <input id="chapterInput" type="text" value="Indonesia" placeholder="Contoh: Indonesia / Jawa Timur"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white" />
+                <div class="lg:col-span-2">
+                    <label class="block text-xs text-slate-300 mb-1">Wilayah Komunitas (Chapter)</label>
+                    <select id="chapterInput"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-sm text-white font-semibold">
+                        <option value="ICP2E JAKARTA">ICP2E JAKARTA</option>
+                        <option value="ICP2E SOLO">ICP2E SOLO</option>
+                        <option value="ICP2E BANTEN">ICP2E BANTEN</option>
+                        <option value="ICP2E JATIM">ICP2E JATIM</option>
+                        <option value="ICP2E BLITAR RAYA">ICP2E BLITAR RAYA</option>
+                        <option value="ICP2E LAMPUNG">ICP2E LAMPUNG</option>
+                        <option value="ICP2E JEMBER">ICP2E JEMBER</option>
+                        <option value="ICP2E SIDOARJO">ICP2E SIDOARJO</option>
+                        <option value="ICP2E MADURA">ICP2E MADURA</option>
+                        <option value="GLOBAL">GLOBAL</option>
+                        <option value="FOUNDER RECOMMENDED">FOUNDER RECOMMENDED</option>
+                        <option value="NFT GLOBAL MARKET">NFT GLOBAL MARKET</option>
+                    </select>
                 </div>
 
                 <div>
@@ -153,9 +166,19 @@
                     </select>
                 </div>
 
-                <div class="sm:col-span-2 lg:col-span-4">
-                    <label class="block text-xs text-slate-300 mb-1">Hash NFT Garuda / Delegator (Opsional, pisahkan koma)</label>
-                    <input id="nftHashesInput" type="text" placeholder="Contoh: 0xabc123..., 0xdef456..."
+                <div>
+                    <label class="block text-xs text-purple-300 mb-1">Jenis NFT</label>
+                    <select id="nftTypeInput"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-sm text-white">
+                        <option value="GARUDA_1">Garuda (1 Unit)</option>
+                        <option value="PIDAY2026_3">PiDay2026 (3 Unit)</option>
+                        <option value="HALLOWEEN_1">Halloween (1 Unit)</option>
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2 lg:col-span-2">
+                    <label class="block text-xs text-slate-300 mb-1">Hash NFT (Pisahkan koma jika 3 unit PiDay2026)</label>
+                    <input id="nftHashesInput" type="text" placeholder="Contoh: hash1, hash2, hash3"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs text-white font-mono" />
                 </div>
 
@@ -180,7 +203,7 @@
                         class="px-3 py-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-60 text-xs font-bold text-cyan-200 shrink-0 transition">
                         Muat Ulang
                     </button>
-                    <input id="searchInput" type="search" placeholder="Cari status, username, kode (#999/D#999), wallet, chapter, atau hash..."
+                    <input id="searchInput" type="search" placeholder="Cari status, username, kode (#911/D#911), wallet, chapter, atau hash..."
                         class="w-full sm:w-80 rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs text-white" />
                 </div>
             </div>
@@ -192,7 +215,7 @@
                             <th class="py-3 px-3">Status</th>
                             <th class="py-3 px-3">Username</th>
                             <th class="py-3 px-3">Kode Garuda</th>
-                            <th class="py-3 px-3">Nama &amp; Chapter</th>
+                            <th class="py-3 px-3">Nama &amp; Wilayah</th>
                             <th class="py-3 px-3">Pi Wallet &amp; Hash NFT</th>
                             <th class="py-3 px-3">Password</th>
                             <th class="py-3 px-3 text-right">Aksi Admin</th>
@@ -284,7 +307,6 @@
         }
 
         function ensureStableNavigationContext() {
-            // Prevent external auth-guard redirect loops from kicking an active admin view back to index.html
             try {
                 if (window.location.pathname.endsWith('/anggota.html') || window.location.pathname === 'anggota.html') {
                     if (!sessionStorage.getItem('gvh_admin_session_active')) {
@@ -317,7 +339,7 @@
         const sha256Hex = typeof authMod?.sha256Hex === 'function' ? authMod.sha256Hex : fallbackSha256Hex;
 
         let members = [];
-        let adminRecordMode = 'NEW'; // 'NEW' | 'UPDATE'
+        let adminRecordMode = 'NEW';
         let isSubmittingMember = false;
         let isLoadingMembers = false;
         let pendingReloadAfterLock = false;
@@ -364,6 +386,21 @@
             } catch (_) {}
         }
 
+        function mergeLocalAndRemoteMembers(remoteRows, localRows) {
+            const mergedMap = new Map();
+            (Array.isArray(remoteRows) ? remoteRows : []).forEach((row) => {
+                const key = String(row.member_code || row.username || row.id).toUpperCase();
+                mergedMap.set(key, row);
+            });
+            (Array.isArray(localRows) ? localRows : []).forEach((row) => {
+                const key = String(row.member_code || row.username || row.id).toUpperCase();
+                if (!mergedMap.has(key)) {
+                    mergedMap.set(key, row);
+                }
+            });
+            return Array.from(mergedMap.values());
+        }
+
         function setRefreshButtonBusy(busy) {
             if (!refreshMembersBtn) return;
             refreshMembersBtn.disabled = Boolean(busy);
@@ -387,9 +424,9 @@
             const cleaned = String(rawCode || '').trim().toUpperCase();
             if (!cleaned) return { code: '', garudaNumber: null, isDelegator: false };
             const isDelegator = cleaned.startsWith('D#') || cleaned.startsWith('D');
-            const digitsMatch = cleaned.match(/\d+/);
+            const digitsMatch = cleanCodeDigits(cleaned);
             if (!digitsMatch) return { code: cleaned, garudaNumber: null, isDelegator };
-            const num = parseInt(digitsMatch[0], 10);
+            const num = parseInt(digitsMatch, 10);
             if (!Number.isInteger(num) || num < 1 || num > 1000) {
                 return { code: cleaned, garudaNumber: null, isDelegator };
             }
@@ -400,29 +437,36 @@
             };
         }
 
+        function cleanCodeDigits(text) {
+            const m = String(text || '').match(/\d+/);
+            return m ? m[0] : '';
+        }
+
         function sanitizeMemberPayload(rawPayload) {
             const parsedCode = normalizeGarudaCode(rawPayload.member_code);
             const code = parsedCode.code || String(rawPayload.member_code || '').trim().toUpperCase();
-            const cleanUsername = String(rawPayload.username || rawPayload.pi_username || '').replace(/^@/, '').trim().toLowerCase();
+            const cleanUsername = String(rawPayload.username || rawPayload.pi_username || '').replace(/^@+/, '').trim().toLowerCase();
             const hashes = Array.isArray(rawPayload.nft_hashes)
                 ? rawPayload.nft_hashes.map((h) => String(h || '').trim()).filter(Boolean)
                 : [];
+            const inferredNftType = rawPayload.delegation_nft_type
+                || (hashes.length === 3 ? 'PIDAY2026_3' : 'GARUDA_1');
 
             return {
                 id: rawPayload.id || `local_${code}_${Date.now()}`,
                 member_code: code,
                 garuda_number: rawPayload.garuda_number ?? parsedCode.garudaNumber ?? null,
                 username: cleanUsername,
-                pi_username: String(rawPayload.pi_username || cleanUsername).replace(/^@/, '').trim().toLowerCase(),
+                pi_username: String(rawPayload.pi_username || cleanUsername).replace(/^@+/, '').trim().toLowerCase(),
                 pi_uid: rawPayload.pi_uid || null,
                 full_name: String(rawPayload.full_name || '').trim(),
-                chapter: String(rawPayload.chapter || 'Indonesia').trim() || 'Indonesia',
+                chapter: String(rawPayload.chapter || 'ICP2E JAKARTA').trim().toUpperCase() || 'ICP2E JAKARTA',
                 governance_role: rawPayload.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER',
                 voter_category: (rawPayload.voter_category === 'DELEGATOR' || parsedCode.isDelegator || code.startsWith('D#'))
                     ? 'DELEGATOR'
                     : 'REGULAR',
                 nft_hashes: hashes,
-                delegation_nft_type: rawPayload.delegation_nft_type || null,
+                delegation_nft_type: inferredNftType,
                 delegator_owner_username: rawPayload.delegator_owner_username || null,
                 wallet_address: rawPayload.wallet_address ? String(rawPayload.wallet_address).trim().toUpperCase() : null,
                 password_hash: rawPayload.password_hash || null,
@@ -553,9 +597,9 @@
 
         function formatNftSummary(m) {
             const hashes = Array.isArray(m.nft_hashes) ? m.nft_hashes : [];
-            const nftTypeLabel = m.delegation_nft_type === 'PIDAY2026_3'
+            const nftTypeLabel = (m.delegation_nft_type === 'PIDAY2026_3' || hashes.length === 3)
                 ? '3 Unit PiDay2026'
-                : (m.delegation_nft_type === 'HALLOWEEN_1' ? '1 Unit Halloween' : (m.voter_category === 'DELEGATOR' ? 'Delegator' : 'Garuda NFT'));
+                : (m.delegation_nft_type === 'HALLOWEEN_1' ? '1 Unit Halloween' : (m.voter_category === 'DELEGATOR' ? 'Delegator NFT' : 'Garuda NFT'));
 
             if (!hashes.length) {
                 return `<span class="text-[11px] text-slate-500">Belum ada hash</span>`;
@@ -591,9 +635,21 @@
                     document.getElementById('fullNameInput').value = target.full_name || '';
                     document.getElementById('memberPasswordInput').value = '';
                     document.getElementById('walletInput').value = target.wallet_address || '';
-                    document.getElementById('chapterInput').value = target.chapter || 'Indonesia';
+
+                    const chapterSelect = document.getElementById('chapterInput');
+                    const targetChapter = String(target.chapter || 'ICP2E JAKARTA').toUpperCase();
+                    if (!Array.from(chapterSelect.options).some((opt) => opt.value === targetChapter)) {
+                        const opt = document.createElement('option');
+                        opt.value = targetChapter;
+                        opt.textContent = targetChapter;
+                        chapterSelect.appendChild(opt);
+                    }
+                    chapterSelect.value = targetChapter;
+
                     document.getElementById('governanceRoleInput').value = target.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER';
-                    document.getElementById('nftHashesInput').value = Array.isArray(target.nft_hashes) ? target.nft_hashes.join(', ') : '';
+                    const hashes = Array.isArray(target.nft_hashes) ? target.nft_hashes : [];
+                    document.getElementById('nftTypeInput').value = target.delegation_nft_type || (hashes.length === 3 ? 'PIDAY2026_3' : 'GARUDA_1');
+                    document.getElementById('nftHashesInput').value = hashes.join(', ');
 
                     memberFeedback.className = 'text-xs text-amber-300';
                     memberFeedback.textContent = `Mode "Up date data" aktif dengan patokan Kode Garuda ${target.member_code}.`;
@@ -734,6 +790,9 @@
                 const displayUsername = m.username || m.pi_username || '-';
                 const hasPass = Boolean(m.password_hash);
                 const roleLabel = m.governance_role === 'GROUP_LEADER' ? 'Group Leader (1.0)' : 'Member (0.5)';
+                const categoryBadge = String(m.member_code || '').toUpperCase().startsWith('D#')
+                    ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-purple-500/20 text-purple-200 border border-purple-500/40">DELEGATOR</span>'
+                    : '<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">TETAP</span>';
                 const walletVal = m.wallet_address || '';
 
                 return `
@@ -755,13 +814,13 @@
                         </td>
 
                         <td class="py-2.5 px-3 font-mono font-extrabold text-cyan-300 whitespace-nowrap">
-                            ${escapeHtml(m.member_code)}
-                            <div class="text-[10px] font-normal text-slate-400">${escapeHtml(roleLabel)}</div>
+                            ${escapeHtml(m.member_code)}${categoryBadge}
+                            <div class="text-[10px] font-normal text-slate-400 mt-0.5">${escapeHtml(roleLabel)}</div>
                         </td>
 
                         <td class="py-2.5 px-3">
                             <div class="font-medium text-white">${escapeHtml(m.full_name)}</div>
-                            <div class="text-[11px] font-mono text-slate-400">${escapeHtml(m.chapter || '-')}</div>
+                            <div class="text-[11px] font-mono text-cyan-200/90">${escapeHtml(m.chapter || 'ICP2E JAKARTA')}</div>
                         </td>
 
                         <td class="py-2.5 px-3">
@@ -834,7 +893,7 @@
                     return;
                 }
 
-                flushPendingRegistrations().catch(() => {});
+                await flushPendingRegistrations().catch(() => {});
 
                 let queryRes = await withTimeout(
                     supabase
@@ -853,7 +912,18 @@
                     throw new Error(queryRes.error.message || 'Gagal memuat anggota');
                 }
 
-                members = Array.isArray(queryRes?.data) ? queryRes.data : [];
+                const remoteRows = Array.isArray(queryRes?.data) ? queryRes.data : [];
+                const pendingQueue = (() => {
+                    try {
+                        const raw = localStorage.getItem(PENDING_REG_QUEUE_KEY);
+                        const parsed = raw ? JSON.parse(raw) : [];
+                        return Array.isArray(parsed) ? parsed : [];
+                    } catch {
+                        return [];
+                    }
+                })();
+
+                members = mergeLocalAndRemoteMembers(remoteRows, pendingQueue);
                 writeMembersSnapshot(members);
                 backgroundSyncEngine.recordSuccess(performance.now() - startTime);
                 renderMembers();
@@ -906,15 +976,16 @@
 
             const isUpdateMode = adminRecordMode === 'UPDATE';
             const status = document.getElementById('statusInput').value;
-            const username = document.getElementById('usernameInput').value.replace(/^@/, '').trim().toLowerCase();
+            const username = document.getElementById('usernameInput').value.replace(/^@+/, '').trim().toLowerCase();
             const rawCodeInput = document.getElementById('memberCodeInput').value.trim().toUpperCase();
             const parsedCode = normalizeGarudaCode(rawCodeInput);
             const member_code = parsedCode.code || rawCodeInput;
             const full_name = document.getElementById('fullNameInput').value.trim();
             const rawPass = document.getElementById('memberPasswordInput').value.trim();
             const wallet_address = document.getElementById('walletInput').value.trim().toUpperCase() || null;
-            const chapter = document.getElementById('chapterInput').value.trim() || 'Indonesia';
+            const chapter = document.getElementById('chapterInput').value.trim().toUpperCase() || 'ICP2E JAKARTA';
             const governance_role = document.getElementById('governanceRoleInput').value || 'MEMBER';
+            const delegation_nft_type = document.getElementById('nftTypeInput').value || 'GARUDA_1';
             const rawHashes = document.getElementById('nftHashesInput').value.trim();
             const nft_hashes = rawHashes ? rawHashes.split(',').map((h) => h.trim()).filter(Boolean) : [];
 
@@ -955,6 +1026,7 @@
                         chapter,
                         governance_role,
                         voter_category: parsedCode.isDelegator ? 'DELEGATOR' : 'REGULAR',
+                        delegation_nft_type,
                         nft_hashes,
                         status
                     });
@@ -1023,7 +1095,8 @@
                         status,
                         chapter,
                         governance_role,
-                        voter_category: parsedCode.isDelegator ? 'DELEGATOR' : 'REGULAR'
+                        voter_category: parsedCode.isDelegator ? 'DELEGATOR' : 'REGULAR',
+                        delegation_nft_type
                     };
                     if (parsedCode.garudaNumber) patch.garuda_number = parsedCode.garudaNumber;
                     if (username) {
@@ -1061,7 +1134,7 @@
                 }
 
                 memberForm.reset();
-                document.getElementById('chapterInput').value = 'Indonesia';
+                document.getElementById('chapterInput').value = 'ICP2E JAKARTA';
                 adminRecordMode = 'NEW';
                 syncAdminMemberModeUi();
                 await loadMembers(true);
@@ -1119,9 +1192,17 @@
         const handleVisibilitySync = () => {
             if (document.visibilityState === 'visible' && enforcePiBrowserAccess()) loadMembers(false);
         };
+        const handleStorageSync = (e) => {
+            if (e.key === MEMBERS_SNAPSHOT_KEY || e.key === PENDING_REG_QUEUE_KEY) {
+                loadMembers(false);
+            }
+        };
+
+        window.addEventListener('storage', handleStorageSync);
         document.addEventListener('visibilitychange', handleVisibilitySync);
         window.addEventListener('focus', handleFocusSync);
         window.addEventListener('pagehide', () => {
+            window.removeEventListener('storage', handleStorageSync);
             document.removeEventListener('visibilitychange', handleVisibilitySync);
             window.removeEventListener('focus', handleFocusSync);
             unsubMembers();
