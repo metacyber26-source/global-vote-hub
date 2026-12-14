@@ -50,6 +50,7 @@
             <a href="voting.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300" data-i18n="nav_voting">Bilik Suara</a>
             <a href="anggota.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_members">Anggota</a>
             <a href="partisipasi.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_participation">Partisipasi &amp; Reward</a>
+            <a href="performa.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Performa Kumulatif</a>
             <a href="berita-acara.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_minutes">Berita Acara</a>
             <a href="kesimpulan.html" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300" data-i18n="nav_conclusion">Kesimpulan</a>
         </nav>
@@ -92,12 +93,11 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                     <h1 class="text-lg sm:text-xl font-bold text-white">Buat Jadwal &amp; Materi Voting</h1>
-                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung (narasi, beberapa link, foto, video, dan audio). Seluruh preview langsung muncul di Bilik Suara.</p>
+                    <p class="text-xs text-slate-400">Isi detail utama jadwal voting serta lampiran pendukung (narasi, beberapa link, foto, video, dan audio). Seluruh preview langsung muncul di Bilik Suara, Partisipasi, dan Performa.</p>
                 </div>
                 <span id="liveClock" class="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300"></span>
             </div>
 
-            <!-- Banner Info Jika Sedang Memproses Pengajuan Approved -->
             <div id="approvedProposalContextBanner" class="hidden mb-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3.5 space-y-1">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-extrabold text-emerald-300" id="approvedBannerTitle">
@@ -149,7 +149,6 @@
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white"></textarea>
                 </div>
 
-                <!-- 3 KOLOM WAJIB INPUT MANUAL OLEH ADMIN -->
                 <div>
                     <label for="startTimeInput" class="block text-xs font-semibold text-emerald-300 mb-1">Waktu Mulai (Input Admin) *</label>
                     <input id="startTimeInput" type="datetime-local" required
@@ -198,7 +197,7 @@
                     </div>
                 </div>
 
-                <!-- Lampiran Materi Pendukung (Multi-Link, Multi-Image, Multi-Video, Multi-Audio) -->
+                <!-- Lampiran Materi Pendukung -->
                 <div class="sm:col-span-2 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -210,10 +209,8 @@
                         </span>
                     </div>
 
-                    <!-- Pratinjau otomatis Link, Gambar, Video, Audio yang ditransfer dari Pengajuan Voting -->
                     <div id="preattachedProposalMediaBox" class="hidden space-y-3 bg-slate-900/90 border border-emerald-500/30 rounded-xl p-3.5"></div>
 
-                    <!-- Dynamic Extra Links List -->
                     <div class="space-y-2 bg-slate-900/60 border border-slate-800 rounded-xl p-3">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-semibold text-cyan-300">Daftar Link Materi Tambahan</span>
@@ -268,7 +265,7 @@
             </form>
         </section>
 
-        <!-- Daftar Jadwal & Materi Aktif -->
+        <!-- Daftar Jadwal & Materi Aktif (Terbaru Paling Atas) -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
@@ -329,10 +326,56 @@
         const ACTIVE_TOPIC_BASE_LIMIT = 20;
         const ACTIVE_TOPIC_TOLERANCE = 5;
         const ENDED_TOPIC_RETENTION_LIMIT = 10;
+        const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
+        const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
         function isStrictUuid(value) {
             return typeof value === 'string' && UUID_REGEX.test(value.trim());
+        }
+
+        function sortSchedulesNewestFirst(list) {
+            return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+                const aCreated = a?.created_at ? new Date(a.created_at).getTime() : 0;
+                const bCreated = b?.created_at ? new Date(b.created_at).getTime() : 0;
+                if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && bCreated !== aCreated) {
+                    return bCreated - aCreated;
+                }
+                const aStart = a?.start_time ? new Date(a.start_time).getTime() : 0;
+                const bStart = b?.start_time ? new Date(b.start_time).getTime() : 0;
+                if (Number.isFinite(aStart) && Number.isFinite(bStart) && bStart !== aStart) {
+                    return bStart - aStart;
+                }
+                return String(b?.id || '').localeCompare(String(a?.id || ''));
+            });
+        }
+
+        function syncSchedulesToSharedBridge(rows, selectedSchedule = null) {
+            try {
+                const sorted = sortSchedulesNewestFirst(rows);
+                localStorage.setItem(SHARED_SCHEDULES_CACHE_KEY, JSON.stringify(sorted));
+                if (selectedSchedule && selectedSchedule.id) {
+                    localStorage.setItem(SHARED_ACTIVE_TOPIC_KEY, JSON.stringify({
+                        schedule: selectedSchedule,
+                        updatedAt: Date.now()
+                    }));
+                } else if (sorted.length > 0 && !localStorage.getItem(SHARED_ACTIVE_TOPIC_KEY)) {
+                    localStorage.setItem(SHARED_ACTIVE_TOPIC_KEY, JSON.stringify({
+                        schedule: sorted[0],
+                        updatedAt: Date.now()
+                    }));
+                }
+            } catch (_) {}
+        }
+
+        function readSchedulesFromSharedBridge() {
+            try {
+                const raw = localStorage.getItem(SHARED_SCHEDULES_CACHE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? sortSchedulesNewestFirst(parsed) : [];
+            } catch {
+                return [];
+            }
         }
 
         let allSchedules = [];
@@ -496,7 +539,7 @@
                     lastError = err;
                 }
                 if (attempt < maxAttempts) {
-                    await new Promise((r) => setTimeout(r, 600 * Math.pow(2, attempt - 1)));
+                    await new Promise((r) => setTimeout(r, 550 * Math.pow(2, attempt - 1)));
                 }
             }
             if (connectionDot) connectionDot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
@@ -1271,6 +1314,7 @@
 
                 allSchedules = allSchedules.filter((item) => String(item.id) !== cleanId);
                 materialsByScheduleId.delete(cleanId);
+                syncSchedulesToSharedBridge(allSchedules);
                 renderSchedules();
 
                 setFeedback(`Topik "${scheduleTitle}" beserta seluruh data terkait berhasil dihapus.`, 'success');
@@ -1343,7 +1387,8 @@
 
         function renderSchedules() {
             const isAdmin = checkAdminPrivilege();
-            const enriched = allSchedules.map((item) => ({
+            const orderedSchedules = sortSchedulesNewestFirst(allSchedules);
+            const enriched = orderedSchedules.map((item) => ({
                 ...item,
                 computedStatus: getScheduleStatus(item.start_time, item.end_time)
             }));
@@ -1361,12 +1406,15 @@
             }
 
             const locale = getLang() === 'id' ? 'id-ID' : 'en-US';
-            scheduleList.innerHTML = filtered.map((item) => {
+            scheduleList.innerHTML = filtered.map((item, idx) => {
                 const startStr = new Date(item.start_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
                 const endStr = new Date(item.end_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
                 const safeId = escapeHtml(String(item.id));
                 const encodedId = encodeURIComponent(String(item.id));
                 const mediaHtml = renderMaterialAttachments(item);
+                const newestTagHtml = idx === 0
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">TERBARU</span>`
+                    : '';
 
                 const adminActionButtonsHtml = isAdmin ? `
                     <div class="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5 text-xs">
@@ -1375,9 +1423,13 @@
                                 class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 font-semibold transition">
                                 Berita Acara
                             </a>
-                            <a href="partisipasi.html?schedule_id=${encodedId}"
-                                class="px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-500/35 font-semibold transition">
+                            <a href="partisipasi.html?schedule_id=${encodedId}" data-bridge-schedule-id="${safeId}"
+                                class="bridge-topic-link px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 border border-purple-500/35 font-semibold transition">
                                 Partisipasi
+                            </a>
+                            <a href="performa.html?schedule_id=${encodedId}" data-bridge-schedule-id="${safeId}"
+                                class="bridge-topic-link px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 font-semibold transition">
+                                Performa
                             </a>
                             <a href="kesimpulan.html?id=${encodedId}"
                                 class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/35 font-semibold transition">
@@ -1397,11 +1449,14 @@
                 `;
 
                 return `
-                    <article class="bg-slate-950/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
+                    <article class="bg-slate-950/90 border ${idx === 0 ? 'border-cyan-500/50' : 'border-slate-800'} hover:border-cyan-500/40 rounded-xl p-4 flex flex-col justify-between gap-3 transition">
                         <div class="space-y-2">
                             <div class="flex items-start justify-between gap-2">
                                 <h3 class="font-bold text-sm sm:text-base text-white leading-snug">${escapeHtml(item.title)}</h3>
-                                <div class="flex flex-col items-end gap-1 shrink-0">${renderBadge(item.computedStatus)}</div>
+                                <div class="flex flex-col items-end gap-1 shrink-0">
+                                    ${newestTagHtml}
+                                    ${renderBadge(item.computedStatus)}
+                                </div>
                             </div>
                             ${item.proposer_name ? `<div class="text-[11px] font-mono text-amber-300">Pengaju: ${escapeHtml(item.proposer_name)} (${escapeHtml(item.proposer_organization || '-')})</div>` : ''}
                             ${item.voting_objective ? `<div class="text-[11px] text-cyan-200"><strong class="text-cyan-400">Tujuan:</strong> ${escapeHtml(item.voting_objective)}</div>` : ''}
@@ -1419,6 +1474,16 @@
                     </article>
                 `;
             }).join('');
+
+            document.querySelectorAll('.bridge-topic-link').forEach((linkEl) => {
+                linkEl.addEventListener('click', () => {
+                    const targetId = linkEl.getAttribute('data-bridge-schedule-id');
+                    const found = allSchedules.find((s) => String(s.id) === String(targetId));
+                    if (found) {
+                        syncSchedulesToSharedBridge(allSchedules, found);
+                    }
+                });
+            });
 
             document.querySelectorAll('.delete-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
@@ -1438,13 +1503,32 @@
             if (isLoading) return;
             isLoading = true;
             try {
+                const cachedFirst = readSchedulesFromSharedBridge();
+                if (!allSchedules.length && cachedFirst.length) {
+                    allSchedules = cachedFirst;
+                    renderSchedules();
+                }
+
                 const [schedRes, matRes] = await Promise.all([
-                    executeWithNetworkRetry(() => supabase.from('voting_schedules').select('*').order('start_time', { ascending: true })),
-                    executeWithNetworkRetry(() => supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true }))
+                    executeWithNetworkRetry(() =>
+                        supabase
+                            .from('voting_schedules')
+                            .select('*')
+                            .order('created_at', { ascending: false, nullsFirst: false })
+                            .order('start_time', { ascending: false })
+                    ),
+                    executeWithNetworkRetry(() =>
+                        supabase
+                            .from('schedule_materials')
+                            .select('*')
+                            .order('sort_order', { ascending: true })
+                    )
                 ]);
 
                 if (schedRes.error) {
-                    scheduleCounter.textContent = 'Error memuat jadwal';
+                    if (!allSchedules.length) {
+                        scheduleCounter.textContent = 'Error memuat jadwal';
+                    }
                     return;
                 }
 
@@ -1456,8 +1540,9 @@
                         grouped.get(key).push(mat);
                     }
                 }
-                allSchedules = schedRes.data || [];
+                allSchedules = sortSchedulesNewestFirst(schedRes.data || []);
                 materialsByScheduleId = grouped;
+                syncSchedulesToSharedBridge(allSchedules);
                 renderSchedules();
             } finally {
                 isLoading = false;
@@ -1708,6 +1793,11 @@
                     }
                 }
 
+                // Tempatkan jadwal terbaru di urutan paling atas & sinkronkan ke partisipasi.html dan performa.html
+                allSchedules = sortSchedulesNewestFirst([createdSchedule, ...allSchedules.filter((s) => String(s.id) !== String(createdSchedule.id))]);
+                syncSchedulesToSharedBridge(allSchedules, createdSchedule);
+                renderSchedules();
+
                 activeApprovedProposal = null;
                 transferredProposalMedia = [];
                 document.getElementById('approvedProposalContextBanner').classList.add('hidden');
@@ -1725,7 +1815,7 @@
                 resetMediaPreviews();
 
                 await Promise.all([loadSchedules(), loadPendingProposals()]);
-                setFeedback('Jadwal beserta seluruh preview (narasi, link, foto, video, dan audio) berhasil disimpan & langsung tayang di Bilik Suara!', 'success');
+                setFeedback('Jadwal terbaru ditempatkan paling atas dan tersinkronisasi ke Partisipasi & Performa!', 'success');
             } catch (err) {
                 setFeedback(`Gagal menyimpan: ${err.message}`, 'error');
             } finally {
