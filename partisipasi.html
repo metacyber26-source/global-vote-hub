@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Partisipasi & Pembayaran Reward Pi - Global Vote Hub</title>
+    <title>Partisipasi &amp; Pembayaran Reward Pi - Global Vote Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://sdk.minepi.com/pi-sdk.js"></script>
     <script>
@@ -58,6 +58,7 @@
                 <select id="multiLangSelect" aria-label="Language"
                     class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-cyan-300 font-semibold focus:outline-none">
                 </select>
+                <a href="pendaftaran.html" class="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-200 font-semibold">Form Pendaftaran</a>
                 <a href="anggota.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-cyan-300" data-ml="nav_members">Daftar Anggota</a>
                 <a href="performa.html" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Performa</a>
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200" data-ml="nav_portal">Portal Utama</a>
@@ -113,7 +114,7 @@
                         Partisipasi per Topik &amp; Pembayaran Pi SDK
                     </h1>
                     <p class="text-xs text-slate-400 mt-0.5" data-ml="batch_subtitle">
-                        Dikelompokkan per topik voting. Satu anggota dapat berpartisipasi di banyak topik tanpa pembayaran ganda.
+                        Terhubung langsung dengan data Daftar Anggota. Satu anggota dapat berpartisipasi di banyak topik tanpa pembayaran ganda.
                     </p>
                 </div>
 
@@ -194,6 +195,7 @@
         let isBatchPaying = false;
         let activePaymentPromise = null;
         let piSdkReadyFlag = false;
+        let cachedPiSession = null;
         const activeRowPayLocks = new Set();
 
         const scheduleSelect = document.getElementById('partScheduleSelect');
@@ -236,11 +238,33 @@
             return Boolean(window.Pi && typeof window.Pi.createPayment === 'function');
         }
 
-        async function authenticatePi() {
+        async function authenticatePi(forceRefresh = false) {
             await initPiSdk();
+            if (!forceRefresh && cachedPiSession && (Date.now() - cachedPiSession.ts) < 300000) {
+                return cachedPiSession;
+            }
             const res = await loginWithPiSdk(['username', 'payments']);
             if (!res?.ok) throw new Error(res?.reason || 'Autentikasi Pi gagal.');
-            return { user: res.piUser, accessToken: res.accessToken };
+            cachedPiSession = {
+                user: res.piUser,
+                accessToken: res.accessToken,
+                ts: Date.now()
+            };
+            return cachedPiSession;
+        }
+
+        function validateMemberForPayout(member) {
+            if (!member || !member.id) {
+                return { ok: false, reason: 'Data anggota tidak ditemukan di Daftar Anggota.' };
+            }
+            if (member.status === 'BLOCKED') {
+                return { ok: false, reason: `Anggota ${member.member_code || member.username} sedang berstatus BLOKIR.` };
+            }
+            const wallet = String(member.wallet_address || '').trim();
+            if (!wallet || !wallet.startsWith('G') || wallet.length < 20) {
+                return { ok: false, reason: `Wallet Pi anggota ${member.member_code || member.username} belum valid.` };
+            }
+            return { ok: true, wallet };
         }
 
         function formatCountdown(ms) {
@@ -325,7 +349,7 @@
 
             const runFlow = async () => {
                 await initPiSdk();
-                const ready = await waitForPiSdk(3000);
+                const ready = await waitForPiSdk(3500);
                 if (!ready || !window.Pi || typeof window.Pi.createPayment !== 'function') {
                     throw new Error('Pi SDK belum siap. Pastikan aplikasi dibuka di dalam Pi Browser.');
                 }
@@ -343,28 +367,35 @@
                     let settled = false;
                     let retriedIncomplete = false;
 
-                    const timeout = setTimeout(() => {
-                        if (!settled) {
-                            settled = true;
-                            reject(new Error('Waktu tunggu pembayaran Pi berakhir. Silakan coba kembali.'));
-                        }
-                    }, 300000);
+                    const resetExpiryTimer = () => {
+                        if (timeout) clearTimeout(timeout);
+                        timeout = setTimeout(() => {
+                            if (!settled) {
+                                settled = true;
+                                reject(new Error('Waktu tunggu pembayaran Pi berakhir. Silakan coba kembali.'));
+                            }
+                        }, 300000);
+                    };
+
+                    let timeout = null;
+                    resetExpiryTimer();
 
                     const finishOk = (payload) => {
                         if (settled) return;
                         settled = true;
-                        clearTimeout(timeout);
+                        if (timeout) clearTimeout(timeout);
                         resolve(payload);
                     };
 
                     const finishErr = (err) => {
                         if (settled) return;
                         settled = true;
-                        clearTimeout(timeout);
+                        if (timeout) clearTimeout(timeout);
                         reject(err instanceof Error ? err : new Error(String(err || 'Gagal memproses pembayaran Pi.')));
                     };
 
                     const invokePayment = () => {
+                        resetExpiryTimer();
                         window.Pi.createPayment(
                             {
                                 amount: normalizedAmount,
@@ -378,6 +409,7 @@
                                 onReadyForServerApproval: async (paymentId) => {
                                     if (settled || !paymentId || approvedSet.has(paymentId)) return;
                                     approvedSet.add(paymentId);
+                                    resetExpiryTimer();
                                 },
                                 onReadyForServerCompletion: async (paymentId, txid) => {
                                     if (settled) return;
@@ -396,6 +428,7 @@
                                     const msg = err?.message || String(err || 'Gagal memproses pembayaran Pi.');
                                     if (incompletePayment?.identifier && !retriedIncomplete) {
                                         retriedIncomplete = true;
+                                        resetExpiryTimer();
                                         try {
                                             if (typeof onIncompleteRecover === 'function') {
                                                 await onIncompleteRecover(incompletePayment);
@@ -443,6 +476,14 @@
                 return;
             }
 
+            const member = membersMap.get(String(voteRow.member_id));
+            const check = validateMemberForPayout(member);
+            if (!check.ok) {
+                payoutLog.className = 'text-xs text-rose-400 font-semibold';
+                payoutLog.textContent = check.reason;
+                return;
+            }
+
             const amountPi = Number(sched.reward_amount || 0);
             if (amountPi <= 0) {
                 payoutLog.className = 'text-xs text-amber-300';
@@ -453,19 +494,20 @@
             activeRowPayLocks.add(voteKey);
             renderParticipationRows();
             payoutLog.className = 'text-xs text-cyan-300';
-            payoutLog.textContent = 'Memproses autentikasi & pembayaran Pi SDK...';
+            payoutLog.textContent = `Memproses pembayaran Pi untuk ${member.member_code} (@${member.username || member.pi_username})...`;
 
             try {
                 await authenticatePi();
-                const member = membersMap.get(String(voteRow.member_id));
-                const memo = `Reward Voting ${member?.member_code || ''} - ${sched.title}`.slice(0, 100);
+                const memo = `Reward Voting ${member.member_code} - ${sched.title}`.slice(0, 100);
                 const piRes = await createPiPaymentPromise(
                     amountPi,
                     memo,
                     {
                         voteId: voteRow.id,
                         scheduleId: sched.id,
-                        memberId: voteRow.member_id
+                        memberId: voteRow.member_id,
+                        memberCode: member.member_code,
+                        walletAddress: check.wallet
                     },
                     async (incompletePayment) => {
                         const recoveredTx = incompletePayment?.transaction?.txid || incompletePayment?.identifier;
@@ -479,9 +521,10 @@
                 );
                 await recordPaymentCompletion(voteRow, sched, piRes);
                 payoutLog.className = 'text-xs text-emerald-400 font-semibold';
-                payoutLog.textContent = `Pembayaran ${amountPi} Pi berhasil! TX: ${piRes.txid}`;
+                payoutLog.textContent = `Pembayaran ${amountPi} Pi ke ${member.member_code} berhasil! TX: ${piRes.txid}`;
                 await loadParticipationData();
             } catch (err) {
+                cachedPiSession = null;
                 payoutLog.className = 'text-xs text-rose-400';
                 payoutLog.textContent = `Gagal bayar: ${err.message}`;
             } finally {
@@ -517,14 +560,29 @@
             try {
                 await authenticatePi();
                 let successCount = 0;
+                const skippedReasons = [];
+
                 for (const v of unpaidVotes) {
                     const member = membersMap.get(String(v.member_id));
+                    const check = validateMemberForPayout(member);
+                    if (!check.ok) {
+                        skippedReasons.push(check.reason);
+                        continue;
+                    }
+
                     payoutLog.className = 'text-xs text-cyan-300';
-                    payoutLog.textContent = `Membayar ${member?.member_code || member?.username || 'Peserta'} (${successCount + 1}/${unpaidVotes.length})...`;
+                    payoutLog.textContent = `Membayar ${member.member_code} (@${member.username || member.pi_username}) (${successCount + 1}/${unpaidVotes.length})...`;
+
                     const piRes = await createPiPaymentPromise(
                         amountPi,
-                        `Batch Reward ${member?.member_code || ''} - ${sched.title}`.slice(0, 100),
-                        { voteId: v.id, scheduleId: sched.id, memberId: v.member_id },
+                        `Batch Reward ${member.member_code} - ${sched.title}`.slice(0, 100),
+                        {
+                            voteId: v.id,
+                            scheduleId: sched.id,
+                            memberId: v.member_id,
+                            memberCode: member.member_code,
+                            walletAddress: check.wallet
+                        },
                         async (incompletePayment) => {
                             const recoveredTx = incompletePayment?.transaction?.txid || incompletePayment?.identifier;
                             if (recoveredTx) {
@@ -538,10 +596,13 @@
                     await recordPaymentCompletion(v, sched, piRes);
                     successCount += 1;
                 }
+
+                const skipNote = skippedReasons.length ? ` (${skippedReasons.length} dilewati karena status/wallet)` : '';
                 payoutLog.className = 'text-xs text-emerald-400 font-bold';
-                payoutLog.textContent = `Pembayaran massal selesai: ${successCount} partisipan dibayar (${(successCount * amountPi).toFixed(4)} Pi).`;
+                payoutLog.textContent = `Pembayaran massal selesai: ${successCount} partisipan dibayar (${(successCount * amountPi).toFixed(4)} Pi)${skipNote}.`;
                 await loadParticipationData();
             } catch (err) {
+                cachedPiSession = null;
                 payoutLog.className = 'text-xs text-rose-400';
                 payoutLog.textContent = `Pembayaran massal terhenti: ${err.message}`;
             } finally {
@@ -672,11 +733,15 @@
                 const isRowBusy = activeRowPayLocks.has(voteKey) || isBatchPaying;
                 const scoreNum = Number(v.weight_score || 0);
                 const scoreText = scoreNum > 0 ? `+${scoreNum}` : String(scoreNum);
+                const isBlocked = member.status === 'BLOCKED';
 
                 return `
                     <tr class="hover:bg-slate-800/40 align-middle">
                         <td class="py-2.5 px-3 font-mono text-xs text-slate-300">#${idx + 1}</td>
-                        <td class="py-2.5 px-3 font-mono font-bold text-cyan-300 whitespace-nowrap">${escapeHtml(member.member_code || '-')}</td>
+                        <td class="py-2.5 px-3 font-mono font-bold text-cyan-300 whitespace-nowrap">
+                            ${escapeHtml(member.member_code || '-')}
+                            ${member.chapter ? `<div class="text-[10px] font-normal text-slate-400">${escapeHtml(member.chapter)}</div>` : ''}
+                        </td>
                         <td class="py-2.5 px-3">
                             <div class="font-mono text-xs text-amber-300">@${escapeHtml(member.username || member.pi_username || '-')}</div>
                             <div class="font-semibold text-white">${escapeHtml(member.full_name || 'Peserta')}</div>
@@ -693,7 +758,9 @@
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             ${isPaid
                                 ? `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(ml('paid_badge'))}</span>`
-                                : `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(ml('pending_badge'))}</span>`
+                                : (isBlocked
+                                    ? `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">BLOKIR</span>`
+                                    : `<span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(ml('pending_badge'))}</span>`)
                             }
                         </td>
                         <td class="py-2.5 px-3 font-mono text-xs text-slate-400 max-w-[140px] truncate" title="${escapeHtml(v.tx_hash || '-')}">
@@ -702,7 +769,7 @@
                         <td class="py-2.5 px-3 text-right whitespace-nowrap">
                             ${isPaid
                                 ? `<span class="text-xs font-mono text-emerald-400">✓ ${escapeHtml(ml('locked_badge'))}</span>`
-                                : `<button type="button" data-pay-vote-id="${escapeHtml(voteKey)}" ${isRowBusy ? 'disabled' : ''}
+                                : `<button type="button" data-pay-vote-id="${escapeHtml(voteKey)}" ${isRowBusy || isBlocked ? 'disabled' : ''}
                                     class="pay-single-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 disabled:opacity-40 text-cyan-200 border border-cyan-500/40 text-xs font-bold">
                                     ${escapeHtml(ml('pay_single'))}
                                    </button>`
@@ -730,7 +797,7 @@
 
             const [votesRes, membersRes, distRes] = await Promise.all([
                 supabase.from('votes').select('*').eq('schedule_id', schedId).order('voted_at', { ascending: true }),
-                supabase.from('members').select('id, member_code, username, pi_username, full_name, wallet_address'),
+                supabase.from('members').select('id, member_code, username, pi_username, full_name, wallet_address, chapter, status'),
                 supabase.from('reward_distributions').select('vote_id').eq('schedule_id', schedId)
             ]);
 
@@ -791,7 +858,7 @@
 
         document.getElementById('connectPiBtn').addEventListener('click', async () => {
             try {
-                const auth = await authenticatePi();
+                const auth = await authenticatePi(true);
                 if (auth?.user?.username) {
                     payoutLog.className = 'text-xs text-emerald-400';
                     payoutLog.textContent = `Terhubung dengan akun Pi @${auth.user.username}.`;
