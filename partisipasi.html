@@ -257,6 +257,10 @@
         let piSdkReadyFlag = false;
         let cachedPiSession = null;
         let guardBypassedByUser = false;
+        let isSyncingSchedules = false;
+        let pendingScheduleSync = false;
+        let isLoadingParticipation = false;
+        let pendingParticipationLoad = false;
         const activeRowPayLocks = new Set();
 
         const scheduleSelect = document.getElementById('partScheduleSelect');
@@ -1062,27 +1066,40 @@
         }
 
         async function loadParticipationData() {
-            const schedId = scheduleSelect.value;
-            if (!schedId || !isSupabaseConfigured) {
-                currentVotes = [];
-                renderParticipationRows();
+            if (isLoadingParticipation) {
+                pendingParticipationLoad = true;
                 return;
             }
+            isLoadingParticipation = true;
+            try {
+                const schedId = scheduleSelect.value;
+                if (!schedId || !isSupabaseConfigured) {
+                    currentVotes = [];
+                    renderParticipationRows();
+                    return;
+                }
 
-            const [votesRes, membersRes, distRes] = await Promise.all([
-                supabase.from('votes').select('*').eq('schedule_id', schedId).order('voted_at', { ascending: true }),
-                supabase.from('members').select('id, member_code, username, pi_username, full_name, wallet_address, chapter, status'),
-                supabase.from('reward_distributions').select('vote_id').eq('schedule_id', schedId)
-            ]);
+                const [votesRes, membersRes, distRes] = await Promise.all([
+                    supabase.from('votes').select('*').eq('schedule_id', schedId).order('voted_at', { ascending: true }),
+                    supabase.from('members').select('id, member_code, username, pi_username, full_name, wallet_address, chapter, status'),
+                    supabase.from('reward_distributions').select('vote_id').eq('schedule_id', schedId)
+                ]);
 
-            currentVotes = votesRes.data || [];
-            membersMap = new Map((membersRes.data || []).map((m) => [String(m.id), m]));
-            paidVoteIds = new Set([
-                ...currentVotes.filter((v) => v.is_rewarded).map((v) => String(v.id)),
-                ...(distRes.data || []).map((d) => String(d.vote_id))
-            ]);
+                currentVotes = votesRes.data || [];
+                membersMap = new Map((membersRes.data || []).map((m) => [String(m.id), m]));
+                paidVoteIds = new Set([
+                    ...currentVotes.filter((v) => v.is_rewarded).map((v) => String(v.id)),
+                    ...(distRes.data || []).map((d) => String(d.vote_id))
+                ]);
 
-            renderParticipationRows();
+                renderParticipationRows();
+            } finally {
+                isLoadingParticipation = false;
+                if (pendingParticipationLoad) {
+                    pendingParticipationLoad = false;
+                    loadParticipationData();
+                }
+            }
         }
 
         function setupMultiLanguageSelector() {
@@ -1101,92 +1118,104 @@
         }
 
         async function syncParticipationSchedules(preserveSelection = true) {
-            enforcePiBrowserAccess(false);
-            const connDot = document.getElementById('partConnIndicator');
-            const prevSelected = preserveSelection ? scheduleSelect.value : '';
-            const requestedId = resolveRequestedScheduleId();
-            const fallbackList = readSharedSchedulesFallback();
+            if (isSyncingSchedules) {
+                pendingScheduleSync = true;
+                return;
+            }
+            isSyncingSchedules = true;
+            try {
+                enforcePiBrowserAccess(false);
+                const connDot = document.getElementById('partConnIndicator');
+                const prevSelected = preserveSelection ? scheduleSelect.value : '';
+                const requestedId = resolveRequestedScheduleId();
+                const fallbackList = readSharedSchedulesFallback();
 
-            // Tampilkan data jembatan lokal seketika agar dropdown tidak pernah kosong saat memuat
-            if (!schedules.length && fallbackList.length) {
-                schedules = fallbackList;
+                if (!schedules.length && fallbackList.length) {
+                    schedules = fallbackList;
+                    scheduleSelect.innerHTML = `<option value="">${escapeHtml(safeLabel('select_topic', '-- Pilih Topik / Jadwal Voting --'))}</option>` +
+                        schedules.map((s, idx) => {
+                            const statusCode = getScheduleStatus(s.start_time, s.end_time);
+                            const statusText = statusCode === 'ACTIVE' ? 'BERLANGSUNG' : (statusCode === 'UPCOMING' ? 'BELUM MULAI' : 'SELESAI');
+                            return `<option value="${escapeHtml(String(s.id))}">${idx === 0 ? '[TERBARU] ' : ''}${escapeHtml(s.title)} (${statusText} • ${Number(s.reward_amount || 0)} Pi)</option>`;
+                        }).join('');
+                    if (requestedId && schedules.some((s) => String(s.id) === String(requestedId))) {
+                        scheduleSelect.value = requestedId;
+                    } else {
+                        scheduleSelect.value = String(schedules[0].id);
+                    }
+                }
+
+                let fetchedSchedules = [];
+                if (isSupabaseConfigured) {
+                    let res = await supabase
+                        .from('voting_schedules')
+                        .select('*')
+                        .order('created_at', { ascending: false, nullsFirst: false })
+                        .order('start_time', { ascending: false });
+
+                    if (res.error) {
+                        res = await supabase
+                            .from('voting_schedules')
+                            .select('*')
+                            .order('start_time', { ascending: false });
+                    }
+
+                    if (res.error) {
+                        res = await supabase
+                            .from('voting_schedules')
+                            .select('*');
+                    }
+
+                    if (!res.error && Array.isArray(res.data)) {
+                        fetchedSchedules = res.data;
+                        if (connDot) connDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse';
+                    } else if (connDot) {
+                        connDot.className = 'h-2.5 w-2.5 rounded-full bg-amber-400';
+                    }
+                }
+
+                const mergedById = new Map();
+                for (const item of [...fetchedSchedules, ...fallbackList]) {
+                    if (item?.id && !mergedById.has(String(item.id))) {
+                        mergedById.set(String(item.id), item);
+                    }
+                }
+
+                schedules = sortSchedulesNewestFirst(Array.from(mergedById.values()));
+                try {
+                    localStorage.setItem(SHARED_SCHEDULES_CACHE_KEY, JSON.stringify(schedules));
+                } catch (_) {}
+
                 scheduleSelect.innerHTML = `<option value="">${escapeHtml(safeLabel('select_topic', '-- Pilih Topik / Jadwal Voting --'))}</option>` +
                     schedules.map((s, idx) => {
                         const statusCode = getScheduleStatus(s.start_time, s.end_time);
                         const statusText = statusCode === 'ACTIVE' ? 'BERLANGSUNG' : (statusCode === 'UPCOMING' ? 'BELUM MULAI' : 'SELESAI');
-                        return `<option value="${escapeHtml(String(s.id))}">${idx === 0 ? '[TERBARU] ' : ''}${escapeHtml(s.title)} (${statusText} • ${Number(s.reward_amount || 0)} Pi)</option>`;
+                        const newestPrefix = idx === 0 ? '[TERBARU] ' : '';
+                        return `<option value="${escapeHtml(String(s.id))}">${newestPrefix}${escapeHtml(s.title)} (${statusText} • ${Number(s.reward_amount || 0)} Pi)</option>`;
                     }).join('');
-                if (requestedId && schedules.some((s) => String(s.id) === String(requestedId))) {
+
+                if (prevSelected && schedules.some((s) => String(s.id) === String(prevSelected))) {
+                    scheduleSelect.value = prevSelected;
+                } else if (requestedId && schedules.some((s) => String(s.id) === String(requestedId))) {
                     scheduleSelect.value = requestedId;
-                } else {
+                } else if (schedules.length > 0) {
                     scheduleSelect.value = String(schedules[0].id);
                 }
-            }
 
-            let fetchedSchedules = [];
-            if (isSupabaseConfigured) {
-                let res = await supabase
-                    .from('voting_schedules')
-                    .select('*')
-                    .order('created_at', { ascending: false, nullsFirst: false })
-                    .order('start_time', { ascending: false });
-
-                if (res.error) {
-                    res = await supabase
-                        .from('voting_schedules')
-                        .select('*')
-                        .order('start_time', { ascending: false });
+                const activeSched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
+                if (activeSched) {
+                    persistSelectedTopicBridge(activeSched);
                 }
 
-                if (res.error) {
-                    res = await supabase
-                        .from('voting_schedules')
-                        .select('*');
-                }
-
-                if (!res.error && Array.isArray(res.data)) {
-                    fetchedSchedules = res.data;
-                    if (connDot) connDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse';
-                } else if (connDot) {
-                    connDot.className = 'h-2.5 w-2.5 rounded-full bg-amber-400';
+                await loadParticipationData();
+                startCountdownLoop();
+            } finally {
+                isSyncingSchedules = false;
+                if (pendingScheduleSync) {
+                    pendingScheduleSync = false;
+                    syncParticipationSchedules(true);
                 }
             }
-
-            const mergedById = new Map();
-            for (const item of [...fetchedSchedules, ...fallbackList]) {
-                if (item?.id && !mergedById.has(String(item.id))) {
-                    mergedById.set(String(item.id), item);
-                }
-            }
-
-            schedules = sortSchedulesNewestFirst(Array.from(mergedById.values()));
-            try {
-                localStorage.setItem(SHARED_SCHEDULES_CACHE_KEY, JSON.stringify(schedules));
-            } catch (_) {}
-
-            scheduleSelect.innerHTML = `<option value="">${escapeHtml(safeLabel('select_topic', '-- Pilih Topik / Jadwal Voting --'))}</option>` +
-                schedules.map((s, idx) => {
-                    const statusCode = getScheduleStatus(s.start_time, s.end_time);
-                    const statusText = statusCode === 'ACTIVE' ? 'BERLANGSUNG' : (statusCode === 'UPCOMING' ? 'BELUM MULAI' : 'SELESAI');
-                    const newestPrefix = idx === 0 ? '[TERBARU] ' : '';
-                    return `<option value="${escapeHtml(String(s.id))}">${newestPrefix}${escapeHtml(s.title)} (${statusText} • ${Number(s.reward_amount || 0)} Pi)</option>`;
-                }).join('');
-
-            if (prevSelected && schedules.some((s) => String(s.id) === String(prevSelected))) {
-                scheduleSelect.value = prevSelected;
-            } else if (requestedId && schedules.some((s) => String(s.id) === String(requestedId))) {
-                scheduleSelect.value = requestedId;
-            } else if (schedules.length > 0) {
-                scheduleSelect.value = String(schedules[0].id);
-            }
-
-            const activeSched = schedules.find((s) => String(s.id) === String(scheduleSelect.value));
-            if (activeSched) {
-                persistSelectedTopicBridge(activeSched);
-            }
-
-            await loadParticipationData();
-            startCountdownLoop();
         }
 
         scheduleSelect.addEventListener('change', async () => {
@@ -1230,13 +1259,30 @@
         document.getElementById('sendTelegramBtn').addEventListener('click', sendTelegramAnnouncement);
 
         document.getElementById('copyPiUrlBtn').addEventListener('click', async () => {
-            const targetUrl = window.location.origin || 'https://global-vote-hub.vercel.app';
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(targetUrl);
-                const fb = document.getElementById('copyUrlFeedback');
-                fb.classList.remove('hidden');
-                fb.textContent = 'URL berhasil disalin.';
+            const targetUrl = window.location.origin || window.location.href;
+            const fb = document.getElementById('copyUrlFeedback');
+            let copied = false;
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(targetUrl);
+                    copied = true;
+                }
+            } catch (_) {}
+            if (!copied) {
+                try {
+                    const tempArea = document.createElement('textarea');
+                    tempArea.value = targetUrl;
+                    tempArea.style.position = 'fixed';
+                    tempArea.style.opacity = '0';
+                    document.body.appendChild(tempArea);
+                    tempArea.select();
+                    copied = document.execCommand('copy');
+                    document.body.removeChild(tempArea);
+                } catch (_) {}
             }
+            fb.classList.remove('hidden');
+            fb.className = copied ? 'text-[11px] text-emerald-400' : 'text-[11px] text-amber-300';
+            fb.textContent = copied ? 'URL berhasil disalin.' : `Salin manual URL berikut: ${targetUrl}`;
         });
 
         document.getElementById('dismissPiGuardBtn').addEventListener('click', () => {
