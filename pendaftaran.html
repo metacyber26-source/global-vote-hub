@@ -32,6 +32,8 @@
                 <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">WEB3 PI</span>
             </div>
             <div class="flex items-center gap-2 text-xs">
+                <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold">Partisipasi</a>
+                <a href="anggota.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-200 font-semibold">Daftar Anggota</a>
                 <a href="performa.html" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Performa</a>
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200">Portal Utama</a>
             </div>
@@ -48,7 +50,7 @@
                 <div>
                     <h1 class="text-lg sm:text-xl font-extrabold text-white">Registrasi Akun Peserta Voting</h1>
                     <p class="text-xs text-slate-400 mt-1">
-                        Data pendaftaran tercatat ke tabel Daftar Peserta dan langsung aktif digunakan untuk login di Bilik Suara.
+                        Data pendaftaran tersimpan ke Daftar Anggota, langsung aktif untuk login voting, dan terhubung ke sistem Partisipasi &amp; Reward Pi.
                     </p>
                 </div>
                 <button type="button" id="bindPiUsernameBtn"
@@ -119,7 +121,7 @@
                     <div id="regFeedback" class="text-xs min-h-[1.25rem]"></div>
                     <button type="submit" id="submitRegBtn"
                         class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-cyan-500 to-purple-600 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg transition">
-                        Daftarkan Akun & Aktifkan Hak Suara
+                        Daftarkan Akun &amp; Aktifkan Hak Suara
                     </button>
                 </div>
             </form>
@@ -157,6 +159,56 @@
                 return { code: clean, num: null, isDelegator };
             }
             return { code: isDelegator ? `D#${num}` : `#${num}`, num, isDelegator };
+        }
+
+        function isSchemaColumnError(err) {
+            const msg = String(err?.message || '');
+            return err?.code === 'PGRST204' ||
+                /column .* of relation .* does not exist|schema cache|could not find the '.*' column/i.test(msg);
+        }
+
+        function buildMinimalMemberPayload(payload) {
+            return {
+                member_code: payload.member_code,
+                garuda_number: payload.garuda_number,
+                username: payload.username,
+                pi_username: payload.pi_username,
+                full_name: payload.full_name,
+                wallet_address: payload.wallet_address,
+                password_hash: payload.password_hash,
+                status: payload.status
+            };
+        }
+
+        async function insertMemberWithResilience(payload) {
+            const fullRes = await supabase
+                .from('members')
+                .insert([payload])
+                .select()
+                .single();
+
+            if (!fullRes.error) {
+                return fullRes;
+            }
+
+            if (isSchemaColumnError(fullRes.error)) {
+                const minimalPayload = buildMinimalMemberPayload(payload);
+                const fallbackRes = await supabase
+                    .from('members')
+                    .insert([minimalPayload])
+                    .select()
+                    .single();
+
+                if (!fallbackRes.error) {
+                    return {
+                        data: { ...payload, ...fallbackRes.data },
+                        error: null
+                    };
+                }
+                return fallbackRes;
+            }
+
+            return fullRes;
         }
 
         function setFeedbackMessage(type, text) {
@@ -215,10 +267,18 @@
                     const { error } = await supabase
                         .from('members')
                         .upsert([cleanPayload], { onConflict: 'member_code', ignoreDuplicates: true });
-                    if (error && !/fetch/i.test(error.message || '')) {
-                        // Keep only if not a duplicate key error
-                        if (error.code !== '23505') remaining.push(item);
-                    } else if (error) {
+
+                    if (error && isSchemaColumnError(error)) {
+                        const fallback = await supabase
+                            .from('members')
+                            .upsert([buildMinimalMemberPayload(cleanPayload)], {
+                                onConflict: 'member_code',
+                                ignoreDuplicates: true
+                            });
+                        if (fallback.error && fallback.error.code !== '23505') {
+                            remaining.push(item);
+                        }
+                    } else if (error && error.code !== '23505') {
                         remaining.push(item);
                     }
                 }
@@ -342,11 +402,7 @@
                     return;
                 }
 
-                const { data: insertedMember, error } = await supabase
-                    .from('members')
-                    .insert([payload])
-                    .select()
-                    .single();
+                const { data: insertedMember, error } = await insertMemberWithResilience(payload);
 
                 if (error) {
                     const isNetworkFetchFailure =
@@ -377,7 +433,7 @@
                 setVoterSession(insertedMember, piUid ? { uid: piUid, username } : null);
                 setFeedbackMessage(
                     'success',
-                    `Pendaftaran berhasil! Akun @${username} (${parsedCode.code}) tercatat di Daftar Peserta. Mengalihkan ke Bilik Suara...`
+                    `Pendaftaran berhasil! Akun @${username} (${parsedCode.code}) tercatat di Daftar Anggota & siap untuk Partisipasi.`
                 );
 
                 setTimeout(() => {
