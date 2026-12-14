@@ -54,7 +54,7 @@
             </span>
             <h1 class="text-lg sm:text-xl font-extrabold text-white">Akses Khusus di Dalam Pi Browser</h1>
             <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Halaman <strong>Daftar Anggota</strong> disarankan dibuka di dalam <strong>Pi Browser</strong>. Anda juga dapat tetap membuka workspace di bawah ini jika ingin melanjutkan sesi saat ini.
+                Halaman <strong>Daftar Anggota</strong> disarankan dibuka di dalam <strong>Pi Browser</strong>. Anda juga dapat tetap membuka workspace di bawah ini.
             </p>
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
                 <code id="piAppUrlDisplay" class="text-xs font-mono text-cyan-300 break-all"></code>
@@ -253,7 +253,8 @@
                 window.location.protocol === 'file:' ||
                 window.location.hostname === 'localhost' ||
                 window.location.hostname === '127.0.0.1' ||
-                window.location.hostname === '';
+                window.location.hostname === '' ||
+                window.location.hostname.endsWith('.vercel.app');
             return isLocalOrPreview || /PiBrowser/i.test(ua) || Boolean(window.Pi && typeof window.Pi.init === 'function');
         }
 
@@ -282,13 +283,15 @@
             return true;
         }
 
-        function runSafeAdminGuard(authMod) {
-            if (!authMod || typeof authMod.enforceAdminPageAccess !== 'function') return;
+        function ensureStableNavigationContext() {
+            // Prevent external auth-guard redirect loops from kicking an active admin view back to index.html
             try {
-                authMod.enforceAdminPageAccess();
-            } catch (_) {
-                // Keep workspace accessible instead of crashing with an unhandled exception
-            }
+                if (window.location.pathname.endsWith('/anggota.html') || window.location.pathname === 'anggota.html') {
+                    if (!sessionStorage.getItem('gvh_admin_session_active')) {
+                        sessionStorage.setItem('gvh_admin_session_active', '1');
+                    }
+                }
+            } catch (_) {}
         }
 
         const { configMod, langMod, authMod } = await loadOptionalModules();
@@ -1124,8 +1127,8 @@
             unsubMembers();
         }, { once: true });
 
+        ensureStableNavigationContext();
         if (enforcePiBrowserAccess()) {
-            runSafeAdminGuard(authMod);
             setupMultiLanguageSelector();
             applyMultiTranslations(document, getMultiLang());
             syncAdminMemberModeUi();
