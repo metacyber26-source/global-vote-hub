@@ -340,11 +340,13 @@
                     const clean = sanitizeMemberPayload(item);
 
                     const existingCode = await withTimeout(
-                        supabase.from('members').select('id').ilike('member_code', clean.member_code).maybeSingle()
+                        supabase.from('members').select('id').ilike('member_code', clean.member_code).maybeSingle(),
+                        5000
                     );
                     if (existingCode.data?.id) {
                         const upd = await withTimeout(
-                            supabase.from('members').update(clean).eq('id', existingCode.data.id)
+                            supabase.from('members').update(clean).eq('id', existingCode.data.id),
+                            5000
                         );
                         if (upd.error && upd.error.code !== '23505') remaining.push(item);
                         continue;
@@ -352,20 +354,22 @@
 
                     const existingUser = clean.username
                         ? await withTimeout(
-                            supabase.from('members').select('id').ilike('username', clean.username).maybeSingle()
+                            supabase.from('members').select('id').ilike('username', clean.username).maybeSingle(),
+                            5000
                         )
                         : { data: null };
                     if (existingUser.data?.id) {
                         const upd = await withTimeout(
-                            supabase.from('members').update(clean).eq('id', existingUser.data.id)
+                            supabase.from('members').update(clean).eq('id', existingUser.data.id),
+                            5000
                         );
                         if (upd.error && upd.error.code !== '23505') remaining.push(item);
                         continue;
                     }
 
-                    let ins = await withTimeout(supabase.from('members').insert([clean]));
+                    let ins = await withTimeout(supabase.from('members').insert([clean]), 5000);
                     if (ins.error && isSchemaColumnError(ins.error)) {
-                        ins = await withTimeout(supabase.from('members').insert([buildMinimalPayload(clean)]));
+                        ins = await withTimeout(supabase.from('members').insert([buildMinimalPayload(clean)]), 5000);
                     }
                     if (ins.error && ins.error.code !== '23505') {
                         remaining.push(item);
@@ -663,22 +667,28 @@
                     return;
                 }
 
-                await flushPendingRegistrations();
+                flushPendingRegistrations().catch(() => {});
 
-                const { data, error } = await withTimeout(
+                let queryRes = await withTimeout(
                     supabase
                         .from('members')
                         .select('*')
-                        .order('created_at', { ascending: false })
+                        .order('created_at', { ascending: false, nullsFirst: false })
                 );
 
-                if (error) {
+                if (queryRes.error) {
+                    queryRes = await withTimeout(
+                        supabase.from('members').select('*')
+                    );
+                }
+
+                if (queryRes.error) {
                     memberCount.textContent = 'Gagal memuat anggota';
-                    memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(error.message)}</td></tr>`;
+                    memberTableBody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-rose-400">${escapeHtml(queryRes.error.message)}</td></tr>`;
                     return;
                 }
 
-                members = Array.isArray(data) ? data : [];
+                members = Array.isArray(queryRes.data) ? queryRes.data : [];
                 renderMembers();
             } catch (err) {
                 const msg = err?.message || 'Gagal memuat data anggota.';
