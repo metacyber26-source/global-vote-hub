@@ -2,6 +2,8 @@ import { supabase } from './config.js';
 
 const VOTER_SESSION_KEY = 'gvh_voter_session_v1';
 const ADMIN_SESSION_KEY = 'gvh_admin_session_v1';
+const ADMIN_SECURITY_AUDIT_KEY = 'gvh_admin_security_audit_v1';
+const ADMIN_SESSION_FINGERPRINT_SALT = 'gvh_admin_bound_v2';
 
 export const ADMIN_ROLES = Object.freeze({
     FULL: 'full',
@@ -28,7 +30,194 @@ const BUILTIN_ADMIN_CREDENTIALS = Object.freeze({
     }
 });
 
+const ADMIN_PANEL_SELECTORS = [
+    '[data-admin-panel="true"]',
+    '[data-admin-only="true"]',
+    '#adminPanelBtn',
+    '#openAdminPanelBtn',
+    '#btnAdminPanel',
+    '#adminPanelModal',
+    '#adminPanelDrawer',
+    '#adminPanelSection',
+    'a[href*="admin-panel"]',
+    'a[href*="panel-admin"]',
+    'button[data-target*="admin-panel"]',
+    'button[data-target*="panel-admin"]'
+];
+
+const securityAnomalyTracker = new Map();
 let builtInCredentialCache = null;
+
+function safeStorageRead(storage, key) {
+    try {
+        return storage ? storage.getItem(key) : null;
+    } catch {
+        return null;
+    }
+}
+
+function safeStorageWrite(storage, key, value) {
+    try {
+        if (!storage) return false;
+        storage.setItem(key, value);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function safeStorageRemove(storage, key) {
+    try {
+        if (!storage) return;
+        storage.removeItem(key);
+    } catch {
+        // Ignore storage access errors
+    }
+}
+
+function extractActiveVoterIdentity() {
+    const voter = getVoterSession();
+    const memberId = String(voter?.memberId || '').trim().toLowerCase();
+    const memberCode = String(voter?.memberCode || '').trim().toUpperCase();
+    const piUid = String(voter?.piUid || '').trim().toLowerCase();
+    const piUsername = String(voter?.piUsername || '').trim().toLowerCase().replace(/^@+/, '');
+    const walletAddress = String(voter?.walletAddress || '').trim().toLowerCase();
+
+    const hasVoterIdentity = Boolean(memberId || memberCode || piUid || piUsername || walletAddress);
+    const identitySignature = [
+        memberId ? `mid:${memberId}` : '',
+        memberCode ? `mcode:${memberCode}` : '',
+        piUid ? `uid:${piUid}` : '',
+        piUsername ? `pi:${piUsername}` : '',
+        walletAddress ? `wal:${walletAddress}` : ''
+    ].filter(Boolean).join('|');
+
+    return {
+        hasVoterIdentity,
+        memberId,
+        memberCode,
+        piUid,
+        piUsername,
+        walletAddress,
+        identitySignature
+    };
+}
+
+function collectEnvironmentSignals() {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+        return 'server-env';
+    }
+    return [
+        String(navigator.userAgent || '').slice(0, 120),
+        String(navigator.language || ''),
+        String(navigator.platform || ''),
+        String(window.screen?.width || 0),
+        String(window.screen?.height || 0),
+        String(window.location?.origin || '')
+    ].join('::');
+}
+
+async function computeSessionFingerprint(username, role, voterSig) {
+    const envSignals = collectEnvironmentSignals();
+    return sha256Hex(`${ADMIN_SESSION_FINGERPRINT_SALT}|${username}|${role}|${voterSig || 'none'}|${envSignals}`);
+}
+
+function recordSecurityEvent(eventType, detail = {}) {
+    const now = Date.now();
+    const bucketKey = `${eventType}:${String(detail.username || 'unknown')}:${String(detail.voterSignature || 'none')}`;
+    const prev = securityAnomalyTracker.get(bucketKey) || { count: 0, lastAt: 0 };
+    const nextCount = (now - prev.lastAt < 60000) ? prev.count + 1 : 1;
+    securityAnomalyTracker.set(bucketKey, { count: nextCount, lastAt: now });
+
+    const riskLevel = nextCount >= 3 ? 'HIGH' : (nextCount === 2 ? 'MEDIUM' : 'LOW');
+    const entry = {
+        eventType,
+        riskLevel,
+        attemptCount: nextCount,
+        username: String(detail.username || ''),
+        voterSignature: String(detail.voterSignature || ''),
+        reason: String(detail.reason || ''),
+        timestamp: now
+    };
+
+    try {
+        const raw = safeStorageRead(window.sessionStorage, ADMIN_SECURITY_AUDIT_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        const updated = [entry, ...(Array.isArray(list) ? list : [])].slice(0, 25);
+        safeStorageWrite(window.sessionStorage, ADMIN_SECURITY_AUDIT_KEY, JSON.stringify(updated));
+    } catch {
+        // Ignore audit storage errors
+    }
+
+    return entry;
+}
+
+async function verifyAccountBindingPolicy(cleanUser, role) {
+    const voterCtx = extractActiveVoterIdentity();
+    if (!voterCtx.hasVoterIdentity) {
+        return { allowed: true, reason: 'no_conflicting_voter_session', voterCtx };
+    }
+
+    try {
+        const { data, error } = await supabase
+            .from('governance_settings')
+            .select('setting_key, setting_value')
+            .in('setting_key', [
+                'admin_account_bindings',
+                'allowed_admin_voter_ids',
+                'allowed_admin_pi_usernames'
+            ]);
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+            for (const row of data) {
+                const key = String(row?.setting_key || '').trim();
+                const rawVal = String(row?.setting_value || '').trim();
+                if (!rawVal) continue;
+
+                if (key === 'admin_account_bindings') {
+                    const parsed = JSON.parse(rawVal);
+                    const userBinding = parsed?.[cleanUser];
+                    if (userBinding && typeof userBinding === 'object') {
+                        const allowedCodes = Array.isArray(userBinding.member_codes)
+                            ? userBinding.member_codes.map(x => String(x).trim().toUpperCase())
+                            : [];
+                        const allowedPiUsers = Array.isArray(userBinding.pi_usernames)
+                            ? userBinding.pi_usernames.map(x => String(x).trim().toLowerCase().replace(/^@+/, ''))
+                            : [];
+                        const allowedUids = Array.isArray(userBinding.pi_uids)
+                            ? userBinding.pi_uids.map(x => String(x).trim().toLowerCase())
+                            : [];
+
+                        const matchesCode = voterCtx.memberCode && allowedCodes.includes(voterCtx.memberCode);
+                        const matchesPiUser = voterCtx.piUsername && allowedPiUsers.includes(voterCtx.piUsername);
+                        const matchesUid = voterCtx.piUid && allowedUids.includes(voterCtx.piUid);
+
+                        if ((allowedCodes.length || allowedPiUsers.length || allowedUids.length) && !(matchesCode || matchesPiUser || matchesUid)) {
+                            return { allowed: false, reason: 'account_mismatch', voterCtx };
+                        }
+                    }
+                }
+            }
+        }
+    } catch {
+        // Proceed with built-in/session guard if remote binding table is absent
+    }
+
+    // Prevent switching an active logged-in voter account into an admin panel session
+    // unless explicitly unbound by locking/logging out the voter session first.
+    if (voterCtx.hasVoterIdentity && role === ADMIN_ROLES.FULL) {
+        const allowVoterBridge = voterCtx.piUsername === cleanUser || voterCtx.memberCode === cleanUser.toUpperCase();
+        if (!allowVoterBridge) {
+            return {
+                allowed: false,
+                reason: 'other_account_active',
+                voterCtx
+            };
+        }
+    }
+
+    return { allowed: true, reason: 'verified', voterCtx };
+}
 
 async function getBuiltInAdminCredentialMap() {
     if (builtInCredentialCache) return builtInCredentialCache;
@@ -161,7 +350,7 @@ function normalizeRole(role) {
 
 export function getVoterSession() {
     try {
-        const raw = sessionStorage.getItem(VOTER_SESSION_KEY);
+        const raw = safeStorageRead(window.sessionStorage, VOTER_SESSION_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || !parsed.memberId || !parsed.memberCode) return null;
@@ -184,21 +373,48 @@ export function setVoterSession(memberRecord, piUser = null) {
         piUid: piUser?.uid || null,
         loggedInAt: Date.now()
     };
-    sessionStorage.setItem(VOTER_SESSION_KEY, JSON.stringify(payload));
+    safeStorageWrite(window.sessionStorage, VOTER_SESSION_KEY, JSON.stringify(payload));
     return payload;
 }
 
 export function clearVoterSession() {
-    sessionStorage.removeItem(VOTER_SESSION_KEY);
+    safeStorageRemove(window.sessionStorage, VOTER_SESSION_KEY);
 }
 
 export function getAdminSession() {
     try {
-        const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
+        const raw = safeStorageRead(window.sessionStorage, ADMIN_SESSION_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || parsed.verified !== true || !parsed.username) return null;
         const role = normalizeRole(parsed.role);
+        const voterCtx = extractActiveVoterIdentity();
+
+        // If bound to a specific account or blocked when another account is active, invalidate
+        if (parsed.boundVoterSignature && voterCtx.hasVoterIdentity && parsed.boundVoterSignature !== voterCtx.identitySignature) {
+            recordSecurityEvent('SESSION_ACCOUNT_MISMATCH', {
+                username: parsed.username,
+                voterSignature: voterCtx.identitySignature,
+                reason: 'Active account differs from bound admin session'
+            });
+            safeStorageRemove(window.sessionStorage, ADMIN_SESSION_KEY);
+            return null;
+        }
+
+        if (!parsed.boundVoterSignature && voterCtx.hasVoterIdentity && role === ADMIN_ROLES.FULL) {
+            const allowVoterBridge = voterCtx.piUsername === String(parsed.username).toLowerCase()
+                || voterCtx.memberCode === String(parsed.username).toUpperCase();
+            if (!allowVoterBridge) {
+                recordSecurityEvent('OTHER_ACCOUNT_ADMIN_BLOCKED', {
+                    username: parsed.username,
+                    voterSignature: voterCtx.identitySignature,
+                    reason: 'Another account is currently active'
+                });
+                safeStorageRemove(window.sessionStorage, ADMIN_SESSION_KEY);
+                return null;
+            }
+        }
+
         return {
             ...parsed,
             role,
@@ -230,16 +446,19 @@ export function canPerformAdminAction() {
     return isFullAdmin();
 }
 
-function persistAdminSession(cleanUser, role) {
+async function persistAdminSession(cleanUser, role, voterSignature = '') {
     const normalizedRole = normalizeRole(role);
+    const fingerprint = await computeSessionFingerprint(cleanUser, normalizedRole, voterSignature);
     const payload = {
         verified: true,
         username: cleanUser,
         role: normalizedRole,
         isReadOnly: normalizedRole === ADMIN_ROLES.MONITOR,
+        boundVoterSignature: voterSignature || null,
+        sessionFingerprint: fingerprint,
         verifiedAt: Date.now()
     };
-    sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(payload));
+    safeStorageWrite(window.sessionStorage, ADMIN_SESSION_KEY, JSON.stringify(payload));
     return payload;
 }
 
@@ -310,19 +529,38 @@ export async function verifyAdminCredentials(rawUsername, rawPassword) {
         sha256Hex(cleanPass)
     ]);
 
+    let matchedRole = null;
     const builtInEntry = builtInMap[cleanUser];
     if (builtInEntry && constantTimeEquals(inputPassHash, builtInEntry.passwordHash)) {
-        persistAdminSession(cleanUser, builtInEntry.role);
-        return true;
+        matchedRole = builtInEntry.role;
+    } else {
+        const governanceResult = await verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash);
+        if (governanceResult?.valid) {
+            matchedRole = governanceResult.role;
+        }
     }
 
-    const governanceResult = await verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash);
-    if (governanceResult?.valid) {
-        persistAdminSession(cleanUser, governanceResult.role);
-        return true;
+    if (!matchedRole) {
+        recordSecurityEvent('INVALID_ADMIN_CREDENTIALS', {
+            username: cleanUser,
+            voterSignature: extractActiveVoterIdentity().identitySignature,
+            reason: 'Invalid username or password'
+        });
+        return false;
     }
 
-    return false;
+    const bindingCheck = await verifyAccountBindingPolicy(cleanUser, matchedRole);
+    if (!bindingCheck.allowed) {
+        recordSecurityEvent('BLOCKED_OTHER_ACCOUNT_ADMIN_LOGIN', {
+            username: cleanUser,
+            voterSignature: bindingCheck.voterCtx.identitySignature,
+            reason: bindingCheck.reason
+        });
+        return false;
+    }
+
+    await persistAdminSession(cleanUser, matchedRole, bindingCheck.voterCtx.identitySignature);
+    return true;
 }
 
 export async function verifyAdminPassword(rawPassword) {
@@ -334,16 +572,29 @@ export async function verifyAdminPassword(rawPassword) {
 
     for (const [uname, entry] of Object.entries(builtInMap)) {
         if (constantTimeEquals(inputPassHash, entry.passwordHash)) {
-            persistAdminSession(uname, entry.role);
+            const bindingCheck = await verifyAccountBindingPolicy(uname, entry.role);
+            if (!bindingCheck.allowed) {
+                recordSecurityEvent('BLOCKED_OTHER_ACCOUNT_PASSWORD_LOGIN', {
+                    username: uname,
+                    voterSignature: bindingCheck.voterCtx.identitySignature,
+                    reason: bindingCheck.reason
+                });
+                return false;
+            }
+            await persistAdminSession(uname, entry.role, bindingCheck.voterCtx.identitySignature);
             return true;
         }
     }
 
+    recordSecurityEvent('INVALID_ADMIN_PASSWORD', {
+        voterSignature: extractActiveVoterIdentity().identitySignature,
+        reason: 'Password did not match any authorized admin account'
+    });
     return false;
 }
 
 export function logoutAdmin() {
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    safeStorageRemove(window.sessionStorage, ADMIN_SESSION_KEY);
 }
 
 export function lockAdminPanel(redirectUrl = 'index.html?admin_locked=1') {
@@ -397,12 +648,76 @@ export function enforceAdminWriteAccess(onBlocked = null) {
     return true;
 }
 
+function setAdminPanelButtonLockedState(el, locked) {
+    if (!el || !el.style) return;
+    if (locked) {
+        if (!Object.prototype.hasOwnProperty.call(el.dataset, 'prevHidden')) {
+            el.dataset.prevHidden = el.hidden ? '1' : '0';
+        }
+        if (!Object.prototype.hasOwnProperty.call(el.dataset, 'prevDisabled')) {
+            el.dataset.prevDisabled = el.disabled ? '1' : '0';
+        }
+        el.hidden = true;
+        if ('disabled' in el) {
+            el.disabled = true;
+        }
+        el.setAttribute('aria-hidden', 'true');
+        el.setAttribute('aria-disabled', 'true');
+        el.setAttribute('tabindex', '-1');
+        el.classList.add('hidden', 'opacity-40', 'cursor-not-allowed', 'pointer-events-none');
+    } else {
+        const wasHidden = el.dataset.prevHidden === '1';
+        el.hidden = wasHidden;
+        if ('disabled' in el && Object.prototype.hasOwnProperty.call(el.dataset, 'prevDisabled')) {
+            el.disabled = el.dataset.prevDisabled === '1';
+        }
+        delete el.dataset.prevHidden;
+        delete el.dataset.prevDisabled;
+        el.removeAttribute('aria-hidden');
+        el.removeAttribute('aria-disabled');
+        el.removeAttribute('tabindex');
+        if (!wasHidden) {
+            el.classList.remove('hidden');
+        }
+        el.classList.remove('opacity-40', 'cursor-not-allowed', 'pointer-events-none');
+    }
+}
+
+export function lockAdminPanelButtons(rootElement = document) {
+    const container = rootElement && typeof rootElement.querySelectorAll === 'function'
+        ? rootElement
+        : document;
+    const isAuthorized = isAdminAuthenticated();
+    const selector = ADMIN_PANEL_SELECTORS.join(', ');
+
+    const matchedNodes = new Set(container.querySelectorAll(selector));
+    container.querySelectorAll('button, a').forEach((node) => {
+        const labelText = String(node.textContent || '').trim().toLowerCase();
+        const ariaText = String(node.getAttribute('aria-label') || '').trim().toLowerCase();
+        if (
+            labelText === 'panel admin' ||
+            labelText.includes('panel admin') ||
+            ariaText.includes('panel admin')
+        ) {
+            matchedNodes.add(node);
+        }
+    });
+
+    matchedNodes.forEach((node) => {
+        setAdminPanelButtonLockedState(node, !isAuthorized);
+    });
+
+    return isAuthorized;
+}
+
 export function applyAdminReadOnlyUi(rootElement = document, options = {}) {
     const container = rootElement && typeof rootElement.querySelectorAll === 'function'
         ? rootElement
         : document;
     const readOnly = isMonitorAdmin();
     const lockSelector = options.lockButtonSelector || '[data-admin-lock="true"]';
+
+    lockAdminPanelButtons(container);
 
     const actionTargets = container.querySelectorAll(
         '[data-admin-write="true"], [data-admin-action="true"], form[data-admin-form="true"] button[type="submit"], form[data-admin-form="true"] input, form[data-admin-form="true"] select, form[data-admin-form="true"] textarea'
@@ -436,6 +751,49 @@ export function applyAdminReadOnlyUi(rootElement = document, options = {}) {
 
 export function enforceAdminPageAccess() {
     if (!isAdminAuthenticated()) {
+        lockAdminPanelButtons(document);
         window.location.replace('index.html?admin_required=1');
     }
 }
+
+function installStealthAdminGuard() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (window.__gvhAdminGuardInstalled) return;
+    window.__gvhAdminGuardInstalled = true;
+
+    const syncGuards = () => {
+        lockAdminPanelButtons(document);
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncGuards, { once: true });
+    } else {
+        syncGuards();
+    }
+
+    document.addEventListener('click', (event) => {
+        const target = event.target?.closest?.('button, a, [data-admin-panel="true"], [data-admin-only="true"]');
+        if (!target) return;
+        const labelText = String(target.textContent || '').trim().toLowerCase();
+        const isPanelTrigger =
+            target.matches?.(ADMIN_PANEL_SELECTORS.join(', ')) ||
+            labelText === 'panel admin' ||
+            labelText.includes('panel admin');
+
+        if (isPanelTrigger && !isAdminAuthenticated()) {
+            event.preventDefault();
+            event.stopPropagation();
+            recordSecurityEvent('UNAUTHORIZED_ADMIN_PANEL_TRIGGER', {
+                username: '',
+                voterSignature: extractActiveVoterIdentity().identitySignature,
+                reason: 'Blocked click on admin panel trigger without valid session'
+            });
+            setAdminPanelButtonLockedState(target, true);
+        }
+    }, true);
+
+    window.addEventListener('storage', syncGuards);
+    window.addEventListener('focus', syncGuards);
+}
+
+installStealthAdminGuard();
