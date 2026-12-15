@@ -347,6 +347,38 @@
         let pendingReloadAfterLock = false;
         let consecutiveFetchFailures = 0;
         let activeCommunityChapter = DEFAULT_CHAPTER;
+        let reportBridgeModule = null;
+
+        const MEMBERS_SYNC_CHANNEL_NAME = 'gvh_realtime_sync_v1';
+        const membersSyncChannel = typeof BroadcastChannel !== 'undefined'
+            ? new BroadcastChannel(MEMBERS_SYNC_CHANNEL_NAME)
+            : null;
+
+        import('./js/report-sync-bridge.js')
+            .then((mod) => {
+                reportBridgeModule = mod;
+            })
+            .catch(() => {});
+
+        function publishMembersRealtimeSync(eventName = 'MEMBERS_UPDATED', payload = {}) {
+            const detail = {
+                event: eventName,
+                payload: {
+                    ...payload,
+                    chapter: activeCommunityChapter,
+                    total_members: members.length,
+                    updated_at: new Date().toISOString()
+                },
+                timestamp: Date.now()
+            };
+            try {
+                membersSyncChannel?.postMessage(detail);
+            } catch (_) {}
+            try {
+                window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail }));
+            } catch (_) {}
+        }
+
 
         const memberForm = document.getElementById('memberForm');
         const memberTableBody = document.getElementById('memberTableBody');
