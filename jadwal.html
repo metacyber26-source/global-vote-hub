@@ -1050,28 +1050,52 @@
                             ${mediaPreviewHtml}
                         </div>
 
-                        <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-end gap-2">
-                            ${isPending && isAdmin ? `
-                                <button type="button" data-proposal-idx="${index}"
-                                    class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
-                                    Tolak Pengajuan
-                                </button>
-                                <button type="button" data-proposal-idx="${index}"
-                                    class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
-                                    Approve &amp; Isi Jadwal
-                                </button>
-                            ` : ''}
+                        <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                ${isAdmin ? `
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="reupload-proposal-btn px-3.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/45 text-xs font-bold transition"
+                                        title="Jadwalkan voting ulang sebagai sesi baru yang terpisah dari hasil voting sebelumnya">
+                                        Upload ulang
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                                ${isPending && isAdmin ? `
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
+                                        Tolak Pengajuan
+                                    </button>
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
+                                        Approve &amp; Isi Jadwal
+                                    </button>
+                                ` : ''}
 
-                            ${isProcessed && isAdmin ? `
-                                <button type="button" data-proposal-idx="${index}"
-                                    class="delete-proposal-btn px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 text-xs font-bold transition">
-                                    Hapus Antrean
-                                </button>
-                            ` : ''}
+                                ${isProcessed && isAdmin ? `
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="delete-proposal-btn px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 text-xs font-bold transition">
+                                        Hapus Antrean
+                                    </button>
+                                ` : ''}
+                            </div>
                         </div>
                     </div>
                 `;
             }).join('');
+
+            document.querySelectorAll('.reupload-proposal-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (!checkAdminPrivilege()) {
+                        setFeedback('Akses ditolak: Hanya Admin yang dapat melakukan upload ulang jadwal.', 'error');
+                        return;
+                    }
+                    const idx = Number(btn.getAttribute('data-proposal-idx'));
+                    const proposal = filteredProposals[idx];
+                    if (!proposal) return;
+                    applyProposalToScheduleForm(proposal, { isReupload: true });
+                });
+            });
 
             document.querySelectorAll('.approve-proposal-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
@@ -1082,9 +1106,10 @@
                     const idx = Number(btn.getAttribute('data-proposal-idx'));
                     const proposal = filteredProposals[idx];
                     if (!proposal) return;
-                    applyProposalToScheduleForm(proposal);
+                    applyProposalToScheduleForm(proposal, { isReupload: false });
                 });
             });
+
 
             document.querySelectorAll('.reject-proposal-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
