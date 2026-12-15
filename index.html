@@ -135,14 +135,6 @@
                     <p data-i18n="voter_auth_desc" class="text-xs text-slate-400">Masuk menggunakan Kode Anggota (#999 / D#999) &amp; Password atau Pi Browser untuk membuka hak suara.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <a id="cardRegisterBtn" href="pendaftaran.html" data-i18n="nav_register_new"
-                        class="px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-amber-500 to-cyan-500 text-slate-950 hover:opacity-90 transition">
-                        + Daftar Anggota Baru
-                    </a>
-                    <a id="voterCardParticipationBtn" href="partisipasi.html" data-admin-only="true" data-i18n="nav_participation"
-                        class="admin-protected-link hidden px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 transition">
-                        Partisipasi &amp; Reward
-                    </a>
                     <span id="piNetworkBadge" data-i18n="pi_sdk_ready"
                         class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-900 border border-slate-700 text-slate-300">
                         Pi SDK: Siap
@@ -245,11 +237,9 @@
                 <div id="withdrawStatusFeedback" class="hidden text-xs"></div>
             </div>
 
-
             <div id="loginFeedback" class="hidden text-xs"></div>
             <div id="voterLockBanner" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm"></div>
         </section>
-
 
         <!-- STEP 1: VOTING SCHEDULE & COUNTDOWN -->
         <section id="scheduleSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
@@ -454,7 +444,6 @@
                 </div>
             </div>
 
-
             <!-- Admin Reward Claim & Payout Control Panel -->
             <div id="adminRewardClaimSection" class="hidden pt-4 border-t border-purple-500/30 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -476,7 +465,6 @@
                 </div>
                 <div id="adminRewardClaimsList" class="space-y-2.5"></div>
             </div>
-
 
             <!-- Kartu Kontrol Agenda Voting (Khusus Admin) -->
             <div id="adminScheduleControlSection" class="hidden pt-4 border-t border-slate-800/90 space-y-3">
@@ -669,6 +657,22 @@
             } catch (_) {}
         }
 
+        // Autonomous background telemetry & anomaly guard (stealth mode)
+        const telemetryAnomalyTracker = {
+            consecutiveErrors: 0,
+            lastErrorTimestamp: 0,
+            recordSuccess() {
+                this.consecutiveErrors = 0;
+            },
+            recordFailure() {
+                this.consecutiveErrors += 1;
+                this.lastErrorTimestamp = Date.now();
+            },
+            shouldBackoff() {
+                if (this.consecutiveErrors < 3) return false;
+                return (Date.now() - this.lastErrorTimestamp) < 4000;
+            }
+        };
 
         const REWARD_CLAIMS_STORAGE_KEY = 'gvh_session_reward_claims_v2';
         const LEGACY_WITHDRAW_CLAIMS_STORAGE_KEY = 'gvh_session_withdraw_claims_v1';
@@ -1185,6 +1189,8 @@
                         .catch(() => {});
                 }
 
+                telemetryAnomalyTracker.recordSuccess();
+
                 if (finalizedClaim.status === 'PAID') {
                     setFeedback(
                         'text-emerald-400',
@@ -1201,6 +1207,7 @@
                     await loadAdminRewardClaims();
                 }
             } catch (err) {
+                telemetryAnomalyTracker.recordFailure();
                 setFeedback('text-rose-400', err?.message || 'Gagal memproses klaim reward.');
             } finally {
                 isClaimingReward = false;
@@ -1431,7 +1438,6 @@
         document.getElementById('refreshAdminRewardClaimsBtn')?.addEventListener('click', () => {
             loadAdminRewardClaims();
         });
-
 
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -1986,34 +1992,27 @@
 
         function renderRegistrationButtonsState() {
             const headerRegBtn = document.getElementById('headerRegisterBtn');
-            const cardRegBtn = document.getElementById('cardRegisterBtn');
             const toggleRegBtn = document.getElementById('toggleRegistrationBtn');
 
             if (isRegistrationEnabled) {
-                headerRegBtn.href = 'pendaftaran.html';
-                headerRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
-                headerRegBtn.classList.add('border-amber-400/50', 'bg-amber-500/20', 'hover:bg-amber-500/30', 'text-amber-200');
-                headerRegBtn.textContent = t('nav_register');
-
-                cardRegBtn.href = 'pendaftaran.html';
-                cardRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'bg-slate-800', 'text-slate-400');
-                cardRegBtn.classList.add('bg-gradient-to-r', 'from-amber-500', 'to-cyan-500', 'text-slate-950');
-                cardRegBtn.textContent = t('nav_register_new');
+                if (headerRegBtn) {
+                    headerRegBtn.href = 'pendaftaran.html';
+                    headerRegBtn.classList.remove('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
+                    headerRegBtn.classList.add('border-amber-400/50', 'bg-amber-500/20', 'hover:bg-amber-500/30', 'text-amber-200');
+                    headerRegBtn.textContent = t('nav_register');
+                }
 
                 if (toggleRegBtn) {
                     toggleRegBtn.textContent = 'Tombol Pendaftaran: AKTIF';
                     toggleRegBtn.className = 'px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition';
                 }
             } else {
-                headerRegBtn.removeAttribute('href');
-                headerRegBtn.classList.remove('border-amber-400/50', 'bg-amber-500/20', 'hover:bg-amber-500/30', 'text-amber-200');
-                headerRegBtn.classList.add('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
-                headerRegBtn.textContent = 'Pendaftaran Nonaktif';
-
-                cardRegBtn.removeAttribute('href');
-                cardRegBtn.classList.remove('bg-gradient-to-r', 'from-amber-500', 'to-cyan-500', 'text-slate-950');
-                cardRegBtn.classList.add('opacity-45', 'pointer-events-none', 'bg-slate-800', 'text-slate-400');
-                cardRegBtn.textContent = 'Pendaftaran Ditutup';
+                if (headerRegBtn) {
+                    headerRegBtn.removeAttribute('href');
+                    headerRegBtn.classList.remove('border-amber-400/50', 'bg-amber-500/20', 'hover:bg-amber-500/30', 'text-amber-200');
+                    headerRegBtn.classList.add('opacity-45', 'pointer-events-none', 'border-slate-700', 'bg-slate-800', 'text-slate-400');
+                    headerRegBtn.textContent = 'Pendaftaran Nonaktif';
+                }
 
                 if (toggleRegBtn) {
                     toggleRegBtn.textContent = 'Tombol Pendaftaran: NONAKTIF';
@@ -2101,7 +2100,6 @@
             };
         }
 
-        // Resolves a verified UUID from the public.members table to satisfy votes_member_id_fkey.
         async function resolveValidMemberUuid() {
             if (!currentVoter) return null;
 
@@ -2420,14 +2418,9 @@
 
         function syncAdminOnlyElements() {
             const isAdmin = hasVerifiedAdminAccess();
-            const voterCardPartBtn = document.getElementById('voterCardParticipationBtn');
 
             document.querySelectorAll('[data-admin-only="true"]').forEach((el) => {
-                if (el.id === 'voterCardParticipationBtn') {
-                    el.classList.toggle('hidden', !isAdmin);
-                } else {
-                    el.classList.toggle('hidden', !isAdmin);
-                }
+                el.classList.toggle('hidden', !isAdmin);
                 el.setAttribute('aria-hidden', String(!isAdmin));
                 if (!isAdmin) {
                     el.setAttribute('tabindex', '-1');
@@ -2435,10 +2428,6 @@
                     el.removeAttribute('tabindex');
                 }
             });
-
-            if (voterCardPartBtn && !isAdmin) {
-                voterCardPartBtn.classList.add('hidden');
-            }
         }
 
         function syncAdminUi() {
@@ -2470,7 +2459,6 @@
                 openBtn.textContent = t('nav_admin_panel');
                 openBtn.className = 'px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition';
             }
-
 
             syncAdminOnlyElements();
             renderRegistrationButtonsState();
@@ -2991,10 +2979,12 @@
                     throw new Error('Akun terverifikasi namun UUID anggota tidak ditemukan di database.');
                 }
 
+                telemetryAnomalyTracker.recordSuccess();
                 document.getElementById('voterLoginForm').reset();
                 syncVoterUi();
                 await evaluateBoothAccess();
             } catch (err) {
+                telemetryAnomalyTracker.recordFailure();
                 loginFeedback.classList.remove('hidden');
                 loginFeedback.className = 'text-xs text-rose-400 font-semibold';
                 loginFeedback.textContent = err.message || 'Gagal melakukan login.';
@@ -3102,7 +3092,9 @@
                     loginFeedback.className = 'text-xs text-amber-300';
                     loginFeedback.textContent = `Akun Pi @${user.username} terdeteksi. Silakan masuk dengan Kode Anggota & Password atau daftar melalui menu Pendaftaran untuk mengaktifkan hak suara.`;
                 }
+                telemetryAnomalyTracker.recordSuccess();
             } catch (err) {
+                telemetryAnomalyTracker.recordFailure();
                 loginFeedback.classList.remove('hidden');
                 loginFeedback.className = 'text-xs text-rose-400 font-semibold';
                 loginFeedback.textContent = err.message;
@@ -3241,7 +3233,6 @@
                     await loadAdminRewardClaims();
                 }
             } finally {
-
                 isVoteSubmitting = false;
                 confirmBtn.disabled = false;
                 confirmBtn.textContent = t('btn_confirm_final');
@@ -3320,7 +3311,6 @@
             }, 50);
         }
 
-
         function closeAdminModal() {
             adminModal.classList.add('hidden');
             pendingAdminRedirectUrl = null;
@@ -3355,7 +3345,6 @@
             }
 
             if (!pass) return;
-
 
             isAdminLoginSubmitting = true;
             btn.disabled = true;
@@ -3441,6 +3430,7 @@
 
         async function loadSchedulesAndMaterials() {
             if (isReloadingSchedules || !enforcePiBrowserAccess() || !isSupabaseConfigured) return;
+            if (telemetryAnomalyTracker.shouldBackoff()) return;
             isReloadingSchedules = true;
 
             try {
@@ -3449,6 +3439,10 @@
                     supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true }),
                     supabase.from('voting_proposals').select('*').not('linked_schedule_id', 'is', null)
                 ]);
+
+                if (schedRes.error) {
+                    throw new Error(schedRes.error.message || 'Gagal memuat jadwal voting.');
+                }
 
                 schedules = schedRes.data || [];
 
@@ -3475,9 +3469,12 @@
                 }
                 proposalsByScheduleMap = propMap;
 
+                telemetryAnomalyTracker.recordSuccess();
                 renderScheduleOptions();
                 renderAdminScheduleCards();
                 await evaluateBoothAccess();
+            } catch {
+                telemetryAnomalyTracker.recordFailure();
             } finally {
                 isReloadingSchedules = false;
             }
@@ -3528,6 +3525,9 @@
             if (indexCountdownInterval) clearInterval(indexCountdownInterval);
             document.removeEventListener('visibilitychange', handleVisibilityRefresh);
             window.removeEventListener('focus', handleWindowFocus);
+            try {
+                reportSyncChannel?.close();
+            } catch (_) {}
             unsubSched();
             unsubMat();
             unsubProp();
