@@ -2342,8 +2342,13 @@
                 voterLockBanner.textContent =
                     `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} - ${data.intensity_level} Stars, Score: ${formatSignedScore(data.weight_score)}].`;
                 boothSection.classList.add('opacity-50', 'pointer-events-none');
+                refreshSessionReportAndWithdrawUi(data);
+                return;
             }
+
+            refreshSessionReportAndWithdrawUi(null);
         }
+
 
         document.getElementById('voterLoginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
