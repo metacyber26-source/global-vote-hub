@@ -203,9 +203,28 @@
                 </div>
             </div>
 
+            <div id="voterSessionReportBar" class="hidden bg-slate-950/80 border border-cyan-500/30 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="space-y-0.5">
+                        <div class="text-xs font-bold text-cyan-300">
+                            Laporan Sesi Voting: <span id="sessionReportTitleText" class="text-white">-</span>
+                        </div>
+                        <div id="sessionReportMetaText" class="text-[11px] font-mono text-slate-400">
+                            Wilayah: - • Status Hak Klaim: Menunggu Penyelesaian Voting
+                        </div>
+                    </div>
+                    <button type="button" id="withdrawRewardBtn" disabled
+                        class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 text-slate-950 font-extrabold text-xs shadow transition">
+                        Withdraw Reward
+                    </button>
+                </div>
+                <div id="withdrawStatusFeedback" class="hidden text-xs"></div>
+            </div>
+
             <div id="loginFeedback" class="hidden text-xs"></div>
             <div id="voterLockBanner" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm"></div>
         </section>
+
 
         <!-- STEP 1: VOTING SCHEDULE & COUNTDOWN -->
         <section id="scheduleSection" class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-5 space-y-3">
