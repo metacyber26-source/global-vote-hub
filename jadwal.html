@@ -834,17 +834,36 @@
             renderTransferredProposalMedia(transferredProposalMedia);
 
             const banner = document.getElementById('approvedProposalContextBanner');
+            const bannerTitleEl = document.getElementById('approvedBannerTitle');
+            const bannerDescEl = document.getElementById('approvedBannerDesc');
             banner.classList.remove('hidden');
-            document.getElementById('approvedBannerTitle').textContent =
-                `APPROVE PENGAJUAN ${proposal.proposal_code || ''} — ${proposal.proposer_name || 'Pengaju'}`;
+
+            if (isReupload) {
+                banner.className = 'mb-4 rounded-xl bg-cyan-500/15 border border-cyan-400/50 p-3.5 space-y-1';
+                bannerTitleEl.className = 'text-xs font-extrabold text-cyan-300';
+                bannerTitleEl.textContent =
+                    `MODE UPLOAD ULANG (VOTING ULANG #${nextRoundNumber}) • ${nextProposalCode} — ${proposal.proposer_name || 'Pengaju'}`;
+                bannerDescEl.innerHTML =
+                    `Sesi ini akan disimpan sebagai <strong>jadwal voting baru yang terpisah sepenuhnya</strong> dari data voting sebelumnya (${escapeHtml(proposal.proposal_code || '-')}). Isi <strong>Waktu Mulai</strong>, <strong>Waktu Selesai</strong>, dan <strong>Reward (Pi)</strong> lalu klik <strong>Simpan Jadwal</strong>.`;
+            } else {
+                banner.className = 'mb-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3.5 space-y-1';
+                bannerTitleEl.className = 'text-xs font-extrabold text-emerald-300';
+                bannerTitleEl.textContent =
+                    `APPROVE PENGAJUAN ${proposal.proposal_code || ''} — ${proposal.proposer_name || 'Pengaju'}`;
+                bannerDescEl.innerHTML =
+                    `Data materi, biaya voting, link, gambar, video, audio, dan identitas pengaju telah terisi otomatis. Admin wajib mengisi: <strong>Waktu Mulai</strong>, <strong>Waktu Selesai</strong>, dan <strong>Reward per Partisipan (Pi)</strong>.`;
+            }
 
             document.getElementById('scheduleCreatorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
             setTimeout(() => startTimeInput.focus(), 350);
             setFeedback(
-                `Data pengajuan (teks, link, dan ${normalizedMedia.length} lampiran media) otomatis terisi. Lengkapi Waktu Mulai, Waktu Selesai, dan Reward (Pi) lalu klik Simpan Jadwal.`,
+                isReupload
+                    ? `Mode Upload Ulang siap (${nextProposalCode}). Data voting lama tetap utuh; atur jadwal baru lalu klik Simpan Jadwal.`
+                    : `Data pengajuan (teks, link, dan ${normalizedMedia.length} lampiran media) otomatis terisi. Lengkapi Waktu Mulai, Waktu Selesai, dan Reward (Pi) lalu klik Simpan Jadwal.`,
                 'success'
             );
         }
+
 
         async function deleteProposalRecord(proposal) {
             const propKey = String(proposal.id || proposal._queueKey || proposal.proposal_code);
