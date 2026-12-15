@@ -958,13 +958,23 @@
 
         const unsubSettings = subscribeTableChanges('rt-reg-settings', 'app_settings', checkRegistrationGate);
 
+        registrationSyncChannel?.addEventListener('message', (ev) => {
+            if (ev?.data?.event === 'REGISTRATION_GATE_CHANGED') {
+                checkRegistrationGate();
+            }
+        });
+
         window.addEventListener('pagehide', () => {
             if (redirectTimerId) clearTimeout(redirectTimerId);
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('focus', handleOnline);
             document.removeEventListener('visibilitychange', handleVisibility);
             unsubSettings();
+            try {
+                registrationSyncChannel?.close();
+            } catch (_) {}
         });
+
 
         setUsernameEntryMode('AUTO');
         computeFormattedMemberCode();
