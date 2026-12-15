@@ -3255,15 +3255,21 @@
                     return;
                 }
 
-                alreadyVoted = true;
-                refreshSessionReportAndWithdrawUi({
+                const confirmedVote = {
                     main_choice: draftChoice,
                     intensity_level: draftStars,
                     weight_score: weightScore
-                });
+                };
+                alreadyVoted = true;
+                postVoteUnlockedForSession = true;
+                lastConfirmedVoteRecord = confirmedVote;
+                refreshSessionReportAndWithdrawUi(confirmedVote);
+                syncPostVoteClaimSection(confirmedVote);
                 submitVoteStatus.className = 'text-xs text-emerald-400';
-                submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen! Tombol Withdraw siap digunakan.';
-                await evaluateBoothAccess();
+                submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen! Tombol Claim / Withdraw reward otomatis terbuka.';
+                if (hasVerifiedAdminAccess()) {
+                    await loadAdminRewardClaims();
+                }
             } finally {
 
                 isVoteSubmitting = false;
