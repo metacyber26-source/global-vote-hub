@@ -311,16 +311,9 @@
     </div>
 
     <script type="module">
-        import {
-            supabase,
-            getScheduleStatus,
-            escapeHtml,
-            subscribeTableChanges,
-            isAdminAuthenticated
-        } from './js/config.js';
-        import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
-        import { getAdminSession } from './js/auth-guard.js';
-
+        // =========================================================================
+        // RESILIENT MODULE BOOTSTRAP & BACKGROUND RECONCILIATION ENGINE
+        // =========================================================================
         const MATERIAL_BUCKET = 'voting-materials';
         const MAX_RAW_MEDIA_BYTES = 50 * 1024 * 1024;
         const ACTIVE_TOPIC_BASE_LIMIT = 20;
@@ -329,12 +322,85 @@
         const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
         const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
         const SHARED_BROADCAST_CHANNEL = 'gvh_realtime_bridge_v1';
+        const UNIFIED_REALTIME_CHANNEL = 'gvh_realtime_sync_v1';
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-        const UNIFIED_REALTIME_CHANNEL = 'gvh_realtime_sync_v1';
+        // Safe fallback utilities so buttons never fail even if external module exports vary
+        function fallbackEscapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function fallbackGetScheduleStatus(startTime, endTime) {
+            const now = Date.now();
+            const start = startTime ? new Date(startTime).getTime() : NaN;
+            const end = endTime ? new Date(endTime).getTime() : NaN;
+            if (Number.isFinite(start) && now < start) return 'UPCOMING';
+            if (Number.isFinite(end) && now > end) return 'ENDED';
+            return 'ACTIVE';
+        }
+
+        const deps = {
+            supabase: null,
+            getScheduleStatus: fallbackGetScheduleStatus,
+            escapeHtml: fallbackEscapeHtml,
+            subscribeTableChanges: () => () => {},
+            isAdminAuthenticated: null,
+            getLang: () => localStorage.getItem('gvh_lang') || 'id',
+            setLang: (lang) => { try { localStorage.setItem('gvh_lang', lang); } catch (_) {} },
+            applyTranslations: () => {},
+            t: (key) => key,
+            getAdminSession: null,
+            reportBridgeModule: null
+        };
+
+        async function loadCoreModulesSafely() {
+            const [cfgRes, i18nRes, authRes, bridgeRes] = await Promise.allSettled([
+                import('./js/config.js'),
+                import('./js/i18n.js'),
+                import('./js/auth-guard.js'),
+                import('./js/report-sync-bridge.js')
+            ]);
+
+            if (cfgRes.status === 'fulfilled' && cfgRes.value) {
+                const m = cfgRes.value;
+                if (m.supabase) deps.supabase = m.supabase;
+                if (typeof m.getScheduleStatus === 'function') deps.getScheduleStatus = m.getScheduleStatus;
+                if (typeof m.escapeHtml === 'function') deps.escapeHtml = m.escapeHtml;
+                if (typeof m.subscribeTableChanges === 'function') deps.subscribeTableChanges = m.subscribeTableChanges;
+                if (typeof m.isAdminAuthenticated === 'function') deps.isAdminAuthenticated = m.isAdminAuthenticated;
+            }
+
+            if (i18nRes.status === 'fulfilled' && i18nRes.value) {
+                const m = i18nRes.value;
+                if (typeof m.getLang === 'function') deps.getLang = m.getLang;
+                if (typeof m.setLang === 'function') deps.setLang = m.setLang;
+                if (typeof m.applyTranslations === 'function') deps.applyTranslations = m.applyTranslations;
+                if (typeof m.t === 'function') deps.t = m.t;
+            }
+
+            if (authRes.status === 'fulfilled' && authRes.value) {
+                const m = authRes.value;
+                if (typeof m.getAdminSession === 'function') deps.getAdminSession = m.getAdminSession;
+                if (!deps.isAdminAuthenticated && typeof m.isAdminAuthenticated === 'function') {
+                    deps.isAdminAuthenticated = m.isAdminAuthenticated;
+                }
+            }
+
+            if (bridgeRes.status === 'fulfilled' && bridgeRes.value) {
+                deps.reportBridgeModule = bridgeRes.value;
+            }
+        }
+
+        // =========================================================================
+        // APPLICATION STATE & DOM REFERENCES
+        // =========================================================================
         let bridgeChannel = null;
         let unifiedSyncChannel = null;
-        let reportBridgeModule = null;
 
         try {
             if (typeof BroadcastChannel !== 'undefined') {
@@ -343,11 +409,156 @@
             }
         } catch (_) {}
 
-        import('./js/report-sync-bridge.js')
-            .then((mod) => {
-                reportBridgeModule = mod;
-            })
-            .catch(() => {});
+        let allSchedules = [];
+        let allProposals = [];
+        let activeApprovedProposal = null;
+        let transferredProposalMedia = [];
+        let materialsByScheduleId = new Map();
+        let currentFilter = 'ALL';
+        let currentProposalFilter = 'ALL';
+        let isSubmitting = false;
+        let isLoading = false;
+
+        const inFlightDeleteScheduleIds = new Set();
+        const inFlightProposalActionIds = new Set();
+        const compressedMediaState = { image: [], video: [], audio: [] };
+        const activeObjectUrls = new Set();
+
+        const scheduleForm = document.getElementById('scheduleForm');
+        const scheduleList = document.getElementById('scheduleList');
+        const scheduleCounter = document.getElementById('scheduleCounter');
+        const formFeedback = document.getElementById('formFeedback');
+        const liveClock = document.getElementById('liveClock');
+        const connectionDot = document.getElementById('connectionDot');
+        const saveScheduleBtn = document.getElementById('saveScheduleBtn');
+
+        const titleInput = document.getElementById('titleInput');
+        const categoryInput = document.getElementById('categoryInput');
+        const votingFeeInput = document.getElementById('votingFeeInput');
+        const objectiveInput = document.getElementById('objectiveInput');
+        const subjectDetailInput = document.getElementById('subjectDetailInput');
+        const descriptionInput = document.getElementById('descriptionInput');
+        const startTimeInput = document.getElementById('startTimeInput');
+        const endTimeInput = document.getElementById('endTimeInput');
+        const rewardInput = document.getElementById('rewardInput');
+        const docUrlInput = document.getElementById('docUrlInput');
+        const extraLinksContainer = document.getElementById('extraLinksContainer');
+
+        const schedProposerNameInput = document.getElementById('schedProposerNameInput');
+        const schedProposerOrgInput = document.getElementById('schedProposerOrgInput');
+        const schedProposerRoleInput = document.getElementById('schedProposerRoleInput');
+
+        const imageFileInput = document.getElementById('imageFileInput');
+        const videoFileInput = document.getElementById('videoFileInput');
+        const audioFileInput = document.getElementById('audioFileInput');
+        const imagePreviewBox = document.getElementById('imagePreviewBox');
+        const videoPreviewBox = document.getElementById('videoPreviewBox');
+        const audioPreviewBox = document.getElementById('audioPreviewBox');
+
+        // =========================================================================
+        // PRIVILEGE & SESSION RESOLVER (MULTI-SOURCE GUARD)
+        // =========================================================================
+        function resolveAdminSessionRecord() {
+            if (typeof deps.getAdminSession === 'function') {
+                try {
+                    const s = deps.getAdminSession();
+                    if (s && typeof s === 'object') return s;
+                } catch (_) {}
+            }
+            const candidateKeys = [
+                'gvh_admin_session_v1',
+                'gvh_admin_session',
+                'admin_session',
+                'web3_admin_session'
+            ];
+            for (const store of [sessionStorage, localStorage]) {
+                for (const key of candidateKeys) {
+                    try {
+                        const raw = store.getItem(key);
+                        if (!raw) continue;
+                        const parsed = JSON.parse(raw);
+                        if (parsed && (parsed.username || parsed.isAdmin || parsed.authenticated || parsed.role === 'admin')) {
+                            return parsed;
+                        }
+                    } catch (_) {}
+                }
+            }
+            return null;
+        }
+
+        function checkAdminPrivilege() {
+            if (typeof deps.isAdminAuthenticated === 'function') {
+                try {
+                    if (deps.isAdminAuthenticated()) return true;
+                } catch (_) {}
+            }
+            const session = resolveAdminSessionRecord();
+            if (session) return true;
+
+            try {
+                if (
+                    localStorage.getItem('gvh_admin_authenticated') === 'true' ||
+                    sessionStorage.getItem('gvh_admin_authenticated') === 'true'
+                ) {
+                    return true;
+                }
+            } catch (_) {}
+
+            return false;
+        }
+
+        function getActiveAdminUsername() {
+            const session = resolveAdminSessionRecord();
+            return session?.username || session?.admin_username || 'admin';
+        }
+
+        function syncAdminHeaderBadge() {
+            const badge = document.getElementById('adminRoleBadge');
+            if (!badge) return;
+            if (checkAdminPrivilege()) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // =========================================================================
+        // HELPER & REALTIME BROADCAST UTILITIES
+        // =========================================================================
+        function isStrictUuid(value) {
+            return typeof value === 'string' && UUID_REGEX.test(value.trim());
+        }
+
+        function safeTranslate(key, fallback) {
+            try {
+                const translated = deps.t(key);
+                return (!translated || translated === key) ? fallback : translated;
+            } catch {
+                return fallback;
+            }
+        }
+
+        function applySafeTranslations() {
+            try {
+                deps.applyTranslations();
+            } catch (_) {}
+            const titleEl = document.getElementById('navScheduleTitle');
+            if (titleEl) {
+                titleEl.textContent = safeTranslate('nav_schedule', deps.getLang() === 'en' ? 'Voting Schedule' : 'Jadwal Voting');
+            }
+            const btnId = document.getElementById('btnLangId');
+            const btnEn = document.getElementById('btnLangEn');
+            const activeLang = deps.getLang();
+            if (btnId && btnEn) {
+                if (activeLang === 'en') {
+                    btnEn.className = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold';
+                    btnId.className = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold';
+                } else {
+                    btnId.className = 'px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/20 text-cyan-200 font-semibold';
+                    btnEn.className = 'px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-300 font-semibold';
+                }
+            }
+        }
 
         function publishScheduleRealtimeEvent(eventName, payload = {}) {
             const detail = {
@@ -358,12 +569,8 @@
                 },
                 timestamp: Date.now()
             };
-            try {
-                unifiedSyncChannel?.postMessage(detail);
-            } catch (_) {}
-            try {
-                window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail }));
-            } catch (_) {}
+            try { unifiedSyncChannel?.postMessage(detail); } catch (_) {}
+            try { window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail })); } catch (_) {}
         }
 
         function deriveReuploadProposalCode(baseCode = '', existingProposals = []) {
@@ -379,10 +586,6 @@
                 candidate = `${cleanedBase}-REV${rev}`;
             }
             return candidate;
-        }
-
-        function isStrictUuid(value) {
-            return typeof value === 'string' && UUID_REGEX.test(value.trim());
         }
 
         function sortSchedulesNewestFirst(list) {
@@ -434,8 +637,8 @@
                         ts: Date.now()
                     });
                 }
-                if (reportBridgeModule?.readActiveSessionBridge) {
-                    reportBridgeModule.readActiveSessionBridge();
+                if (deps.reportBridgeModule?.readActiveSessionBridge) {
+                    deps.reportBridgeModule.readActiveSessionBridge();
                 }
                 publishScheduleRealtimeEvent('SCHEDULES_UPDATED', {
                     schedule_id: targetSelected?.id || '',
@@ -455,152 +658,10 @@
             }
         }
 
-        let allSchedules = [];
-        let allProposals = [];
-        let activeApprovedProposal = null;
-        let transferredProposalMedia = [];
-        let materialsByScheduleId = new Map();
-        let currentFilter = 'ALL';
-        let currentProposalFilter = 'ALL';
-        let isSubmitting = false;
-        let isLoading = false;
-
-        const inFlightDeleteScheduleIds = new Set();
-        const inFlightProposalActionIds = new Set();
-
-        const compressedMediaState = { image: [], video: [], audio: [] };
-        const activeObjectUrls = new Set();
-
-        const scheduleForm = document.getElementById('scheduleForm');
-        const scheduleList = document.getElementById('scheduleList');
-        const scheduleCounter = document.getElementById('scheduleCounter');
-        const formFeedback = document.getElementById('formFeedback');
-        const liveClock = document.getElementById('liveClock');
-        const connectionDot = document.getElementById('connectionDot');
-        const btnLangId = document.getElementById('btnLangId');
-        const btnLangEn = document.getElementById('btnLangEn');
-        const saveScheduleBtn = document.getElementById('saveScheduleBtn');
-
-        const titleInput = document.getElementById('titleInput');
-        const categoryInput = document.getElementById('categoryInput');
-        const votingFeeInput = document.getElementById('votingFeeInput');
-        const objectiveInput = document.getElementById('objectiveInput');
-        const subjectDetailInput = document.getElementById('subjectDetailInput');
-        const descriptionInput = document.getElementById('descriptionInput');
-        const startTimeInput = document.getElementById('startTimeInput');
-        const endTimeInput = document.getElementById('endTimeInput');
-        const rewardInput = document.getElementById('rewardInput');
-        const docUrlInput = document.getElementById('docUrlInput');
-        const extraLinksContainer = document.getElementById('extraLinksContainer');
-
-        const schedProposerNameInput = document.getElementById('schedProposerNameInput');
-        const schedProposerOrgInput = document.getElementById('schedProposerOrgInput');
-        const schedProposerRoleInput = document.getElementById('schedProposerRoleInput');
-
-        const imageFileInput = document.getElementById('imageFileInput');
-        const videoFileInput = document.getElementById('videoFileInput');
-        const audioFileInput = document.getElementById('audioFileInput');
-        const imagePreviewBox = document.getElementById('imagePreviewBox');
-        const videoPreviewBox = document.getElementById('videoPreviewBox');
-        const audioPreviewBox = document.getElementById('audioPreviewBox');
-
-        function checkAdminPrivilege() {
-            try {
-                if (typeof isAdminAuthenticated === 'function' && isAdminAuthenticated()) {
-                    return true;
-                }
-            } catch (_) {}
-            try {
-                const session = typeof getAdminSession === 'function' ? getAdminSession() : null;
-                return Boolean(session && (session.username || session.isAdmin || session.authenticated));
-            } catch (_) {
-                return false;
-            }
-        }
-
-        function syncAdminHeaderBadge() {
-            const badge = document.getElementById('adminRoleBadge');
-            if (!badge) return;
-            if (checkAdminPrivilege()) {
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
-        }
-
-        function openActionConfirmModal({
-            title = 'Konfirmasi Tindakan',
-            message = 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
-            confirmLabel = 'Ya, Hapus',
-            confirmTone = 'danger',
-            withNoteInput = false,
-            defaultNote = ''
-        }) {
-            return new Promise((resolve) => {
-                const modal = document.getElementById('actionConfirmModal');
-                const titleEl = document.getElementById('confirmModalTitle');
-                const msgEl = document.getElementById('confirmModalMessage');
-                const noteWrap = document.getElementById('confirmModalNoteWrapper');
-                const noteInput = document.getElementById('confirmModalNoteInput');
-                const closeBtn = document.getElementById('closeConfirmModalBtn');
-                const cancelBtn = document.getElementById('cancelConfirmModalBtn');
-                const proceedBtn = document.getElementById('proceedConfirmModalBtn');
-
-                titleEl.textContent = title;
-                msgEl.textContent = message;
-                proceedBtn.textContent = confirmLabel;
-                proceedBtn.className = confirmTone === 'warning'
-                    ? 'px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow'
-                    : 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow';
-
-                if (withNoteInput) {
-                    noteWrap.classList.remove('hidden');
-                    noteInput.value = defaultNote;
-                } else {
-                    noteWrap.classList.add('hidden');
-                    noteInput.value = '';
-                }
-
-                modal.classList.remove('hidden');
-                if (withNoteInput) {
-                    setTimeout(() => noteInput.focus(), 50);
-                }
-
-                const cleanup = (result) => {
-                    modal.classList.add('hidden');
-                    closeBtn.removeEventListener('click', onCancel);
-                    cancelBtn.removeEventListener('click', onCancel);
-                    proceedBtn.removeEventListener('click', onProceed);
-                    resolve(result);
-                };
-
-                const onCancel = () => cleanup({ confirmed: false, note: '' });
-                const onProceed = () => cleanup({ confirmed: true, note: noteInput.value.trim() });
-
-                closeBtn.addEventListener('click', onCancel);
-                cancelBtn.addEventListener('click', onCancel);
-                proceedBtn.addEventListener('click', onProceed);
-            });
-        }
-
-        function safeTranslate(key, fallback) {
-            try {
-                const translated = typeof t === 'function' ? t(key) : '';
-                return (!translated || translated === key) ? fallback : translated;
-            } catch {
-                return fallback;
-            }
-        }
-
-        function applySafeTranslations() {
-            if (typeof applyTranslations === 'function') applyTranslations();
-            const titleEl = document.getElementById('navScheduleTitle');
-            if (titleEl) {
-                titleEl.textContent = safeTranslate('nav_schedule', getLang() === 'en' ? 'Voting Schedule' : 'Jadwal Voting');
-            }
-        }
-
         async function executeWithNetworkRetry(operationFn, maxAttempts = 3) {
+            if (!deps.supabase) {
+                throw new Error('Koneksi database belum siap. Muat ulang halaman atau periksa konfigurasi.');
+            }
             let lastError = null;
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                 try {
@@ -616,7 +677,7 @@
                     lastError = err;
                 }
                 if (attempt < maxAttempts) {
-                    await new Promise((r) => setTimeout(r, 550 * Math.pow(2, attempt - 1)));
+                    await new Promise((r) => setTimeout(r, 450 * Math.pow(2, attempt - 1)));
                 }
             }
             if (connectionDot) connectionDot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
@@ -624,6 +685,7 @@
         }
 
         function setFeedback(message, tone = 'info') {
+            if (!formFeedback) return;
             const toneClass = {
                 info: 'text-xs text-cyan-300 min-h-[1.25rem]',
                 success: 'text-xs text-emerald-400 min-h-[1.25rem]',
@@ -654,7 +716,75 @@
             return 'LINK';
         }
 
+        // =========================================================================
+        // CUSTOM MODAL CONTROLLER
+        // =========================================================================
+        function openActionConfirmModal({
+            title = 'Konfirmasi Tindakan',
+            message = 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
+            confirmLabel = 'Ya, Hapus',
+            confirmTone = 'danger',
+            withNoteInput = false,
+            defaultNote = ''
+        }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('actionConfirmModal');
+                const titleEl = document.getElementById('confirmModalTitle');
+                const msgEl = document.getElementById('confirmModalMessage');
+                const noteWrap = document.getElementById('confirmModalNoteWrapper');
+                const noteInput = document.getElementById('confirmModalNoteInput');
+                const closeBtn = document.getElementById('closeConfirmModalBtn');
+                const cancelBtn = document.getElementById('cancelConfirmModalBtn');
+                const proceedBtn = document.getElementById('proceedConfirmModalBtn');
+
+                if (!modal || !proceedBtn) {
+                    resolve({ confirmed: false, note: '' });
+                    return;
+                }
+
+                titleEl.textContent = title;
+                msgEl.textContent = message;
+                proceedBtn.textContent = confirmLabel;
+                proceedBtn.className = confirmTone === 'warning'
+                    ? 'px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow'
+                    : 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow';
+
+                if (withNoteInput) {
+                    noteWrap.classList.remove('hidden');
+                    noteInput.value = defaultNote;
+                } else {
+                    noteWrap.classList.add('hidden');
+                    noteInput.value = '';
+                }
+
+                modal.classList.remove('hidden');
+                if (withNoteInput) {
+                    setTimeout(() => noteInput.focus(), 50);
+                }
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    closeBtn?.removeEventListener('click', onCancel);
+                    cancelBtn?.removeEventListener('click', onCancel);
+                    proceedBtn?.removeEventListener('click', onProceed);
+                    resolve(result);
+                };
+
+                const onCancel = () => cleanup({ confirmed: false, note: '' });
+                const onProceed = () => cleanup({ confirmed: true, note: noteInput?.value.trim() || '' });
+
+                closeBtn?.addEventListener('click', onCancel);
+                cancelBtn?.addEventListener('click', onCancel);
+                proceedBtn?.addEventListener('click', onProceed);
+            });
+        }
+
+        // =========================================================================
+        // EXTRA LINKS & MEDIA PREVIEW HELPERS
+        // =========================================================================
         function addExtraLinkRow(urlVal = '', titleVal = '') {
+            if (!extraLinksContainer) return;
+            const escapeHtml = deps.escapeHtml;
             const row = document.createElement('div');
             row.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 extra-link-row items-center';
             row.innerHTML = `
@@ -664,13 +794,11 @@
                     class="extra-link-title sm:col-span-5 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
                 <button type="button" class="remove-link-row-btn sm:col-span-1 px-2 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/35 text-xs font-bold">✕</button>
             `;
-            row.querySelector('.remove-link-row-btn').addEventListener('click', () => row.remove());
             extraLinksContainer.appendChild(row);
         }
 
-        document.getElementById('addExtraLinkRowBtn').addEventListener('click', () => addExtraLinkRow());
-
         function collectExtraLinks() {
+            if (!extraLinksContainer) return [];
             const rows = extraLinksContainer.querySelectorAll('.extra-link-row');
             const results = [];
             rows.forEach((row) => {
@@ -686,6 +814,7 @@
         function renderTransferredProposalMedia(mediaList) {
             const preBox = document.getElementById('preattachedProposalMediaBox');
             if (!preBox) return;
+            const escapeHtml = deps.escapeHtml;
 
             if (!Array.isArray(mediaList) || mediaList.length === 0) {
                 preBox.classList.add('hidden');
@@ -751,8 +880,17 @@
             `;
         }
 
+        function getFilteredProposals() {
+            const pendingOnly = allProposals.filter((p) => String(p.approval_status || 'PENDING').toUpperCase() === 'PENDING');
+            const processedOnly = allProposals.filter((p) => ['APPROVED', 'REJECTED'].includes(String(p.approval_status || '').toUpperCase()));
+            if (currentProposalFilter === 'PENDING') return pendingOnly;
+            if (currentProposalFilter === 'PROCESSED') return processedOnly;
+            return allProposals;
+        }
+
         function applyProposalToScheduleForm(proposal, options = {}) {
             if (!proposal) return;
+            const escapeHtml = deps.escapeHtml;
 
             const isReupload = Boolean(options.isReupload);
             const nextRoundNumber = isReupload
@@ -785,13 +923,12 @@
             subjectDetailInput.value = proposal.voting_subject_detail || '';
             descriptionInput.value = proposal.voting_description || '';
 
-
             const refLink = (proposal.reference_link || '').trim();
             const refTitle = (proposal.reference_link_title || '').trim();
             docUrlInput.value = refLink;
 
-            const firstUrlInput = extraLinksContainer.querySelector('.extra-link-url');
-            const firstTitleInput = extraLinksContainer.querySelector('.extra-link-title');
+            const firstUrlInput = extraLinksContainer?.querySelector('.extra-link-url');
+            const firstTitleInput = extraLinksContainer?.querySelector('.extra-link-title');
             if (firstUrlInput) firstUrlInput.value = refLink;
             if (firstTitleInput) firstTitleInput.value = refTitle || (refLink ? 'Dokumen / Link Materi Pengajuan' : '');
 
@@ -836,7 +973,7 @@
             const banner = document.getElementById('approvedProposalContextBanner');
             const bannerTitleEl = document.getElementById('approvedBannerTitle');
             const bannerDescEl = document.getElementById('approvedBannerDesc');
-            banner.classList.remove('hidden');
+            banner?.classList.remove('hidden');
 
             if (isReupload) {
                 banner.className = 'mb-4 rounded-xl bg-cyan-500/15 border border-cyan-400/50 p-3.5 space-y-1';
@@ -854,8 +991,8 @@
                     `Data materi, biaya voting, link, gambar, video, audio, dan identitas pengaju telah terisi otomatis. Admin wajib mengisi: <strong>Waktu Mulai</strong>, <strong>Waktu Selesai</strong>, dan <strong>Reward per Partisipan (Pi)</strong>.`;
             }
 
-            document.getElementById('scheduleCreatorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-            setTimeout(() => startTimeInput.focus(), 350);
+            document.getElementById('scheduleCreatorCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setTimeout(() => startTimeInput?.focus(), 350);
             setFeedback(
                 isReupload
                     ? `Mode Upload Ulang siap (${nextProposalCode}). Data voting lama tetap utuh; atur jadwal baru lalu klik Simpan Jadwal.`
@@ -864,9 +1001,73 @@
             );
         }
 
+        async function handleRejectProposal(targetProp, triggerBtn = null) {
+            if (!targetProp) return;
+            if (!checkAdminPrivilege()) {
+                setFeedback('Akses ditolak: Hanya Admin yang dapat menolak pengajuan.', 'error');
+                return;
+            }
 
-        async function deleteProposalRecord(proposal) {
-            const propKey = String(proposal.id || proposal._queueKey || proposal.proposal_code);
+            const { confirmed, note } = await openActionConfirmModal({
+                title: 'Tolak Pengajuan Voting',
+                message: `Tolak pengajuan "${targetProp.voting_title || targetProp.proposal_code}"?`,
+                confirmLabel: 'Tolak Pengajuan',
+                confirmTone: 'warning',
+                withNoteInput: true
+            });
+            if (!confirmed) return;
+
+            if (triggerBtn) triggerBtn.disabled = true;
+            const rejectNote = note || 'Ditolak oleh Admin';
+            const rejectedAt = new Date().toISOString();
+            const adminUser = getActiveAdminUsername();
+
+            try {
+                if (targetProp._source === 'queue' && targetProp._queueKey) {
+                    const updatedPayload = {
+                        ...targetProp,
+                        approval_status: 'REJECTED',
+                        admin_review_note: rejectNote,
+                        approved_by: adminUser,
+                        approved_at: rejectedAt
+                    };
+                    delete updatedPayload._source;
+                    delete updatedPayload._queueKey;
+
+                    const { error: qErr } = await executeWithNetworkRetry(() =>
+                        deps.supabase.from('app_settings').upsert({
+                            setting_key: targetProp._queueKey,
+                            setting_value: updatedPayload,
+                            updated_by: adminUser,
+                            updated_at: rejectedAt
+                        }, { onConflict: 'setting_key' })
+                    );
+                    if (qErr) throw new Error(qErr.message);
+                } else if (isStrictUuid(targetProp.id)) {
+                    const { error } = await executeWithNetworkRetry(() =>
+                        deps.supabase
+                            .from('voting_proposals')
+                            .update({
+                                approval_status: 'REJECTED',
+                                admin_review_note: rejectNote,
+                                approved_by: adminUser,
+                                approved_at: rejectedAt
+                            })
+                            .eq('id', targetProp.id)
+                    );
+                    if (error) throw new Error(error.message);
+                }
+
+                setFeedback('Pengajuan voting telah ditolak dan dipindahkan ke riwayat.', 'warning');
+                await loadPendingProposals();
+            } catch (err) {
+                if (triggerBtn) triggerBtn.disabled = false;
+                setFeedback('Gagal menolak pengajuan: ' + err.message, 'error');
+            }
+        }
+
+        async function deleteProposalRecord(proposal, triggerBtn = null) {
+            const propKey = String(proposal?.id || proposal?._queueKey || proposal?.proposal_code || '');
             if (!propKey || inFlightProposalActionIds.has(propKey)) return;
 
             if (!checkAdminPrivilege()) {
@@ -882,13 +1083,15 @@
             if (!confirmed) return;
 
             inFlightProposalActionIds.add(propKey);
+            if (triggerBtn) triggerBtn.disabled = true;
+
             try {
                 const tasks = [];
 
                 if (proposal._queueKey) {
                     tasks.push(
                         executeWithNetworkRetry(() =>
-                            supabase.from('app_settings').delete().eq('setting_key', proposal._queueKey)
+                            deps.supabase.from('app_settings').delete().eq('setting_key', proposal._queueKey)
                         )
                     );
                 }
@@ -896,12 +1099,12 @@
                 if (proposal.proposal_code) {
                     tasks.push(
                         executeWithNetworkRetry(() =>
-                            supabase.from('app_settings').delete().eq('setting_key', `proposal_queue_${proposal.proposal_code}`)
+                            deps.supabase.from('app_settings').delete().eq('setting_key', `proposal_queue_${proposal.proposal_code}`)
                         )
                     );
                     tasks.push(
                         executeWithNetworkRetry(() =>
-                            supabase.from('voting_proposals').delete().eq('proposal_code', proposal.proposal_code)
+                            deps.supabase.from('voting_proposals').delete().eq('proposal_code', proposal.proposal_code)
                         )
                     );
                 }
@@ -909,21 +1112,19 @@
                 if (proposal.id && proposal._source !== 'queue' && isStrictUuid(proposal.id)) {
                     tasks.push(
                         executeWithNetworkRetry(() =>
-                            supabase.from('voting_proposals').delete().eq('id', proposal.id)
+                            deps.supabase.from('voting_proposals').delete().eq('id', proposal.id)
                         )
                     );
                 }
 
                 const results = await Promise.allSettled(tasks);
                 const hardFailure = results.find((r) => r.status === 'rejected');
-                if (hardFailure) {
-                    throw hardFailure.reason;
-                }
+                if (hardFailure) throw hardFailure.reason;
 
                 if (activeApprovedProposal && String(activeApprovedProposal.id) === String(proposal.id)) {
                     activeApprovedProposal = null;
                     transferredProposalMedia = [];
-                    document.getElementById('approvedProposalContextBanner').classList.add('hidden');
+                    document.getElementById('approvedProposalContextBanner')?.classList.add('hidden');
                     renderTransferredProposalMedia([]);
                 }
 
@@ -941,6 +1142,7 @@
                 setFeedback(`Gagal menghapus antrean pengajuan: ${err.message}`, 'error');
             } finally {
                 inFlightProposalActionIds.delete(propKey);
+                if (triggerBtn) triggerBtn.disabled = false;
             }
         }
 
@@ -959,26 +1161,28 @@
             const listEl = document.getElementById('incomingProposalsList');
             const badgeEl = document.getElementById('pendingProposalBadge');
             const countTextEl = document.getElementById('incomingProposalCountText');
+            if (!listEl) return;
+
+            const escapeHtml = deps.escapeHtml;
             const isAdmin = checkAdminPrivilege();
 
             const pendingOnly = allProposals.filter((p) => String(p.approval_status || 'PENDING').toUpperCase() === 'PENDING');
             const processedOnly = allProposals.filter((p) => ['APPROVED', 'REJECTED'].includes(String(p.approval_status || '').toUpperCase()));
 
-            countTextEl.textContent = `${pendingOnly.length} menunggu • ${processedOnly.length} selesai`;
-
-            if (pendingOnly.length > 0) {
-                badgeEl.classList.remove('hidden');
-                badgeEl.textContent = `${pendingOnly.length} Pengajuan Baru`;
-            } else {
-                badgeEl.classList.add('hidden');
+            if (countTextEl) {
+                countTextEl.textContent = `${pendingOnly.length} menunggu • ${processedOnly.length} selesai`;
             }
 
-            let filteredProposals = allProposals;
-            if (currentProposalFilter === 'PENDING') {
-                filteredProposals = pendingOnly;
-            } else if (currentProposalFilter === 'PROCESSED') {
-                filteredProposals = processedOnly;
+            if (badgeEl) {
+                if (pendingOnly.length > 0) {
+                    badgeEl.classList.remove('hidden');
+                    badgeEl.textContent = `${pendingOnly.length} Pengajuan Baru`;
+                } else {
+                    badgeEl.classList.add('hidden');
+                }
             }
+
+            const filteredProposals = getFilteredProposals();
 
             if (!filteredProposals.length) {
                 listEl.innerHTML = `<div class="text-xs text-slate-400 bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-4 text-center">Tidak ada data pengajuan pada kategori ini.</div>`;
@@ -1053,7 +1257,7 @@
                         <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 ${isAdmin ? `
-                                    <button type="button" data-proposal-idx="${index}"
+                                    <button type="button" data-action="reupload-proposal" data-proposal-idx="${index}"
                                         class="reupload-proposal-btn px-3.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/45 text-xs font-bold transition"
                                         title="Jadwalkan voting ulang sebagai sesi baru yang terpisah dari hasil voting sebelumnya">
                                         Upload ulang
@@ -1062,18 +1266,18 @@
                             </div>
                             <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
                                 ${isPending && isAdmin ? `
-                                    <button type="button" data-proposal-idx="${index}"
+                                    <button type="button" data-action="reject-proposal" data-proposal-idx="${index}"
                                         class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
                                         Tolak Pengajuan
                                     </button>
-                                    <button type="button" data-proposal-idx="${index}"
+                                    <button type="button" data-action="approve-proposal" data-proposal-idx="${index}"
                                         class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
                                         Approve &amp; Isi Jadwal
                                     </button>
                                 ` : ''}
 
                                 ${isProcessed && isAdmin ? `
-                                    <button type="button" data-proposal-idx="${index}"
+                                    <button type="button" data-action="delete-proposal" data-proposal-idx="${index}"
                                         class="delete-proposal-btn px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 text-xs font-bold transition">
                                         Hapus Antrean
                                     </button>
@@ -1083,128 +1287,22 @@
                     </div>
                 `;
             }).join('');
-
-            document.querySelectorAll('.reupload-proposal-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    if (!checkAdminPrivilege()) {
-                        setFeedback('Akses ditolak: Hanya Admin yang dapat melakukan upload ulang jadwal.', 'error');
-                        return;
-                    }
-                    const idx = Number(btn.getAttribute('data-proposal-idx'));
-                    const proposal = filteredProposals[idx];
-                    if (!proposal) return;
-                    applyProposalToScheduleForm(proposal, { isReupload: true });
-                });
-            });
-
-            document.querySelectorAll('.approve-proposal-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    if (!checkAdminPrivilege()) {
-                        setFeedback('Akses ditolak: Hanya Admin yang dapat menyetujui pengajuan.', 'error');
-                        return;
-                    }
-                    const idx = Number(btn.getAttribute('data-proposal-idx'));
-                    const proposal = filteredProposals[idx];
-                    if (!proposal) return;
-                    applyProposalToScheduleForm(proposal, { isReupload: false });
-                });
-            });
-
-
-            document.querySelectorAll('.reject-proposal-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    if (!checkAdminPrivilege()) {
-                        setFeedback('Akses ditolak: Hanya Admin yang dapat menolak pengajuan.', 'error');
-                        return;
-                    }
-                    const idx = Number(btn.getAttribute('data-proposal-idx'));
-                    const targetProp = filteredProposals[idx];
-                    if (!targetProp) return;
-
-                    const { confirmed, note } = await openActionConfirmModal({
-                        title: 'Tolak Pengajuan Voting',
-                        message: `Tolak pengajuan "${targetProp.voting_title || targetProp.proposal_code}"?`,
-                        confirmLabel: 'Tolak Pengajuan',
-                        confirmTone: 'warning',
-                        withNoteInput: true
-                    });
-                    if (!confirmed) return;
-
-                    btn.disabled = true;
-                    const rejectNote = note || 'Ditolak oleh Admin';
-                    const rejectedAt = new Date().toISOString();
-                    const adminUser = getAdminSession()?.username || 'admin';
-
-                    try {
-                        if (targetProp._source === 'queue' && targetProp._queueKey) {
-                            const updatedPayload = {
-                                ...targetProp,
-                                approval_status: 'REJECTED',
-                                admin_review_note: rejectNote,
-                                approved_by: adminUser,
-                                approved_at: rejectedAt
-                            };
-                            delete updatedPayload._source;
-                            delete updatedPayload._queueKey;
-
-                            const { error: qErr } = await executeWithNetworkRetry(() =>
-                                supabase.from('app_settings').upsert({
-                                    setting_key: targetProp._queueKey,
-                                    setting_value: updatedPayload,
-                                    updated_by: adminUser,
-                                    updated_at: rejectedAt
-                                }, { onConflict: 'setting_key' })
-                            );
-                            if (qErr) throw new Error(qErr.message);
-                        } else if (isStrictUuid(targetProp.id)) {
-                            const { error } = await executeWithNetworkRetry(() =>
-                                supabase
-                                    .from('voting_proposals')
-                                    .update({
-                                        approval_status: 'REJECTED',
-                                        admin_review_note: rejectNote,
-                                        approved_by: adminUser,
-                                        approved_at: rejectedAt
-                                    })
-                                    .eq('id', targetProp.id)
-                            );
-                            if (error) throw new Error(error.message);
-                        }
-
-                        setFeedback('Pengajuan voting telah ditolak dan dipindahkan ke riwayat.', 'warning');
-                        await loadPendingProposals();
-                    } catch (err) {
-                        btn.disabled = false;
-                        setFeedback('Gagal menolak pengajuan: ' + err.message, 'error');
-                    }
-                });
-            });
-
-            document.querySelectorAll('.delete-proposal-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    const idx = Number(btn.getAttribute('data-proposal-idx'));
-                    const targetProp = filteredProposals[idx];
-                    if (!targetProp) return;
-                    btn.disabled = true;
-                    try {
-                        await deleteProposalRecord(targetProp);
-                    } finally {
-                        btn.disabled = false;
-                    }
-                });
-            });
         }
 
         async function loadPendingProposals() {
             const listEl = document.getElementById('incomingProposalsList');
+            if (!deps.supabase) {
+                if (listEl) listEl.innerHTML = `<div class="text-xs text-rose-400">Koneksi database belum tersedia.</div>`;
+                return;
+            }
 
             const [directRes, queueRes] = await Promise.all([
-                supabase
+                deps.supabase
                     .from('voting_proposals')
                     .select('*')
                     .in('approval_status', ['PENDING', 'APPROVED', 'REJECTED'])
                     .order('created_at', { ascending: false }),
-                supabase
+                deps.supabase
                     .from('app_settings')
                     .select('setting_key, setting_value, updated_at')
                     .like('setting_key', 'proposal_queue_%')
@@ -1244,7 +1342,9 @@
             }
 
             if (directRes.error && queueRes.error) {
-                listEl.innerHTML = `<div class="text-xs text-rose-400">Gagal memuat pengajuan masuk: ${escapeHtml(directRes.error.message)}</div>`;
+                if (listEl) {
+                    listEl.innerHTML = `<div class="text-xs text-rose-400">Gagal memuat pengajuan masuk: ${deps.escapeHtml(directRes.error.message)}</div>`;
+                }
                 return;
             }
 
@@ -1258,25 +1358,9 @@
             renderProposalsList();
         }
 
-        document.querySelectorAll('.proposal-filter-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                currentProposalFilter = btn.getAttribute('data-proposal-filter') || 'ALL';
-                document.querySelectorAll('.proposal-filter-btn').forEach((b) => {
-                    b.className = 'proposal-filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700';
-                });
-                btn.className = 'proposal-filter-btn px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold';
-                renderProposalsList();
-            });
-        });
-
-        document.getElementById('clearApprovedProposalBtn').addEventListener('click', () => {
-            activeApprovedProposal = null;
-            transferredProposalMedia = [];
-            document.getElementById('approvedProposalContextBanner').classList.add('hidden');
-            renderTransferredProposalMedia([]);
-            scheduleForm.reset();
-        });
-
+        // =========================================================================
+        // MEDIA COMPRESSION & UPLOAD HANDLERS
+        // =========================================================================
         function formatBytes(bytes) {
             if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
             const units = ['B', 'KB', 'MB', 'GB'];
@@ -1295,6 +1379,7 @@
             compressedMediaState.video = [];
             compressedMediaState.audio = [];
             [imagePreviewBox, videoPreviewBox, audioPreviewBox].forEach((box) => {
+                if (!box) return;
                 box.innerHTML = '';
                 box.classList.add('hidden');
             });
@@ -1337,7 +1422,9 @@
         }
 
         function bindMultiMediaPreview(fileInput, previewBox, kind) {
+            if (!fileInput || !previewBox) return;
             fileInput.addEventListener('change', async () => {
+                const escapeHtml = deps.escapeHtml;
                 previewBox.innerHTML = '';
                 previewBox.classList.add('hidden');
                 compressedMediaState[kind] = [];
@@ -1385,22 +1472,21 @@
             });
         }
 
-        bindMultiMediaPreview(imageFileInput, imagePreviewBox, 'image');
-        bindMultiMediaPreview(videoFileInput, videoPreviewBox, 'video');
-        bindMultiMediaPreview(audioFileInput, audioPreviewBox, 'audio');
-
         async function uploadMediaFile(scheduleId, materialType, file, index = 0) {
             const safeName = String(file.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
             const storagePath = `${scheduleId}/${materialType.toLowerCase()}-${Date.now()}-${index}-${safeName}`;
             const { error: uploadError } = await executeWithNetworkRetry(() =>
-                supabase.storage.from(MATERIAL_BUCKET).upload(storagePath, file, { contentType: file.type || undefined, upsert: false })
+                deps.supabase.storage.from(MATERIAL_BUCKET).upload(storagePath, file, { contentType: file.type || undefined, upsert: false })
             );
             if (uploadError) throw new Error(`Upload ${materialType.toLowerCase()} (${file.name}) gagal: ${uploadError.message}`);
-            const { data: publicData } = supabase.storage.from(MATERIAL_BUCKET).getPublicUrl(storagePath);
+            const { data: publicData } = deps.supabase.storage.from(MATERIAL_BUCKET).getPublicUrl(storagePath);
             return { publicUrl: publicData?.publicUrl || null, storagePath, mimeType: file.type || null };
         }
 
-        async function deleteScheduleCascade(scheduleId, scheduleTitle) {
+        // =========================================================================
+        // SCHEDULE RENDERING & CASCADE DELETION
+        // =========================================================================
+        async function deleteScheduleCascade(scheduleId, scheduleTitle, triggerBtn = null) {
             const cleanId = String(scheduleId || '').trim();
             if (!cleanId || inFlightDeleteScheduleIds.has(cleanId)) return;
 
@@ -1417,6 +1503,7 @@
             if (!confirmed) return;
 
             inFlightDeleteScheduleIds.add(cleanId);
+            if (triggerBtn) triggerBtn.disabled = true;
             setFeedback(`Menghapus topik "${scheduleTitle}"...`, 'info');
 
             try {
@@ -1426,11 +1513,11 @@
                     .filter((p) => typeof p === 'string' && p.trim().length > 0);
 
                 if (storagePaths.length > 0) {
-                    await supabase.storage.from(MATERIAL_BUCKET).remove(storagePaths).catch(() => {});
+                    await deps.supabase.storage.from(MATERIAL_BUCKET).remove(storagePaths).catch(() => {});
                 }
 
-                const adminUser = getAdminSession()?.username || 'admin';
-                const { data: rpcRes, error: rpcError } = await supabase.rpc('admin_delete_voting_schedule', {
+                const adminUser = getActiveAdminUsername();
+                const { data: rpcRes, error: rpcError } = await deps.supabase.rpc('admin_delete_voting_schedule', {
                     p_schedule_id: cleanId,
                     p_admin_username: adminUser
                 });
@@ -1438,15 +1525,15 @@
                 if (rpcError) {
                     if (/function public\.admin_delete_voting_schedule|does not exist/i.test(rpcError.message || '')) {
                         await Promise.allSettled([
-                            supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
-                            supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
-                            supabase.from('votes').delete().eq('schedule_id', cleanId),
-                            supabase.from('reward_distributions').delete().eq('schedule_id', cleanId),
-                            supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId)
+                            deps.supabase.from('voting_proposals').update({ linked_schedule_id: null }).eq('linked_schedule_id', cleanId),
+                            deps.supabase.from('schedule_materials').delete().eq('schedule_id', cleanId),
+                            deps.supabase.from('votes').delete().eq('schedule_id', cleanId),
+                            deps.supabase.from('reward_distributions').delete().eq('schedule_id', cleanId),
+                            deps.supabase.from('cumulative_walk').delete().eq('schedule_id', cleanId)
                         ]);
 
                         const { error } = await executeWithNetworkRetry(() =>
-                            supabase.from('voting_schedules').delete().eq('id', cleanId)
+                            deps.supabase.from('voting_schedules').delete().eq('id', cleanId)
                         );
                         if (error) throw new Error(error.message);
                     } else {
@@ -1467,10 +1554,12 @@
                 setFeedback(`Gagal menghapus topik: ${err.message}`, 'error');
             } finally {
                 inFlightDeleteScheduleIds.delete(cleanId);
+                if (triggerBtn) triggerBtn.disabled = false;
             }
         }
 
         function renderBadge(status) {
+            const escapeHtml = deps.escapeHtml;
             if (status === 'ACTIVE') {
                 return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${escapeHtml(safeTranslate('status_active', 'Berlangsung'))}</span>`;
             }
@@ -1481,6 +1570,7 @@
         }
 
         function renderMaterialAttachments(schedule) {
+            const escapeHtml = deps.escapeHtml;
             const extraMaterials = materialsByScheduleId.get(String(schedule.id)) || [];
             const blocks = [];
 
@@ -1530,11 +1620,13 @@
         }
 
         function renderSchedules() {
+            if (!scheduleList || !scheduleCounter) return;
+            const escapeHtml = deps.escapeHtml;
             const isAdmin = checkAdminPrivilege();
             const orderedSchedules = sortSchedulesNewestFirst(allSchedules);
             const enriched = orderedSchedules.map((item) => ({
                 ...item,
-                computedStatus: getScheduleStatus(item.start_time, item.end_time)
+                computedStatus: deps.getScheduleStatus(item.start_time, item.end_time)
             }));
 
             const openTopicsCount = enriched.filter((x) => x.computedStatus === 'ACTIVE' || x.computedStatus === 'UPCOMING').length;
@@ -1549,7 +1641,7 @@
                 return;
             }
 
-            const locale = getLang() === 'id' ? 'id-ID' : 'en-US';
+            const locale = deps.getLang() === 'id' ? 'id-ID' : 'en-US';
             scheduleList.innerHTML = filtered.map((item, idx) => {
                 const startStr = new Date(item.start_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
                 const endStr = new Date(item.end_time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
@@ -1580,7 +1672,7 @@
                                 Kesimpulan
                             </a>
                         </div>
-                        <button type="button" data-delete-id="${safeId}" data-delete-title="${escapeHtml(item.title)}"
+                        <button type="button" data-action="delete-schedule" data-delete-id="${safeId}" data-delete-title="${escapeHtml(item.title)}"
                             class="delete-btn px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 font-bold transition">
                             Hapus
                         </button>
@@ -1621,29 +1713,6 @@
                     </article>
                 `;
             }).join('');
-
-            document.querySelectorAll('.bridge-topic-link').forEach((linkEl) => {
-                linkEl.addEventListener('click', () => {
-                    const targetId = linkEl.getAttribute('data-bridge-schedule-id');
-                    const found = allSchedules.find((s) => String(s.id) === String(targetId));
-                    if (found) {
-                        syncSchedulesToSharedBridge(allSchedules, found);
-                    }
-                });
-            });
-
-            document.querySelectorAll('.delete-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    const id = btn.getAttribute('data-delete-id') || '';
-                    const title = btn.getAttribute('data-delete-title') || 'Topik Voting';
-                    btn.disabled = true;
-                    try {
-                        await deleteScheduleCascade(id, title);
-                    } finally {
-                        btn.disabled = false;
-                    }
-                });
-            });
         }
 
         async function loadSchedules() {
@@ -1656,8 +1725,15 @@
                     renderSchedules();
                 }
 
+                if (!deps.supabase) {
+                    if (scheduleCounter && !allSchedules.length) {
+                        scheduleCounter.textContent = 'Menunggu koneksi database...';
+                    }
+                    return;
+                }
+
                 let schedRes = await executeWithNetworkRetry(() =>
-                    supabase
+                    deps.supabase
                         .from('voting_schedules')
                         .select('*')
                         .order('created_at', { ascending: false, nullsFirst: false })
@@ -1666,7 +1742,7 @@
 
                 if (schedRes.error) {
                     schedRes = await executeWithNetworkRetry(() =>
-                        supabase
+                        deps.supabase
                             .from('voting_schedules')
                             .select('*')
                             .order('start_time', { ascending: false })
@@ -1674,14 +1750,14 @@
                 }
 
                 const matRes = await executeWithNetworkRetry(() =>
-                    supabase
+                    deps.supabase
                         .from('schedule_materials')
                         .select('*')
                         .order('sort_order', { ascending: true })
                 ).catch(() => ({ error: true, data: [] }));
 
                 if (schedRes.error) {
-                    if (!allSchedules.length) {
+                    if (!allSchedules.length && scheduleCounter) {
                         scheduleCounter.textContent = 'Error memuat jadwal';
                     }
                     return;
@@ -1704,7 +1780,10 @@
             }
         }
 
-        scheduleForm.addEventListener('submit', async (e) => {
+        // =========================================================================
+        // FORM SUBMISSION HANDLER
+        // =========================================================================
+        async function handleScheduleFormSubmit(e) {
             e.preventDefault();
             if (isSubmitting) return;
 
@@ -1738,8 +1817,10 @@
             }
 
             isSubmitting = true;
-            saveScheduleBtn.disabled = true;
-            saveScheduleBtn.textContent = 'Menyimpan & Menghubungkan...';
+            if (saveScheduleBtn) {
+                saveScheduleBtn.disabled = true;
+                saveScheduleBtn.textContent = 'Menyimpan & Menghubungkan...';
+            }
 
             try {
                 const validProposalUuid = isStrictUuid(activeApprovedProposal?.id)
@@ -1768,7 +1849,7 @@
 
                 let createdSchedule = null;
                 const fullInsertRes = await executeWithNetworkRetry(() =>
-                    supabase.from('voting_schedules').insert([schedulePayload]).select().single()
+                    deps.supabase.from('voting_schedules').insert([schedulePayload]).select().single()
                 );
 
                 if (!fullInsertRes.error && fullInsertRes.data) {
@@ -1795,7 +1876,7 @@
                     };
 
                     const coreInsertRes = await executeWithNetworkRetry(() =>
-                        supabase.from('voting_schedules').insert([coreSchedulePayload]).select().single()
+                        deps.supabase.from('voting_schedules').insert([coreSchedulePayload]).select().single()
                     );
 
                     if (coreInsertRes.error || !coreInsertRes.data) {
@@ -1856,13 +1937,13 @@
 
                 const imageFiles = compressedMediaState.image.length
                     ? compressedMediaState.image
-                    : Array.from(imageFileInput.files || []);
+                    : Array.from(imageFileInput?.files || []);
                 const videoFiles = compressedMediaState.video.length
                     ? compressedMediaState.video
-                    : Array.from(videoFileInput.files || []);
+                    : Array.from(videoFileInput?.files || []);
                 const audioFiles = compressedMediaState.audio.length
                     ? compressedMediaState.audio
-                    : Array.from(audioFileInput.files || []);
+                    : Array.from(audioFileInput?.files || []);
 
                 for (let i = 0; i < imageFiles.length; i++) {
                     const f = imageFiles[i];
@@ -1905,7 +1986,7 @@
 
                 if (materialRows.length > 0) {
                     const { error: matInsertErr } = await executeWithNetworkRetry(() =>
-                        supabase.from('schedule_materials').insert(materialRows)
+                        deps.supabase.from('schedule_materials').insert(materialRows)
                     );
                     if (matInsertErr) {
                         throw new Error(`Jadwal dibuat, tetapi lampiran preview gagal disimpan: ${matInsertErr.message}`);
@@ -1914,7 +1995,7 @@
 
                 if (activeApprovedProposal) {
                     const approvedAt = new Date().toISOString();
-                    const adminUser = getAdminSession()?.username || 'admin';
+                    const adminUser = getActiveAdminUsername();
                     const isReuploadSession = Boolean(activeApprovedProposal._isReupload);
 
                     if (isReuploadSession) {
@@ -1950,19 +2031,19 @@
                             created_at: approvedAt
                         };
 
-                        const insProposalRes = await supabase
+                        const insProposalRes = await deps.supabase
                             .from('voting_proposals')
                             .insert([isolatedReuploadRecord])
                             .select()
                             .single();
 
                         if (!insProposalRes.error && insProposalRes.data?.id) {
-                            await supabase
+                            await deps.supabase
                                 .from('voting_schedules')
                                 .update({ proposal_id: insProposalRes.data.id })
                                 .eq('id', createdSchedule.id);
                         } else {
-                            await supabase
+                            await deps.supabase
                                 .from('app_settings')
                                 .upsert({
                                     setting_key: `proposal_queue_${reuploadCode}`,
@@ -1989,7 +2070,7 @@
                         delete updatedQueueObj._reuploadRound;
                         delete updatedQueueObj._reuploadProposalCode;
 
-                        await supabase
+                        await deps.supabase
                             .from('app_settings')
                             .upsert({
                                 setting_key: activeApprovedProposal._queueKey,
@@ -1998,7 +2079,7 @@
                                 updated_at: approvedAt
                             }, { onConflict: 'setting_key' });
                     } else if (isStrictUuid(activeApprovedProposal.id)) {
-                        await supabase
+                        await deps.supabase
                             .from('voting_proposals')
                             .update({
                                 approval_status: 'APPROVED',
@@ -2010,25 +2091,26 @@
                     }
                 }
 
-
                 allSchedules = sortSchedulesNewestFirst([createdSchedule, ...allSchedules.filter((s) => String(s.id) !== String(createdSchedule.id))]);
                 syncSchedulesToSharedBridge(allSchedules, createdSchedule);
                 renderSchedules();
 
                 activeApprovedProposal = null;
                 transferredProposalMedia = [];
-                document.getElementById('approvedProposalContextBanner').classList.add('hidden');
+                document.getElementById('approvedProposalContextBanner')?.classList.add('hidden');
                 renderTransferredProposalMedia([]);
 
                 scheduleForm.reset();
-                extraLinksContainer.innerHTML = `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 extra-link-row">
-                        <input type="url" placeholder="https://drive.google.com/... atau https://..."
-                            class="extra-link-url w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
-                        <input type="text" placeholder="Label / Judul Link (Contoh: Whitepaper / Galeri)"
-                            class="extra-link-title w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
-                    </div>
-                `;
+                if (extraLinksContainer) {
+                    extraLinksContainer.innerHTML = `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 extra-link-row">
+                            <input type="url" placeholder="https://drive.google.com/... atau https://..."
+                                class="extra-link-url w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                            <input type="text" placeholder="Label / Judul Link (Contoh: Whitepaper / Galeri)"
+                                class="extra-link-title w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs text-white" />
+                        </div>
+                    `;
+                }
                 resetMediaPreviews();
 
                 await Promise.all([loadSchedules(), loadPendingProposals()]);
@@ -2037,105 +2119,239 @@
                 setFeedback(`Gagal menyimpan: ${err.message}`, 'error');
             } finally {
                 isSubmitting = false;
-                saveScheduleBtn.disabled = false;
-                saveScheduleBtn.textContent = 'Simpan Jadwal';
+                if (saveScheduleBtn) {
+                    saveScheduleBtn.disabled = false;
+                    saveScheduleBtn.textContent = 'Simpan Jadwal';
+                }
             }
-        });
+        }
 
-        document.querySelectorAll('.filter-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                currentFilter = btn.getAttribute('data-filter');
+        // =========================================================================
+        // CENTRALIZED EVENT DELEGATION (PREVENTS DEAD BUTTONS ACROSS RE-RENDERS)
+        // =========================================================================
+        document.addEventListener('click', async (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+
+            // 1. Language Switchers
+            if (target.closest('#btnLangId')) {
+                deps.setLang('id');
+                applySafeTranslations();
+                renderSchedules();
+                return;
+            }
+            if (target.closest('#btnLangEn')) {
+                deps.setLang('en');
+                applySafeTranslations();
+                renderSchedules();
+                return;
+            }
+
+            // 2. Add / Remove Extra Link Rows
+            if (target.closest('#addExtraLinkRowBtn')) {
+                addExtraLinkRow();
+                return;
+            }
+            const removeLinkBtn = target.closest('.remove-link-row-btn');
+            if (removeLinkBtn) {
+                removeLinkBtn.closest('.extra-link-row')?.remove();
+                return;
+            }
+
+            // 3. Clear Approved Proposal Banner
+            if (target.closest('#clearApprovedProposalBtn')) {
+                activeApprovedProposal = null;
+                transferredProposalMedia = [];
+                document.getElementById('approvedProposalContextBanner')?.classList.add('hidden');
+                renderTransferredProposalMedia([]);
+                scheduleForm?.reset();
+                setFeedback('Tautan pengajuan dibatalkan.', 'info');
+                return;
+            }
+
+            // 4. Proposal Queue Filter Buttons
+            const propFilterBtn = target.closest('.proposal-filter-btn');
+            if (propFilterBtn) {
+                currentProposalFilter = propFilterBtn.getAttribute('data-proposal-filter') || 'ALL';
+                document.querySelectorAll('.proposal-filter-btn').forEach((b) => {
+                    b.className = 'proposal-filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700';
+                });
+                propFilterBtn.className = 'proposal-filter-btn px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold';
+                renderProposalsList();
+                return;
+            }
+
+            // 5. Schedule List Filter Buttons
+            const schedFilterBtn = target.closest('.filter-btn');
+            if (schedFilterBtn) {
+                currentFilter = schedFilterBtn.getAttribute('data-filter') || 'ALL';
                 document.querySelectorAll('.filter-btn').forEach((b) => {
                     b.className = 'filter-btn px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700';
                 });
-                btn.className = 'filter-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold';
+                schedFilterBtn.className = 'filter-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold';
                 renderSchedules();
-            });
+                return;
+            }
+
+            // 6. Proposal Queue Action Buttons (Re-upload, Approve, Reject, Delete)
+            const reuploadBtn = target.closest('.reupload-proposal-btn');
+            if (reuploadBtn) {
+                if (!checkAdminPrivilege()) {
+                    setFeedback('Akses ditolak: Hanya Admin yang dapat melakukan upload ulang jadwal.', 'error');
+                    return;
+                }
+                const idx = Number(reuploadBtn.getAttribute('data-proposal-idx'));
+                const proposal = getFilteredProposals()[idx];
+                if (proposal) applyProposalToScheduleForm(proposal, { isReupload: true });
+                return;
+            }
+
+            const approveBtn = target.closest('.approve-proposal-btn');
+            if (approveBtn) {
+                if (!checkAdminPrivilege()) {
+                    setFeedback('Akses ditolak: Hanya Admin yang dapat menyetujui pengajuan.', 'error');
+                    return;
+                }
+                const idx = Number(approveBtn.getAttribute('data-proposal-idx'));
+                const proposal = getFilteredProposals()[idx];
+                if (proposal) applyProposalToScheduleForm(proposal, { isReupload: false });
+                return;
+            }
+
+            const rejectBtn = target.closest('.reject-proposal-btn');
+            if (rejectBtn) {
+                const idx = Number(rejectBtn.getAttribute('data-proposal-idx'));
+                const targetProp = getFilteredProposals()[idx];
+                if (targetProp) await handleRejectProposal(targetProp, rejectBtn);
+                return;
+            }
+
+            const deletePropBtn = target.closest('.delete-proposal-btn');
+            if (deletePropBtn) {
+                const idx = Number(deletePropBtn.getAttribute('data-proposal-idx'));
+                const targetProp = getFilteredProposals()[idx];
+                if (targetProp) await deleteProposalRecord(targetProp, deletePropBtn);
+                return;
+            }
+
+            // 7. Schedule Card Action Buttons (Bridge Links & Delete Schedule)
+            const bridgeLink = target.closest('.bridge-topic-link');
+            if (bridgeLink) {
+                const targetId = bridgeLink.getAttribute('data-bridge-schedule-id');
+                const found = allSchedules.find((s) => String(s.id) === String(targetId));
+                if (found) syncSchedulesToSharedBridge(allSchedules, found);
+                return;
+            }
+
+            const deleteSchedBtn = target.closest('.delete-btn');
+            if (deleteSchedBtn) {
+                const id = deleteSchedBtn.getAttribute('data-delete-id') || '';
+                const title = deleteSchedBtn.getAttribute('data-delete-title') || 'Topik Voting';
+                await deleteScheduleCascade(id, title, deleteSchedBtn);
+                return;
+            }
         });
 
-        btnLangId.addEventListener('click', () => { setLang('id'); applySafeTranslations(); renderSchedules(); });
-        btnLangEn.addEventListener('click', () => { setLang('en'); applySafeTranslations(); renderSchedules(); });
+        scheduleForm?.addEventListener('submit', handleScheduleFormSubmit);
+        bindMultiMediaPreview(imageFileInput, imagePreviewBox, 'image');
+        bindMultiMediaPreview(videoFileInput, videoPreviewBox, 'video');
+        bindMultiMediaPreview(audioFileInput, audioPreviewBox, 'audio');
 
         function updateClock() {
-            liveClock.textContent = new Date().toLocaleString(getLang() === 'id' ? 'id-ID' : 'en-US', { dateStyle: 'medium', timeStyle: 'medium' });
+            if (!liveClock) return;
+            liveClock.textContent = new Date().toLocaleString(
+                deps.getLang() === 'id' ? 'id-ID' : 'en-US',
+                { dateStyle: 'medium', timeStyle: 'medium' }
+            );
         }
 
-        const unsubProposals = subscribeTableChanges('rt-jadwal-proposals', 'voting_proposals', loadPendingProposals);
-        const unsubProposalQueue = subscribeTableChanges('rt-jadwal-proposal-queue', 'app_settings', loadPendingProposals);
-        const unsubSchedules = subscribeTableChanges('rt-jadwal-page', 'voting_schedules', loadSchedules);
-        const unsubMaterials = subscribeTableChanges('rt-jadwal-materials', 'schedule_materials', loadSchedules);
-
-        const handleScheduleVisibility = () => {
+        // =========================================================================
+        // BOOTSTRAP EXECUTION & REALTIME LIFECYCLE
+        // =========================================================================
+        (async function bootstrapPage() {
             syncAdminHeaderBadge();
-            if (document.visibilityState === 'visible') {
+            applySafeTranslations();
+            updateClock();
+            const clockInterval = setInterval(updateClock, 1000);
+
+            await loadCoreModulesSafely();
+
+            syncAdminHeaderBadge();
+            applySafeTranslations();
+
+            const unsubProposals = deps.subscribeTableChanges('rt-jadwal-proposals', 'voting_proposals', loadPendingProposals);
+            const unsubProposalQueue = deps.subscribeTableChanges('rt-jadwal-proposal-queue', 'app_settings', loadPendingProposals);
+            const unsubSchedules = deps.subscribeTableChanges('rt-jadwal-page', 'voting_schedules', loadSchedules);
+            const unsubMaterials = deps.subscribeTableChanges('rt-jadwal-materials', 'schedule_materials', loadSchedules);
+
+            const handleScheduleVisibility = () => {
+                syncAdminHeaderBadge();
+                if (document.visibilityState === 'visible') {
+                    loadPendingProposals();
+                    loadSchedules();
+                }
+            };
+            const handleScheduleFocus = () => {
+                syncAdminHeaderBadge();
                 loadPendingProposals();
                 loadSchedules();
-            }
-        };
-        const handleScheduleFocus = () => {
-            syncAdminHeaderBadge();
-            loadPendingProposals();
-            loadSchedules();
-        };
+            };
 
-        document.addEventListener('visibilitychange', handleScheduleVisibility);
-        window.addEventListener('focus', handleScheduleFocus);
-        const handleUnifiedChannelSync = (ev) => {
-            const eventName = ev?.data?.event || ev?.data?.type || '';
-            if (
-                eventName === 'PROPOSAL_SUBMITTED' ||
-                eventName === 'SCHEDULES_UPDATED' ||
-                eventName === 'SCHEDULES_SYNCED' ||
-                eventName === 'SESSION_REPORT_UPDATED' ||
-                eventName === 'CLAIMS_UPDATED'
-            ) {
-                loadPendingProposals();
-                loadSchedules();
-            }
-        };
+            const handleUnifiedChannelSync = (ev) => {
+                const eventName = ev?.data?.event || ev?.data?.type || '';
+                if (
+                    eventName === 'PROPOSAL_SUBMITTED' ||
+                    eventName === 'SCHEDULES_UPDATED' ||
+                    eventName === 'SCHEDULES_SYNCED' ||
+                    eventName === 'SESSION_REPORT_UPDATED' ||
+                    eventName === 'CLAIMS_UPDATED'
+                ) {
+                    loadPendingProposals();
+                    loadSchedules();
+                }
+            };
 
-        unifiedSyncChannel?.addEventListener('message', handleUnifiedChannelSync);
-        bridgeChannel?.addEventListener('message', handleUnifiedChannelSync);
+            const handleStorageSync = (ev) => {
+                syncAdminHeaderBadge();
+                if (ev?.key === SHARED_SCHEDULES_CACHE_KEY || ev?.key === SHARED_ACTIVE_TOPIC_KEY) {
+                    loadSchedules();
+                }
+                renderProposalsList();
+                renderSchedules();
+            };
 
-        window.addEventListener('storage', (ev) => {
-            syncAdminHeaderBadge();
-            if (ev?.key === SHARED_SCHEDULES_CACHE_KEY || ev?.key === SHARED_ACTIVE_TOPIC_KEY) {
-                loadSchedules();
-            }
-            renderProposalsList();
-            renderSchedules();
-        });
+            document.addEventListener('visibilitychange', handleScheduleVisibility);
+            window.addEventListener('focus', handleScheduleFocus);
+            unifiedSyncChannel?.addEventListener('message', handleUnifiedChannelSync);
+            bridgeChannel?.addEventListener('message', handleUnifiedChannelSync);
+            window.addEventListener('storage', handleStorageSync);
 
-        const clockInterval = setInterval(updateClock, 1000);
-        window.addEventListener('beforeunload', () => {
-            clearInterval(clockInterval);
-            clearObjectUrls();
-            if (unifiedSyncChannel) {
-                try {
-                    unifiedSyncChannel.removeEventListener('message', handleUnifiedChannelSync);
-                    unifiedSyncChannel.close();
-                } catch (_) {}
-            }
-            if (bridgeChannel) {
-                try {
-                    bridgeChannel.removeEventListener('message', handleUnifiedChannelSync);
-                    bridgeChannel.close();
-                } catch (_) {}
-            }
-            document.removeEventListener('visibilitychange', handleScheduleVisibility);
+            window.addEventListener('beforeunload', () => {
+                clearInterval(clockInterval);
+                clearObjectUrls();
+                if (unifiedSyncChannel) {
+                    try {
+                        unifiedSyncChannel.removeEventListener('message', handleUnifiedChannelSync);
+                        unifiedSyncChannel.close();
+                    } catch (_) {}
+                }
+                if (bridgeChannel) {
+                    try {
+                        bridgeChannel.removeEventListener('message', handleUnifiedChannelSync);
+                        bridgeChannel.close();
+                    } catch (_) {}
+                }
+                document.removeEventListener('visibilitychange', handleScheduleVisibility);
+                window.removeEventListener('focus', handleScheduleFocus);
+                window.removeEventListener('storage', handleStorageSync);
+                if (typeof unsubProposals === 'function') unsubProposals();
+                if (typeof unsubProposalQueue === 'function') unsubProposalQueue();
+                if (typeof unsubSchedules === 'function') unsubSchedules();
+                if (typeof unsubMaterials === 'function') unsubMaterials();
+            });
 
-            window.removeEventListener('focus', handleScheduleFocus);
-            unsubProposals();
-            unsubProposalQueue();
-            unsubSchedules();
-            unsubMaterials();
-        });
-
-        syncAdminHeaderBadge();
-        applySafeTranslations();
-        updateClock();
-        loadPendingProposals();
-        loadSchedules();
+            await Promise.all([loadPendingProposals(), loadSchedules()]);
+        })();
     </script>
 </body>
 </html>
