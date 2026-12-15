@@ -320,8 +320,6 @@
         } from './js/config.js';
         import { getLang, setLang, applyTranslations, t } from './js/i18n.js';
         import { getAdminSession } from './js/auth-guard.js';
-        import { WhatsAppVotingReminderScheduler } from './js/wa-voting-reminder.js';
-
 
         const MATERIAL_BUCKET = 'voting-materials';
         const MAX_RAW_MEDIA_BYTES = 50 * 1024 * 1024;
@@ -2108,13 +2106,8 @@
             renderSchedules();
         });
 
-        const reminderScheduler = new WhatsAppVotingReminderScheduler({
-            getSchedules: () => allSchedules
-        });
-
         const clockInterval = setInterval(updateClock, 1000);
         window.addEventListener('beforeunload', () => {
-            reminderScheduler.stop();
             clearInterval(clockInterval);
             clearObjectUrls();
             if (unifiedSyncChannel) {
@@ -2142,9 +2135,7 @@
         applySafeTranslations();
         updateClock();
         loadPendingProposals();
-        loadSchedules().finally(() => {
-            reminderScheduler.start();
-        });
+        loadSchedules();
     </script>
 </body>
 </html>
