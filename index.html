@@ -2960,19 +2960,24 @@
 
             if (!error && data) {
                 alreadyVoted = true;
+                postVoteUnlockedForSession = true;
+                lastConfirmedVoteRecord = data;
                 resetDraft();
                 voterLockBanner.classList.remove('hidden');
                 voterLockBanner.className = 'rounded-xl p-3.5 border text-xs sm:text-sm bg-cyan-500/10 border-cyan-500/40 text-cyan-200';
                 voterLockBanner.textContent =
                     `${t('msg_already_voted')} [${getChoiceLabel(data.main_choice)} - ${data.intensity_level} Stars, Score: ${formatSignedScore(data.weight_score)}].`;
-                boothSection.classList.add('opacity-50', 'pointer-events-none');
+                boothSection.classList.remove('opacity-50', 'pointer-events-none');
                 refreshSessionReportAndWithdrawUi(data);
+                syncPostVoteClaimSection(data);
                 return;
             }
 
+            postVoteUnlockedForSession = false;
+            lastConfirmedVoteRecord = null;
             refreshSessionReportAndWithdrawUi(null);
+            syncPostVoteClaimSection(null);
         }
-
 
         document.getElementById('voterLoginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
