@@ -203,23 +203,48 @@
                 </div>
             </div>
 
-            <div id="voterSessionReportBar" class="hidden bg-slate-950/80 border border-cyan-500/30 rounded-xl p-3.5 space-y-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="voterSessionReportBar" class="hidden bg-slate-950/80 border border-cyan-500/30 rounded-xl p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
                     <div class="space-y-0.5">
                         <div class="text-xs font-bold text-cyan-300">
-                            Laporan Sesi Voting: <span id="sessionReportTitleText" class="text-white">-</span>
+                            Rekap Laporan Sesi Voting: <span id="sessionReportTitleText" class="text-white">-</span>
                         </div>
                         <div id="sessionReportMetaText" class="text-[11px] font-mono text-slate-400">
                             Wilayah: - • Status Hak Klaim: Menunggu Penyelesaian Voting
                         </div>
                     </div>
-                    <button type="button" id="withdrawRewardBtn" disabled
-                        class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 text-slate-950 font-extrabold text-xs shadow transition">
-                        Withdraw Reward
-                    </button>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <a id="sessionReportBeritaAcaraLink" href="berita-acara.html"
+                            class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-cyan-200 border border-cyan-500/30 text-[11px] font-semibold transition">
+                            Berita Acara
+                        </a>
+                        <a id="sessionReportKesimpulanLink" href="kesimpulan.html"
+                            class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-200 border border-emerald-500/30 text-[11px] font-semibold transition">
+                            Kesimpulan
+                        </a>
+                        <a id="sessionReportPerformaLink" href="performa.html"
+                            class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-purple-200 border border-purple-500/30 text-[11px] font-semibold transition">
+                            Performa
+                        </a>
+                    </div>
+                </div>
+                <div id="sessionRewardLedgerSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
+                        <span class="text-slate-400 block">Nominal Reward</span>
+                        <span id="reportRewardAmountVal" class="text-emerald-300 font-bold">0 Pi</span>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
+                        <span class="text-slate-400 block">Status Klaim</span>
+                        <span id="reportClaimStatusVal" class="text-cyan-300 font-bold">LOCKED</span>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
+                        <span class="text-slate-400 block">Referensi TX / Bukti</span>
+                        <span id="reportClaimTxVal" class="text-slate-200 font-bold truncate block">-</span>
+                    </div>
                 </div>
                 <div id="withdrawStatusFeedback" class="hidden text-xs"></div>
             </div>
+
 
             <div id="loginFeedback" class="hidden text-xs"></div>
             <div id="voterLockBanner" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm"></div>
