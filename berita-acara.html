@@ -297,16 +297,106 @@
         import { supabase, getScheduleStatus, getScheduleIdFromUrl, escapeHtml, subscribeTableChanges } from './js/config.js';
         import { setLang, applyTranslations, t } from './js/i18n.js';
 
+        const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
+        const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
+        const MEMBERS_SNAPSHOT_KEY = 'gvh_members_snapshot_v1';
+        const SESSION_REPORT_BRIDGE_KEY = 'gvh_active_session_report_v1';
+        const SHARED_BROADCAST_CHANNEL = 'gvh_realtime_bridge_v1';
+        const UNIFIED_REALTIME_CHANNEL = 'gvh_realtime_sync_v1';
+
         let schedules = [];
         let activeSchedule = null;
         let voteLogs = [];
         let currentLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'id';
         let renderSequenceId = 0;
         let toastTimer = null;
+        let bridgeChannel = null;
+        let unifiedSyncChannel = null;
+        let reportBridgeModule = null;
+
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                bridgeChannel = new BroadcastChannel(SHARED_BROADCAST_CHANNEL);
+                unifiedSyncChannel = new BroadcastChannel(UNIFIED_REALTIME_CHANNEL);
+            }
+        } catch (_) {}
+
+        import('./js/report-sync-bridge.js')
+            .then((mod) => {
+                reportBridgeModule = mod;
+            })
+            .catch(() => {});
+
+        function sortSchedulesNewestFirst(list) {
+            return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+                const aCreated = a?.created_at ? new Date(a.created_at).getTime() : 0;
+                const bCreated = b?.created_at ? new Date(b.created_at).getTime() : 0;
+                if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && bCreated !== aCreated) {
+                    return bCreated - aCreated;
+                }
+                const aStart = a?.start_time ? new Date(a.start_time).getTime() : 0;
+                const bStart = b?.start_time ? new Date(b.start_time).getTime() : 0;
+                if (Number.isFinite(aStart) && Number.isFinite(bStart) && bStart !== aStart) {
+                    return bStart - aStart;
+                }
+                return String(b?.id || '').localeCompare(String(a?.id || ''));
+            });
+        }
+
+        function readCachedSchedulesBridge() {
+            try {
+                const raw = localStorage.getItem(SHARED_SCHEDULES_CACHE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? sortSchedulesNewestFirst(parsed) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function readSelectedScheduleContextBridge() {
+            try {
+                const raw = localStorage.getItem(SHARED_ACTIVE_TOPIC_KEY);
+                const parsed = raw ? JSON.parse(raw) : null;
+                return parsed?.schedule?.id ? String(parsed.schedule.id) : '';
+            } catch {
+                return '';
+            }
+        }
+
+        function readCachedMembersSnapshot() {
+            try {
+                const raw = localStorage.getItem(MEMBERS_SNAPSHOT_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function publishMinutesActiveContext(schedule) {
+            if (!schedule?.id) return;
+            try {
+                localStorage.setItem(SHARED_ACTIVE_TOPIC_KEY, JSON.stringify({
+                    schedule,
+                    updatedAt: Date.now()
+                }));
+                const detail = {
+                    event: 'MINUTES_ACTIVE_SCHEDULE_CHANGED',
+                    payload: {
+                        schedule_id: schedule.id,
+                        title: schedule.title || '',
+                        updated_at: new Date().toISOString()
+                    },
+                    timestamp: Date.now()
+                };
+                unifiedSyncChannel?.postMessage(detail);
+            } catch (_) {}
+        }
 
         const scheduleSelect = document.getElementById('scheduleSelect');
         const baTableBody = document.getElementById('baTableBody');
         const recapSummaryBody = document.getElementById('recapSummaryBody');
+
 
         const OFFICIAL_SIGNATORIES = {
             witnessName: 'Siti Maimunah#',
