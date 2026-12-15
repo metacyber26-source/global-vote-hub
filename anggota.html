@@ -482,13 +482,19 @@
             }
         }
 
-        function writeMembersSnapshot(rows) {
+        function writeMembersSnapshot(rows, emitSync = true) {
             try {
                 const normalizedRows = (Array.isArray(rows) ? rows : []).map((row) => ({
                     ...row,
                     chapter: resolveMemberChapter(row)
                 }));
                 localStorage.setItem(MEMBERS_SNAPSHOT_KEY, JSON.stringify(normalizedRows));
+                if (reportBridgeModule?.readSessionClaimRecords) {
+                    reportBridgeModule.readSessionClaimRecords();
+                }
+                if (emitSync) {
+                    publishMembersRealtimeSync('MEMBERS_UPDATED', { count: normalizedRows.length });
+                }
             } catch (_) {}
         }
 
