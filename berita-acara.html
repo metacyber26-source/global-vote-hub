@@ -890,7 +890,13 @@
             showToast('Ringkasan berita acara disalin.');
         });
 
-        scheduleSelect.addEventListener('change', renderMinutes);
+        scheduleSelect.addEventListener('change', async () => {
+            await renderMinutes();
+            if (activeSchedule) {
+                publishMinutesActiveContext(activeSchedule);
+            }
+        });
+
         document.getElementById('btnLangId').addEventListener('click', () => {
             currentLang = 'id';
             setLang('id');
@@ -904,39 +910,105 @@
             renderMinutes();
         });
 
-        async function syncMinutesSchedules() {
-            const prevVal = scheduleSelect.value;
-            const { data } = await supabase.from('voting_schedules').select('*').order('start_time', { ascending: false });
-            schedules = data || [];
-            const urlId = getScheduleIdFromUrl();
-            scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
-                schedules.map(s => `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.title)}</option>`).join('');
+        async function syncMinutesSchedules(explicitTargetId = '') {
+            const prevVal = explicitTargetId || scheduleSelect.value;
+            let schedRes = await supabase
+                .from('voting_schedules')
+                .select('*')
+                .order('created_at', { ascending: false, nullsFirst: false })
+                .order('start_time', { ascending: false });
 
-            if (prevVal && schedules.some(s => String(s.id) === String(prevVal))) {
-                scheduleSelect.value = prevVal;
-            } else if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
-                scheduleSelect.value = urlId;
-            } else if (schedules.length > 0) {
-                scheduleSelect.value = schedules[0].id;
+            if (schedRes.error) {
+                schedRes = await supabase
+                    .from('voting_schedules')
+                    .select('*')
+                    .order('start_time', { ascending: false });
+            }
+
+            const remoteSchedules = sortSchedulesNewestFirst(schedRes.data || []);
+            if (remoteSchedules.length > 0) {
+                try {
+                    localStorage.setItem(SHARED_SCHEDULES_CACHE_KEY, JSON.stringify(remoteSchedules));
+                } catch (_) {}
+                populateScheduleDropdown(remoteSchedules, prevVal);
+            }
+            if (reportBridgeModule?.readActiveSessionBridge) {
+                reportBridgeModule.readActiveSessionBridge();
             }
             await renderMinutes();
         }
 
+        const handleCrossPageSync = (ev) => {
+            const eventName = ev?.data?.event || ev?.data?.type || '';
+            const payload = ev?.data?.payload || ev?.data || {};
+            const targetId = payload?.schedule_id || payload?.selectedSchedule?.id || '';
+
+            if (
+                eventName === 'SCHEDULES_UPDATED' ||
+                eventName === 'SCHEDULES_SYNCED'
+            ) {
+                const cached = readCachedSchedulesBridge();
+                if (cached.length > 0) {
+                    populateScheduleDropdown(cached, targetId || scheduleSelect.value);
+                    renderMinutes();
+                }
+                syncMinutesSchedules(targetId);
+            } else if (
+                eventName === 'SESSION_REPORT_UPDATED' ||
+                eventName === 'VOTE_SUBMITTED' ||
+                eventName === 'MEMBERS_UPDATED' ||
+                eventName === 'MEMBER_REGISTERED' ||
+                eventName === 'CLAIMS_UPDATED'
+            ) {
+                renderMinutes();
+            }
+        };
+
+        const handleStorageMinutesSync = (ev) => {
+            if (ev.key === SHARED_SCHEDULES_CACHE_KEY || ev.key === SHARED_ACTIVE_TOPIC_KEY) {
+                const cached = readCachedSchedulesBridge();
+                if (cached.length > 0) {
+                    populateScheduleDropdown(cached, readSelectedScheduleContextBridge() || scheduleSelect.value);
+                    renderMinutes();
+                }
+            } else if (ev.key === MEMBERS_SNAPSHOT_KEY || ev.key === SESSION_REPORT_BRIDGE_KEY) {
+                renderMinutes();
+            }
+        };
+
+        unifiedSyncChannel?.addEventListener('message', handleCrossPageSync);
+        bridgeChannel?.addEventListener('message', handleCrossPageSync);
+        window.addEventListener('storage', handleStorageMinutesSync);
+
         const unsubVotes = subscribeTableChanges('rt-ba-votes', 'votes', renderMinutes);
         const unsubMembers = subscribeTableChanges('rt-ba-members', 'members', renderMinutes);
-        const unsubSchedules = subscribeTableChanges('rt-ba-schedules', 'voting_schedules', syncMinutesSchedules);
+        const unsubSchedules = subscribeTableChanges('rt-ba-schedules', 'voting_schedules', () => syncMinutesSchedules());
         const handleMinutesRefresh = () => {
             if (document.visibilityState === 'visible') syncMinutesSchedules();
         };
         document.addEventListener('visibilitychange', handleMinutesRefresh);
-        window.addEventListener('focus', syncMinutesSchedules);
+        window.addEventListener('focus', () => syncMinutesSchedules());
         window.addEventListener('beforeunload', () => {
             document.removeEventListener('visibilitychange', handleMinutesRefresh);
             window.removeEventListener('focus', syncMinutesSchedules);
+            window.removeEventListener('storage', handleStorageMinutesSync);
+            if (unifiedSyncChannel) {
+                try {
+                    unifiedSyncChannel.removeEventListener('message', handleCrossPageSync);
+                    unifiedSyncChannel.close();
+                } catch (_) {}
+            }
+            if (bridgeChannel) {
+                try {
+                    bridgeChannel.removeEventListener('message', handleCrossPageSync);
+                    bridgeChannel.close();
+                } catch (_) {}
+            }
             unsubVotes();
             unsubMembers();
             unsubSchedules();
         });
+
 
         setLang(currentLang);
         applyTranslations();
