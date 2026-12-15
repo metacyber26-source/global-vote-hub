@@ -629,18 +629,35 @@
 
             if (seq !== renderSequenceId) return;
 
-            const membersList = membersRes.data || [];
-            const memberMap = new Map(membersList.map(m => [m.id, m]));
-            voteLogs = (votesRes.data || []).map(v => {
-                const mem = memberMap.get(v.member_id) || {};
+            const remoteMembers = Array.isArray(membersRes?.data) ? membersRes.data : [];
+            const snapshotMembers = readCachedMembersSnapshot();
+            const mergedMembersMap = new Map();
+
+            snapshotMembers.forEach((m) => {
+                if (m?.id !== undefined && m?.id !== null) {
+                    mergedMembersMap.set(String(m.id), m);
+                }
+            });
+            remoteMembers.forEach((m) => {
+                if (m?.id !== undefined && m?.id !== null) {
+                    const prev = mergedMembersMap.get(String(m.id)) || {};
+                    mergedMembersMap.set(String(m.id), { ...prev, ...m });
+                }
+            });
+
+            const membersList = Array.from(mergedMembersMap.values());
+            const memberMap = mergedMembersMap;
+            voteLogs = (Array.isArray(votesRes?.data) ? votesRes.data : []).map(v => {
+                const mem = memberMap.get(String(v.member_id)) || {};
                 return {
                     ...v,
                     member_code: mem.member_code || '-',
-                    full_name: mem.full_name || 'Global Pioneer',
+                    full_name: mem.full_name || mem.username || mem.pi_username || 'Global Pioneer',
                     region: mem.chapter || 'Global / International',
                     role: mem.governance_role || 'Participant'
                 };
             });
+
 
             const totalVotes = voteLogs.length;
             const totalRegistered = Number(activeSchedule.registered_voters_count || membersList.length || totalVotes);
