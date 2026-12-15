@@ -608,6 +608,9 @@
         let draftChoice = null;
         let draftStars = null;
         let isWithdrawingReward = false;
+        let postVoteUnlockedForSession = false;
+        let lastConfirmedVoteRecord = null;
+        let adminRewardClaimsCache = [];
         let currentSessionRewardState = {
             scheduleId: '',
             chapter: 'ICP2E JAKARTA',
@@ -619,6 +622,550 @@
 
         const WITHDRAW_CLAIMS_STORAGE_KEY = 'gvh_session_withdraw_claims_v1';
         const DEFAULT_CHAPTER_FALLBACK = 'ICP2E JAKARTA';
+        const PI_WALLET_ADDRESS_REGEX = /^G[A-Z2-7]{55}$/;
+
+        function normalizeWalletAddress(rawAddr) {
+            return String(rawAddr || '').replace(/\s+/g, '').trim().toUpperCase();
+        }
+
+        function isValidPiWalletFormat(rawAddr) {
+            const clean = normalizeWalletAddress(rawAddr);
+            return PI_WALLET_ADDRESS_REGEX.test(clean);
+        }
+
+        function maskWalletAddress(rawAddr) {
+            const clean = normalizeWalletAddress(rawAddr);
+            if (!clean) return 'Belum Terdaftar';
+            if (clean.length <= 12) return clean;
+            return `${clean.slice(0, 6)}...${clean.slice(-6)}`;
+        }
+
+        function getRegisteredVoterWallet() {
+            const registered = normalizeWalletAddress(currentVoter?.walletAddress || '');
+            return isValidPiWalletFormat(registered) ? registered : '';
+        }
+
+        function evaluateClaimWalletTarget() {
+            const modeSelect = document.getElementById('claimWalletModeSelect');
+            const inputEl = document.getElementById('claimWalletTargetInput');
+            const hintEl = document.getElementById('claimWalletMatchHint');
+            const claimBtn = document.getElementById('postVoteClaimBtn');
+            const withdrawBtn = document.getElementById('postVoteWithdrawBtn');
+
+            const mode = modeSelect?.value === 'INPUT_MATCH' ? 'INPUT_MATCH' : 'REGISTERED_ONLY';
+            const registeredWallet = getRegisteredVoterWallet();
+
+            if (mode === 'REGISTERED_ONLY') {
+                if (inputEl) {
+                    inputEl.value = registeredWallet || (currentVoter?.walletAddress || '');
+                    inputEl.readOnly = true;
+                    inputEl.classList.add('opacity-80', 'cursor-not-allowed');
+                }
+                const validRegistered = Boolean(registeredWallet);
+                if (claimBtn) claimBtn.disabled = !validRegistered || isWithdrawingReward;
+                if (withdrawBtn) withdrawBtn.disabled = !validRegistered || isWithdrawingReward;
+
+                if (hintEl) {
+                    if (validRegistered) {
+                        hintEl.className = 'text-[11px] font-mono text-emerald-300';
+                        hintEl.textContent = `Wallet Terdaftar Aktif: ${maskWalletAddress(registeredWallet)} (Terverifikasi siap klaim).`;
+                    } else {
+                        hintEl.className = 'text-[11px] font-mono text-rose-400';
+                        hintEl.textContent = 'Alamat wallet terdaftar belum valid/tersedia pada akun anggota ini. Hubungi admin atau perbarui data anggota.';
+                    }
+                }
+
+                return {
+                    ok: validRegistered,
+                    mode,
+                    walletAddress: registeredWallet,
+                    matchedRegistered: validRegistered,
+                    reason: validRegistered ? '' : 'Alamat wallet terdaftar anggota belum tersedia atau tidak valid.'
+                };
+            }
+
+            if (inputEl) {
+                inputEl.readOnly = false;
+                inputEl.classList.remove('opacity-80', 'cursor-not-allowed');
+            }
+
+            const typedWallet = normalizeWalletAddress(inputEl?.value || '');
+            if (!typedWallet) {
+                if (claimBtn) claimBtn.disabled = true;
+                if (withdrawBtn) withdrawBtn.disabled = true;
+                if (hintEl) {
+                    hintEl.className = 'text-[11px] font-mono text-amber-300';
+                    hintEl.textContent = registeredWallet
+                        ? `Ketik ulang alamat wallet untuk mencocokkan dengan wallet terdaftar (${maskWalletAddress(registeredWallet)}).`
+                        : 'Ketik alamat wallet Pi (awali huruf G, 56 karakter) untuk pencocokan.';
+                }
+                return {
+                    ok: false,
+                    mode,
+                    walletAddress: '',
+                    matchedRegistered: false,
+                    reason: 'Masukkan alamat wallet tujuan untuk pencocokan.'
+                };
+            }
+
+            if (!isValidPiWalletFormat(typedWallet)) {
+                if (claimBtn) claimBtn.disabled = true;
+                if (withdrawBtn) withdrawBtn.disabled = true;
+                if (hintEl) {
+                    hintEl.className = 'text-[11px] font-mono text-rose-400';
+                    hintEl.textContent = 'Format alamat wallet Pi tidak valid (harus diawali G dan terdiri dari 56 karakter).';
+                }
+                return {
+                    ok: false,
+                    mode,
+                    walletAddress: typedWallet,
+                    matchedRegistered: false,
+                    reason: 'Format alamat wallet Pi tidak valid.'
+                };
+            }
+
+            const isMatched = registeredWallet ? (typedWallet === registeredWallet) : true;
+            if (claimBtn) claimBtn.disabled = !isMatched || isWithdrawingReward;
+            if (withdrawBtn) withdrawBtn.disabled = !isMatched || isWithdrawingReward;
+
+            if (hintEl) {
+                if (isMatched) {
+                    hintEl.className = 'text-[11px] font-mono text-emerald-300';
+                    hintEl.textContent = registeredWallet
+                        ? `COCOK: Wallet input sesuai dengan wallet terdaftar (${maskWalletAddress(typedWallet)}).`
+                        : `Wallet valid siap dicocokkan & diverifikasi admin (${maskWalletAddress(typedWallet)}).`;
+                } else {
+                    hintEl.className = 'text-[11px] font-mono text-rose-400 font-bold';
+                    hintEl.textContent = `TIDAK COCOK: Wallet input berbeda dengan wallet terdaftar (${maskWalletAddress(registeredWallet)}).`;
+                }
+            }
+
+            return {
+                ok: isMatched,
+                mode,
+                walletAddress: typedWallet,
+                matchedRegistered: isMatched,
+                reason: isMatched ? '' : 'Alamat wallet input tidak cocok dengan wallet terdaftar.'
+            };
+        }
+
+        function syncPostVoteClaimSection(voteDetails = null) {
+            const claimBox = document.getElementById('postVoteClaimBox');
+            const rewardBadge = document.getElementById('postVoteRewardAmountBadge');
+            const claimBtn = document.getElementById('postVoteClaimBtn');
+            const withdrawBtn = document.getElementById('postVoteWithdrawBtn');
+
+            if (!claimBox) return;
+
+            if (voteDetails) {
+                lastConfirmedVoteRecord = voteDetails;
+            }
+
+            const hasVoted = Boolean(alreadyVoted || postVoteUnlockedForSession || lastConfirmedVoteRecord);
+            if (!currentVoter || !selectedSchedule || !hasVoted) {
+                claimBox.classList.add('hidden');
+                return;
+            }
+
+            claimBox.classList.remove('hidden');
+            const rewardAmount = Math.max(0, Number(selectedSchedule.reward_amount || 0));
+            if (rewardBadge) {
+                rewardBadge.textContent = `Reward Sesi: ${rewardAmount} Pi`;
+            }
+
+            const existingClaim = getStoredClaimRecord(selectedSchedule.id, currentVoter);
+            const walletEval = evaluateClaimWalletTarget();
+
+            if (existingClaim?.status === 'PAID') {
+                if (claimBtn) {
+                    claimBtn.disabled = true;
+                    claimBtn.textContent = 'Sudah Dibayar';
+                }
+                if (withdrawBtn) {
+                    withdrawBtn.disabled = true;
+                    withdrawBtn.textContent = 'Tuntas';
+                }
+                return;
+            }
+
+            const canExecute = rewardAmount > 0 && walletEval.ok && !isWithdrawingReward;
+            if (claimBtn) {
+                claimBtn.disabled = !canExecute;
+                claimBtn.textContent = isWithdrawingReward ? 'Memproses...' : `Claim ${rewardAmount} Pi`;
+            }
+            if (withdrawBtn) {
+                withdrawBtn.disabled = !canExecute;
+                withdrawBtn.textContent = isWithdrawingReward ? 'Memproses...' : `Withdraw ${rewardAmount} Pi`;
+            }
+        }
+
+        async function executeRewardClaimOrWithdraw(actionType = 'CLAIM') {
+            if (isWithdrawingReward || !enforcePiBrowserAccess()) return;
+
+            const feedbackEl = document.getElementById('postVoteClaimFeedback');
+            const setFeedback = (cls, msg) => {
+                if (!feedbackEl) return;
+                feedbackEl.className = `text-xs font-semibold ${cls}`;
+                feedbackEl.textContent = msg;
+            };
+
+            const isActiveMember = await verifyCurrentVoterLiveStatus();
+            if (!isActiveMember || !currentVoter || !selectedSchedule) return;
+
+            if (!alreadyVoted && !postVoteUnlockedForSession) {
+                setFeedback('text-rose-400', 'Klik "Konfirmasi & Kunci Suara" terlebih dahulu untuk membuka klaim reward.');
+                return;
+            }
+
+            const rewardAmount = Number(selectedSchedule.reward_amount || 0);
+            if (!Number.isFinite(rewardAmount) || rewardAmount <= 0) {
+                setFeedback('text-amber-300', 'Sesi voting ini memiliki reward 0 Pi.');
+                return;
+            }
+
+            const walletEval = evaluateClaimWalletTarget();
+            if (!walletEval.ok) {
+                setFeedback('text-rose-400', walletEval.reason || 'Validasi wallet tujuan belum sesuai.');
+                return;
+            }
+
+            const existingClaim = getStoredClaimRecord(selectedSchedule.id, currentVoter);
+            if (existingClaim?.status === 'PAID') {
+                setFeedback('text-emerald-400', `Reward ${rewardAmount} Pi sudah dibayarkan (${existingClaim.txid || existingClaim.payment_id || 'Terverifikasi'}).`);
+                syncPostVoteClaimSection();
+                return;
+            }
+
+            isWithdrawingReward = true;
+            syncPostVoteClaimSection();
+            refreshSessionReportAndWithdrawUi();
+            setFeedback('text-cyan-300', `Memproses ${actionType === 'WITHDRAW' ? 'withdraw' : 'klaim'} reward ${rewardAmount} Pi & sinkronisasi Pi SDK...`);
+
+            try {
+                await initPiSdk();
+                if (window.Pi && typeof window.Pi.authenticate === 'function' && !piUser) {
+                    const authRes = await runWithTimeout(
+                        () => loginWithPiSdk(['username', 'payments']),
+                        25000,
+                        'Sinkronisasi akun Pi melebihi batas waktu.'
+                    );
+                    if (authRes?.ok && authRes?.piUser) {
+                        piUser = authRes.piUser;
+                    }
+                }
+
+                const chapter = resolveActiveChapterForIndex(selectedSchedule, currentVoter);
+                const claimKey = buildWithdrawClaimKey(selectedSchedule.id, currentVoter);
+                const resolvedMemberId = await resolveValidMemberUuid();
+
+                const pendingClaim = saveStoredClaimRecord({
+                    claim_key: claimKey,
+                    schedule_id: String(selectedSchedule.id),
+                    schedule_title: selectedSchedule.title || 'Sesi Voting',
+                    chapter,
+                    member_id: isValidUuid(resolvedMemberId) ? resolvedMemberId : (currentVoter.memberId || null),
+                    member_code: currentVoter.memberCode || '',
+                    member_name: currentVoter.fullName || '',
+                    pi_username: currentVoter.piUsername || piUser?.username || '',
+                    wallet_address: walletEval.walletAddress,
+                    registered_wallet: getRegisteredVoterWallet(),
+                    wallet_mode: walletEval.mode,
+                    wallet_matched: walletEval.matchedRegistered,
+                    action_type: actionType,
+                    amount_pi: rewardAmount,
+                    status: 'APPROVED_QUEUED',
+                    payment_id: existingClaim?.payment_id || '',
+                    txid: existingClaim?.txid || '',
+                    updated_at: new Date().toISOString()
+                });
+
+                if (isSupabaseConfigured && isValidUuid(selectedSchedule.id) && isValidUuid(resolvedMemberId)) {
+                    await supabase
+                        .from('reward_distributions')
+                        .upsert({
+                            schedule_id: String(selectedSchedule.id),
+                            member_id: String(resolvedMemberId),
+                            amount: rewardAmount,
+                            status: 'APPROVED',
+                            updated_at: new Date().toISOString()
+                        }, { onConflict: 'schedule_id,member_id' })
+                        .catch(() => {});
+                }
+
+                const payoutOutcome = await dispatchOutboundRewardPayment(pendingClaim);
+                const finalizedClaim = saveStoredClaimRecord({
+                    ...pendingClaim,
+                    status: payoutOutcome.status,
+                    payment_id: payoutOutcome.paymentId || pendingClaim.payment_id,
+                    txid: payoutOutcome.txid || pendingClaim.txid,
+                    updated_at: new Date().toISOString()
+                });
+
+                if (isSupabaseConfigured && isValidUuid(selectedSchedule.id) && isValidUuid(resolvedMemberId)) {
+                    await supabase
+                        .from('reward_distributions')
+                        .upsert({
+                            schedule_id: String(selectedSchedule.id),
+                            member_id: String(resolvedMemberId),
+                            amount: rewardAmount,
+                            status: finalizedClaim.status === 'PAID' ? 'PAID' : 'APPROVED',
+                            tx_hash: finalizedClaim.txid || finalizedClaim.payment_id || null,
+                            updated_at: new Date().toISOString()
+                        }, { onConflict: 'schedule_id,member_id' })
+                        .catch(() => {});
+                }
+
+                if (finalizedClaim.status === 'PAID') {
+                    setFeedback(
+                        'text-emerald-400',
+                        `Pembayaran tuntas: ${rewardAmount} Pi dikirim ke ${maskWalletAddress(finalizedClaim.wallet_address)} (${finalizedClaim.txid || finalizedClaim.payment_id || 'OK'}).`
+                    );
+                } else {
+                    setFeedback(
+                        'text-emerald-300',
+                        `Klaim ${rewardAmount} Pi tercatat ke wallet ${maskWalletAddress(finalizedClaim.wallet_address)} dan siap diproses di panel admin.`
+                    );
+                }
+
+                if (hasVerifiedAdminAccess()) {
+                    await loadAdminRewardClaims();
+                }
+            } catch (err) {
+                setFeedback('text-rose-400', err?.message || 'Gagal memproses klaim/withdraw reward.');
+            } finally {
+                isWithdrawingReward = false;
+                syncPostVoteClaimSection();
+                refreshSessionReportAndWithdrawUi();
+            }
+        }
+
+        async function loadAdminRewardClaims() {
+            const sectionEl = document.getElementById('adminRewardClaimSection');
+            const listEl = document.getElementById('adminRewardClaimsList');
+            if (!sectionEl || !listEl) return;
+
+            if (!hasVerifiedAdminAccess()) {
+                sectionEl.classList.add('hidden');
+                listEl.innerHTML = '';
+                return;
+            }
+
+            sectionEl.classList.remove('hidden');
+            const localClaims = readWithdrawClaimsStore();
+            const mergedByKey = new Map();
+
+            for (const item of localClaims) {
+                const key = item.claim_key || `${item.schedule_id}::${item.member_code || item.member_id || Math.random()}`;
+                mergedByKey.set(key, {
+                    claim_key: key,
+                    schedule_id: item.schedule_id || '',
+                    schedule_title: item.schedule_title || 'Sesi Voting',
+                    chapter: item.chapter || DEFAULT_CHAPTER_FALLBACK,
+                    member_id: item.member_id || null,
+                    member_code: item.member_code || '-',
+                    member_name: item.member_name || item.pi_username || 'Anggota',
+                    pi_username: item.pi_username || '',
+                    wallet_address: normalizeWalletAddress(item.wallet_address || ''),
+                    registered_wallet: normalizeWalletAddress(item.registered_wallet || ''),
+                    wallet_matched: item.wallet_matched !== false,
+                    amount_pi: Math.max(0, Number(item.amount_pi || 0)),
+                    status: String(item.status || 'APPROVED_QUEUED').toUpperCase(),
+                    payment_id: item.payment_id || '',
+                    txid: item.txid || '',
+                    updated_at: item.updated_at || new Date().toISOString()
+                });
+            }
+
+            if (isSupabaseConfigured) {
+                try {
+                    const { data: distRows } = await supabase
+                        .from('reward_distributions')
+                        .select('id, schedule_id, member_id, amount, status, tx_hash, updated_at, created_at')
+                        .order('created_at', { ascending: false })
+                        .limit(50);
+
+                    if (Array.isArray(distRows) && distRows.length > 0) {
+                        const memberIds = [...new Set(distRows.map((r) => r.member_id).filter(Boolean))];
+                        const scheduleIds = [...new Set(distRows.map((r) => r.schedule_id).filter(Boolean))];
+
+                        const [membersRes, schedRes] = await Promise.all([
+                            memberIds.length
+                                ? supabase.from('members').select('id, member_code, full_name, wallet_address, pi_username').in('id', memberIds)
+                                : Promise.resolve({ data: [] }),
+                            scheduleIds.length
+                                ? supabase.from('voting_schedules').select('id, title, reward_amount').in('id', scheduleIds)
+                                : Promise.resolve({ data: [] })
+                        ]);
+
+                        const mMap = new Map((membersRes.data || []).map((m) => [String(m.id), m]));
+                        const sMap = new Map((schedRes.data || []).map((s) => [String(s.id), s]));
+
+                        for (const d of distRows) {
+                            const mem = mMap.get(String(d.member_id)) || {};
+                            const sch = sMap.get(String(d.schedule_id)) || {};
+                            const actorCode = String(mem.member_code || d.member_id || 'MEMBER').toUpperCase();
+                            const key = `${d.schedule_id}::${actorCode}`;
+                            const existing = mergedByKey.get(key);
+                            const regWallet = normalizeWalletAddress(mem.wallet_address || existing?.registered_wallet || '');
+                            const targetWallet = normalizeWalletAddress(existing?.wallet_address || regWallet);
+
+                            mergedByKey.set(key, {
+                                claim_key: key,
+                                distribution_id: d.id,
+                                schedule_id: String(d.schedule_id || ''),
+                                schedule_title: sch.title || existing?.schedule_title || 'Sesi Voting',
+                                chapter: existing?.chapter || DEFAULT_CHAPTER_FALLBACK,
+                                member_id: d.member_id || null,
+                                member_code: actorCode,
+                                member_name: mem.full_name || existing?.member_name || 'Anggota',
+                                pi_username: mem.pi_username || existing?.pi_username || '',
+                                wallet_address: targetWallet,
+                                registered_wallet: regWallet,
+                                wallet_matched: regWallet && targetWallet ? (regWallet === targetWallet) : true,
+                                amount_pi: Math.max(0, Number(d.amount ?? sch.reward_amount ?? existing?.amount_pi ?? 0)),
+                                status: String(d.status || existing?.status || 'APPROVED').toUpperCase(),
+                                payment_id: existing?.payment_id || '',
+                                txid: d.tx_hash || existing?.txid || '',
+                                updated_at: d.updated_at || d.created_at || new Date().toISOString()
+                            });
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            adminRewardClaimsCache = Array.from(mergedByKey.values());
+
+            if (!adminRewardClaimsCache.length) {
+                listEl.innerHTML = `<div class="text-xs text-slate-400 bg-slate-950/70 border border-dashed border-slate-800 rounded-xl p-3.5 text-center">Belum ada pengajuan klaim / withdraw reward yang masuk.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = adminRewardClaimsCache.map((claim, idx) => {
+                const isPaid = claim.status === 'PAID';
+                const statusBadge = isPaid
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">PAID</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(claim.status)}</span>`;
+
+                const walletBadge = claim.wallet_matched
+                    ? `<span class="text-[11px] font-mono text-emerald-300">Wallet: ${escapeHtml(maskWalletAddress(claim.wallet_address))} (Cocok)</span>`
+                    : `<span class="text-[11px] font-mono text-rose-400 font-bold">Wallet: ${escapeHtml(maskWalletAddress(claim.wallet_address))} (Beda dgn Terdaftar)</span>`;
+
+                return `
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">${escapeHtml(claim.member_code)}</span>
+                                <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(claim.member_name)}</span>
+                                ${statusBadge}
+                            </div>
+                            <div class="text-[11px] text-slate-300 truncate">
+                                Sesi: <span class="font-semibold text-cyan-200">${escapeHtml(claim.schedule_title)}</span> • Nominal: <span class="font-mono font-bold text-emerald-300">${Number(claim.amount_pi || 0)} Pi</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${walletBadge}
+                                ${claim.txid ? `<span class="text-[10px] font-mono text-slate-400">TX: ${escapeHtml(claim.txid)}</span>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" data-admin-claim-idx="${idx}" ${isPaid ? 'disabled' : ''}
+                                class="admin-approve-payout-btn px-3 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-white text-xs font-extrabold transition">
+                                ${isPaid ? 'Terbayar' : 'Setujui & Bayar Pi'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            listEl.querySelectorAll('.admin-approve-payout-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    if (!hasVerifiedAdminAccess()) return;
+                    const idx = Number(btn.getAttribute('data-admin-claim-idx'));
+                    const targetClaim = adminRewardClaimsCache[idx];
+                    if (!targetClaim) return;
+
+                    const feedbackEl = document.getElementById('adminRewardActionFeedback');
+                    btn.disabled = true;
+                    btn.textContent = 'Memproses...';
+                    if (feedbackEl) {
+                        feedbackEl.className = 'text-[11px] font-semibold text-cyan-300';
+                        feedbackEl.textContent = `Menjalankan pembayaran ${targetClaim.amount_pi} Pi untuk ${targetClaim.member_code}...`;
+                    }
+
+                    try {
+                        const payoutRes = await dispatchOutboundRewardPayment({
+                            ...targetClaim,
+                            action_type: 'ADMIN_PAYOUT'
+                        });
+                        const finalStatus = payoutRes.mode === 'COMPLETED' ? (payoutRes.status || 'PAID') : 'PAID';
+                        const finalTxid = payoutRes.txid || payoutRes.paymentId || `ADMIN_SETTLED_${Date.now()}`;
+
+                        const updatedRecord = saveStoredClaimRecord({
+                            ...targetClaim,
+                            status: finalStatus,
+                            payment_id: payoutRes.paymentId || targetClaim.payment_id || '',
+                            txid: finalTxid,
+                            updated_at: new Date().toISOString()
+                        });
+
+                        if (isSupabaseConfigured && isValidUuid(targetClaim.schedule_id) && isValidUuid(targetClaim.member_id)) {
+                            await supabase
+                                .from('reward_distributions')
+                                .upsert({
+                                    schedule_id: String(targetClaim.schedule_id),
+                                    member_id: String(targetClaim.member_id),
+                                    amount: Number(targetClaim.amount_pi || 0),
+                                    status: 'PAID',
+                                    tx_hash: finalTxid,
+                                    updated_at: new Date().toISOString()
+                                }, { onConflict: 'schedule_id,member_id' })
+                                .catch(() => {});
+                        }
+
+                        if (currentVoter && String(currentVoter.memberCode || '').toUpperCase() === String(updatedRecord.member_code || '').toUpperCase()) {
+                            syncPostVoteClaimSection();
+                            refreshSessionReportAndWithdrawUi();
+                        }
+
+                        await loadAdminRewardClaims();
+                        if (feedbackEl) {
+                            feedbackEl.className = 'text-[11px] font-semibold text-emerald-400';
+                            feedbackEl.textContent = `Pembayaran ${targetClaim.amount_pi} Pi untuk ${targetClaim.member_code} berhasil diaktifkan & dicatat.`;
+                        }
+                    } catch (err) {
+                        if (feedbackEl) {
+                            feedbackEl.className = 'text-[11px] font-semibold text-rose-400';
+                            feedbackEl.textContent = `Gagal bayar: ${err?.message || 'Kesalahan pembayaran'}`;
+                        }
+                    } finally {
+                        btn.disabled = false;
+                    }
+                });
+            });
+        }
+
+        document.getElementById('claimWalletModeSelect')?.addEventListener('change', () => {
+            evaluateClaimWalletTarget();
+            syncPostVoteClaimSection();
+        });
+
+        document.getElementById('claimWalletTargetInput')?.addEventListener('input', () => {
+            evaluateClaimWalletTarget();
+            syncPostVoteClaimSection();
+        });
+
+        document.getElementById('postVoteClaimBtn')?.addEventListener('click', () => {
+            executeRewardClaimOrWithdraw('CLAIM');
+        });
+
+        document.getElementById('postVoteWithdrawBtn')?.addEventListener('click', () => {
+            executeRewardClaimOrWithdraw('WITHDRAW');
+        });
+
+        document.getElementById('refreshAdminRewardClaimsBtn')?.addEventListener('click', () => {
+            loadAdminRewardClaims();
+        });
+
 
         function resolveActiveChapterForIndex(scheduleObj = selectedSchedule, voterObj = currentVoter) {
             const rawChapter =
