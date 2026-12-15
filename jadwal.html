@@ -434,6 +434,14 @@
                         ts: Date.now()
                     });
                 }
+                if (reportBridgeModule?.readActiveSessionBridge) {
+                    reportBridgeModule.readActiveSessionBridge();
+                }
+                publishScheduleRealtimeEvent('SCHEDULES_UPDATED', {
+                    schedule_id: targetSelected?.id || '',
+                    title: targetSelected?.title || '',
+                    total_schedules: sorted.length
+                });
             } catch (_) {}
         }
 
