@@ -2108,8 +2108,13 @@
             renderSchedules();
         });
 
+        const reminderScheduler = new WhatsAppVotingReminderScheduler({
+            getSchedules: () => allSchedules
+        });
+
         const clockInterval = setInterval(updateClock, 1000);
         window.addEventListener('beforeunload', () => {
+            reminderScheduler.stop();
             clearInterval(clockInterval);
             clearObjectUrls();
             if (unifiedSyncChannel) {
@@ -2137,7 +2142,9 @@
         applySafeTranslations();
         updateClock();
         loadPendingProposals();
-        loadSchedules();
+        loadSchedules().finally(() => {
+            reminderScheduler.start();
+        });
     </script>
 </body>
 </html>
