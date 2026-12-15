@@ -781,8 +781,37 @@
                     updated_at: new Date().toISOString()
                 };
                 localStorage.setItem(SESSION_REPORT_BRIDGE_KEY, JSON.stringify(payload));
+                reportBridgeModule?.writeSessionClaimRecords?.(readRewardClaimsStore());
+                broadcastRealtimeEvent('SESSION_REPORT_UPDATED', payload);
             } catch (_) {}
         }
+
+        function handleExternalRealtimeSync(eventName = '') {
+            if (eventName === 'CLAIMS_UPDATED' || eventName === 'SESSION_REPORT_UPDATED' || eventName === 'MEMBER_REGISTERED') {
+                if (currentVoter && selectedSchedule) {
+                    refreshSessionReportAndClaimUi(lastConfirmedVoteRecord);
+                    syncPostVoteClaimSection(lastConfirmedVoteRecord);
+                }
+                if (typeof hasVerifiedAdminAccess === 'function' && hasVerifiedAdminAccess()) {
+                    loadAdminRewardClaims();
+                }
+            }
+        }
+
+        reportSyncChannel?.addEventListener('message', (ev) => {
+            handleExternalRealtimeSync(ev?.data?.event || '');
+        });
+
+        window.addEventListener('storage', (ev) => {
+            if (
+                ev.key === SESSION_REPORT_BRIDGE_KEY ||
+                ev.key === REWARD_CLAIMS_STORAGE_KEY ||
+                ev.key === LEGACY_WITHDRAW_CLAIMS_STORAGE_KEY ||
+                ev.key === 'gvh_members_snapshot_v1'
+            ) {
+                handleExternalRealtimeSync('CLAIMS_UPDATED');
+            }
+        });
 
         function evaluateClaimWalletTarget() {
             const modeSelect = document.getElementById('claimWalletModeSelect');
