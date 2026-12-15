@@ -3,7 +3,7 @@ import { supabase } from './config.js';
 const VOTER_SESSION_KEY = 'gvh_voter_session_v1';
 const ADMIN_SESSION_KEY = 'gvh_admin_session_v1';
 const ADMIN_SECURITY_AUDIT_KEY = 'gvh_admin_security_audit_v1';
-const ADMIN_SESSION_FINGERPRINT_SALT = 'gvh_admin_bound_v2';
+const ADMIN_SESSION_FINGERPRINT_SALT = 'gvh_admin_bound_v3';
 
 export const ADMIN_ROLES = Object.freeze({
     FULL: 'full',
@@ -30,6 +30,22 @@ const BUILTIN_ADMIN_CREDENTIALS = Object.freeze({
     }
 });
 
+// Explicit authorized account bindings for admin accounts
+const AUTHORIZED_ADMIN_ACCOUNT_BINDINGS = Object.freeze({
+    ful21: Object.freeze({
+        usernames: Object.freeze(['ful21']),
+        memberCodes: Object.freeze([])
+    }),
+    muhammadefendi123: Object.freeze({
+        usernames: Object.freeze(['muhammadefendi123', 'muhammadefendi']),
+        memberCodes: Object.freeze(['#956'])
+    }),
+    nanun18: Object.freeze({
+        usernames: Object.freeze(['nanun18']),
+        memberCodes: Object.freeze([])
+    })
+});
+
 const ADMIN_PANEL_SELECTORS = [
     '[data-admin-panel="true"]',
     '[data-admin-only="true"]',
@@ -43,6 +59,15 @@ const ADMIN_PANEL_SELECTORS = [
     'a[href*="panel-admin"]',
     'button[data-target*="admin-panel"]',
     'button[data-target*="panel-admin"]'
+];
+
+const USERNAME_INPUT_SELECTORS = [
+    '#adminUsernameInput',
+    '#adminUsername',
+    '#panelAdminUsername',
+    'input[name="adminUsername"]',
+    'input[name="admin_username"]',
+    'input[data-admin-username="true"]'
 ];
 
 const securityAnomalyTracker = new Map();
@@ -75,12 +100,16 @@ function safeStorageRemove(storage, key) {
     }
 }
 
+function normalizeHandle(value) {
+    return String(value || '').trim().toLowerCase().replace(/^@+/, '');
+}
+
 function extractActiveVoterIdentity() {
     const voter = getVoterSession();
     const memberId = String(voter?.memberId || '').trim().toLowerCase();
     const memberCode = String(voter?.memberCode || '').trim().toUpperCase();
     const piUid = String(voter?.piUid || '').trim().toLowerCase();
-    const piUsername = String(voter?.piUsername || '').trim().toLowerCase().replace(/^@+/, '');
+    const piUsername = normalizeHandle(voter?.piUsername || voter?.fullName || '');
     const walletAddress = String(voter?.walletAddress || '').trim().toLowerCase();
 
     const hasVoterIdentity = Boolean(memberId || memberCode || piUid || piUsername || walletAddress);
@@ -92,6 +121,8 @@ function extractActiveVoterIdentity() {
         walletAddress ? `wal:${walletAddress}` : ''
     ].filter(Boolean).join('|');
 
+    const primaryLoginUsername = piUsername || (memberCode ? memberCode.toLowerCase() : '');
+
     return {
         hasVoterIdentity,
         memberId,
@@ -99,8 +130,21 @@ function extractActiveVoterIdentity() {
         piUid,
         piUsername,
         walletAddress,
+        primaryLoginUsername,
         identitySignature
     };
+}
+
+export function getLoggedInUsernameForAdminAccess() {
+    const adminSession = getAdminSessionRaw();
+    if (adminSession?.username) {
+        return normalizeHandle(adminSession.username);
+    }
+    const voterCtx = extractActiveVoterIdentity();
+    if (voterCtx.hasVoterIdentity) {
+        return voterCtx.piUsername || voterCtx.memberCode.toLowerCase() || '';
+    }
+    return '';
 }
 
 function collectEnvironmentSignals() {
@@ -122,20 +166,62 @@ async function computeSessionFingerprint(username, role, voterSig) {
     return sha256Hex(`${ADMIN_SESSION_FINGERPRINT_SALT}|${username}|${role}|${voterSig || 'none'}|${envSignals}`);
 }
 
+// Adaptive behavioral & anomaly scoring engine running silently in background
+function evaluateAdaptiveAccessRisk(cleanUser, voterCtx, eventType) {
+    const now = Date.now();
+    const actorKey = `${cleanUser || 'anon'}::${voterCtx.identitySignature || 'no-voter'}`;
+    const prev = securityAnomalyTracker.get(actorKey) || {
+        failures: 0,
+        mismatches: 0,
+        lastSeenAt: 0,
+        blockedUntil: 0
+    };
+
+    const withinWindow = now - prev.lastSeenAt < 120000;
+    const isMismatch = eventType.includes('MISMATCH') || eventType.includes('OTHER_ACCOUNT') || eventType.includes('UNAUTHORIZED');
+    const isFailure = eventType.includes('INVALID') || eventType.includes('BLOCKED') || isMismatch;
+
+    const failures = isFailure ? (withinWindow ? prev.failures + 1 : 1) : 0;
+    const mismatches = isMismatch ? (withinWindow ? prev.mismatches + 1 : 1) : 0;
+
+    let riskScore = 0;
+    if (mismatches > 0) riskScore += 0.65;
+    if (voterCtx.hasVoterIdentity && cleanUser && voterCtx.piUsername && voterCtx.piUsername !== cleanUser) {
+        riskScore += 0.45;
+    }
+    riskScore += Math.min(0.4, failures * 0.12);
+
+    const blockedUntil = (failures >= 3 || mismatches >= 2) ? now + 180000 : prev.blockedUntil;
+
+    const updatedState = {
+        failures,
+        mismatches,
+        lastSeenAt: now,
+        blockedUntil,
+        riskScore: Math.min(1, Number(riskScore.toFixed(2)))
+    };
+
+    securityAnomalyTracker.set(actorKey, updatedState);
+    return {
+        ...updatedState,
+        isTemporarilyLocked: now < blockedUntil
+    };
+}
+
 function recordSecurityEvent(eventType, detail = {}) {
     const now = Date.now();
-    const bucketKey = `${eventType}:${String(detail.username || 'unknown')}:${String(detail.voterSignature || 'none')}`;
-    const prev = securityAnomalyTracker.get(bucketKey) || { count: 0, lastAt: 0 };
-    const nextCount = (now - prev.lastAt < 60000) ? prev.count + 1 : 1;
-    securityAnomalyTracker.set(bucketKey, { count: nextCount, lastAt: now });
+    const cleanUser = normalizeHandle(detail.username || '');
+    const voterCtx = extractActiveVoterIdentity();
+    const adaptive = evaluateAdaptiveAccessRisk(cleanUser, voterCtx, eventType);
 
-    const riskLevel = nextCount >= 3 ? 'HIGH' : (nextCount === 2 ? 'MEDIUM' : 'LOW');
+    const riskLevel = adaptive.riskScore >= 0.75 ? 'CRITICAL' : (adaptive.riskScore >= 0.45 ? 'HIGH' : 'MEDIUM');
     const entry = {
         eventType,
         riskLevel,
-        attemptCount: nextCount,
-        username: String(detail.username || ''),
-        voterSignature: String(detail.voterSignature || ''),
+        riskScore: adaptive.riskScore,
+        attemptCount: adaptive.failures,
+        username: cleanUser,
+        voterSignature: String(detail.voterSignature || voterCtx.identitySignature || ''),
         reason: String(detail.reason || ''),
         timestamp: now
     };
@@ -143,7 +229,7 @@ function recordSecurityEvent(eventType, detail = {}) {
     try {
         const raw = safeStorageRead(window.sessionStorage, ADMIN_SECURITY_AUDIT_KEY);
         const list = raw ? JSON.parse(raw) : [];
-        const updated = [entry, ...(Array.isArray(list) ? list : [])].slice(0, 25);
+        const updated = [entry, ...(Array.isArray(list) ? list : [])].slice(0, 30);
         safeStorageWrite(window.sessionStorage, ADMIN_SECURITY_AUDIT_KEY, JSON.stringify(updated));
     } catch {
         // Ignore audit storage errors
@@ -152,10 +238,31 @@ function recordSecurityEvent(eventType, detail = {}) {
     return entry;
 }
 
+function isAccountAuthorizedForAdmin(cleanUser, voterCtx) {
+    if (!cleanUser) return false;
+
+    // If another voter account is actively signed in, block any admin escalation from that account
+    if (voterCtx.hasVoterIdentity) {
+        const activeUser = voterCtx.piUsername;
+        const activeCode = voterCtx.memberCode;
+        const binding = AUTHORIZED_ADMIN_ACCOUNT_BINDINGS[cleanUser];
+
+        const matchesBindingUser = binding?.usernames?.includes(activeUser) || activeUser === cleanUser;
+        const matchesBindingCode = Boolean(activeCode && binding?.memberCodes?.includes(activeCode));
+
+        if (!matchesBindingUser && !matchesBindingCode) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 async function verifyAccountBindingPolicy(cleanUser, role) {
     const voterCtx = extractActiveVoterIdentity();
-    if (!voterCtx.hasVoterIdentity) {
-        return { allowed: true, reason: 'no_conflicting_voter_session', voterCtx };
+
+    if (!isAccountAuthorizedForAdmin(cleanUser, voterCtx)) {
+        return { allowed: false, reason: 'unauthorized_other_account', voterCtx };
     }
 
     try {
@@ -182,18 +289,19 @@ async function verifyAccountBindingPolicy(cleanUser, role) {
                             ? userBinding.member_codes.map(x => String(x).trim().toUpperCase())
                             : [];
                         const allowedPiUsers = Array.isArray(userBinding.pi_usernames)
-                            ? userBinding.pi_usernames.map(x => String(x).trim().toLowerCase().replace(/^@+/, ''))
+                            ? userBinding.pi_usernames.map(x => normalizeHandle(x))
                             : [];
                         const allowedUids = Array.isArray(userBinding.pi_uids)
                             ? userBinding.pi_uids.map(x => String(x).trim().toLowerCase())
                             : [];
 
-                        const matchesCode = voterCtx.memberCode && allowedCodes.includes(voterCtx.memberCode);
-                        const matchesPiUser = voterCtx.piUsername && allowedPiUsers.includes(voterCtx.piUsername);
-                        const matchesUid = voterCtx.piUid && allowedUids.includes(voterCtx.piUid);
-
-                        if ((allowedCodes.length || allowedPiUsers.length || allowedUids.length) && !(matchesCode || matchesPiUser || matchesUid)) {
-                            return { allowed: false, reason: 'account_mismatch', voterCtx };
+                        if (voterCtx.hasVoterIdentity && (allowedCodes.length || allowedPiUsers.length || allowedUids.length)) {
+                            const matchesCode = voterCtx.memberCode && allowedCodes.includes(voterCtx.memberCode);
+                            const matchesPiUser = voterCtx.piUsername && allowedPiUsers.includes(voterCtx.piUsername);
+                            const matchesUid = voterCtx.piUid && allowedUids.includes(voterCtx.piUid);
+                            if (!(matchesCode || matchesPiUser || matchesUid)) {
+                                return { allowed: false, reason: 'account_mismatch', voterCtx };
+                            }
                         }
                     }
                 }
@@ -203,10 +311,14 @@ async function verifyAccountBindingPolicy(cleanUser, role) {
         // Proceed with built-in/session guard if remote binding table is absent
     }
 
-    // Prevent switching an active logged-in voter account into an admin panel session
-    // unless explicitly unbound by locking/logging out the voter session first.
     if (voterCtx.hasVoterIdentity && role === ADMIN_ROLES.FULL) {
-        const allowVoterBridge = voterCtx.piUsername === cleanUser || voterCtx.memberCode === cleanUser.toUpperCase();
+        const binding = AUTHORIZED_ADMIN_ACCOUNT_BINDINGS[cleanUser];
+        const allowVoterBridge =
+            voterCtx.piUsername === cleanUser ||
+            voterCtx.memberCode === cleanUser.toUpperCase() ||
+            Boolean(binding?.usernames?.includes(voterCtx.piUsername)) ||
+            Boolean(voterCtx.memberCode && binding?.memberCodes?.includes(voterCtx.memberCode));
+
         if (!allowVoterBridge) {
             return {
                 allowed: false,
@@ -374,45 +486,54 @@ export function setVoterSession(memberRecord, piUser = null) {
         loggedInAt: Date.now()
     };
     safeStorageWrite(window.sessionStorage, VOTER_SESSION_KEY, JSON.stringify(payload));
+    lockAdminPanelButtons(document);
+    syncLockedUsernameFields(document);
     return payload;
 }
 
 export function clearVoterSession() {
     safeStorageRemove(window.sessionStorage, VOTER_SESSION_KEY);
+    lockAdminPanelButtons(document);
+    syncLockedUsernameFields(document);
 }
 
-export function getAdminSession() {
+function getAdminSessionRaw() {
     try {
         const raw = safeStorageRead(window.sessionStorage, ADMIN_SESSION_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || parsed.verified !== true || !parsed.username) return null;
+        return parsed;
+    } catch {
+        return null;
+    }
+}
+
+export function getAdminSession() {
+    try {
+        const parsed = getAdminSessionRaw();
+        if (!parsed) return null;
         const role = normalizeRole(parsed.role);
         const voterCtx = extractActiveVoterIdentity();
 
-        // If bound to a specific account or blocked when another account is active, invalidate
-        if (parsed.boundVoterSignature && voterCtx.hasVoterIdentity && parsed.boundVoterSignature !== voterCtx.identitySignature) {
+        if (!isAccountAuthorizedForAdmin(normalizeHandle(parsed.username), voterCtx)) {
             recordSecurityEvent('SESSION_ACCOUNT_MISMATCH', {
+                username: parsed.username,
+                voterSignature: voterCtx.identitySignature,
+                reason: 'Active account is not authorized for this admin session'
+            });
+            safeStorageRemove(window.sessionStorage, ADMIN_SESSION_KEY);
+            return null;
+        }
+
+        if (parsed.boundVoterSignature && voterCtx.hasVoterIdentity && parsed.boundVoterSignature !== voterCtx.identitySignature) {
+            recordSecurityEvent('BOUND_SESSION_MISMATCH', {
                 username: parsed.username,
                 voterSignature: voterCtx.identitySignature,
                 reason: 'Active account differs from bound admin session'
             });
             safeStorageRemove(window.sessionStorage, ADMIN_SESSION_KEY);
             return null;
-        }
-
-        if (!parsed.boundVoterSignature && voterCtx.hasVoterIdentity && role === ADMIN_ROLES.FULL) {
-            const allowVoterBridge = voterCtx.piUsername === String(parsed.username).toLowerCase()
-                || voterCtx.memberCode === String(parsed.username).toUpperCase();
-            if (!allowVoterBridge) {
-                recordSecurityEvent('OTHER_ACCOUNT_ADMIN_BLOCKED', {
-                    username: parsed.username,
-                    voterSignature: voterCtx.identitySignature,
-                    reason: 'Another account is currently active'
-                });
-                safeStorageRemove(window.sessionStorage, ADMIN_SESSION_KEY);
-                return null;
-            }
         }
 
         return {
@@ -519,22 +640,45 @@ async function verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash) {
 }
 
 export async function verifyAdminCredentials(rawUsername, rawPassword) {
-    const cleanUser = String(rawUsername || '').trim().toLowerCase();
+    const voterCtx = extractActiveVoterIdentity();
+    const lockedUsername = getLoggedInUsernameForAdminAccess();
+    const effectiveUser = lockedUsername || normalizeHandle(rawUsername);
     const cleanPass = String(rawPassword || '').trim();
-    if (!cleanUser || !cleanPass) return false;
+
+    if (!effectiveUser || !cleanPass) return false;
+
+    const adaptiveStatus = evaluateAdaptiveAccessRisk(effectiveUser, voterCtx, 'VERIFY_CREDENTIALS');
+    if (adaptiveStatus.isTemporarilyLocked) {
+        recordSecurityEvent('TEMPORARY_SECURITY_LOCKOUT', {
+            username: effectiveUser,
+            voterSignature: voterCtx.identitySignature,
+            reason: 'Repeated unauthorized admin verification attempts'
+        });
+        return false;
+    }
+
+    // If a logged-in account is present and does not match the requested admin account, reject immediately
+    if (voterCtx.hasVoterIdentity && !isAccountAuthorizedForAdmin(effectiveUser, voterCtx)) {
+        recordSecurityEvent('BLOCKED_OTHER_ACCOUNT_ADMIN_LOGIN', {
+            username: effectiveUser,
+            voterSignature: voterCtx.identitySignature,
+            reason: 'Logged-in account is not authorized to access admin panel'
+        });
+        return false;
+    }
 
     const [builtInMap, inputUserHash, inputPassHash] = await Promise.all([
         getBuiltInAdminCredentialMap(),
-        sha256Hex(cleanUser),
+        sha256Hex(effectiveUser),
         sha256Hex(cleanPass)
     ]);
 
     let matchedRole = null;
-    const builtInEntry = builtInMap[cleanUser];
+    const builtInEntry = builtInMap[effectiveUser];
     if (builtInEntry && constantTimeEquals(inputPassHash, builtInEntry.passwordHash)) {
         matchedRole = builtInEntry.role;
     } else {
-        const governanceResult = await verifyGovernanceAdmin(cleanUser, inputUserHash, inputPassHash);
+        const governanceResult = await verifyGovernanceAdmin(effectiveUser, inputUserHash, inputPassHash);
         if (governanceResult?.valid) {
             matchedRole = governanceResult.role;
         }
@@ -542,36 +686,58 @@ export async function verifyAdminCredentials(rawUsername, rawPassword) {
 
     if (!matchedRole) {
         recordSecurityEvent('INVALID_ADMIN_CREDENTIALS', {
-            username: cleanUser,
-            voterSignature: extractActiveVoterIdentity().identitySignature,
+            username: effectiveUser,
+            voterSignature: voterCtx.identitySignature,
             reason: 'Invalid username or password'
         });
         return false;
     }
 
-    const bindingCheck = await verifyAccountBindingPolicy(cleanUser, matchedRole);
+    const bindingCheck = await verifyAccountBindingPolicy(effectiveUser, matchedRole);
     if (!bindingCheck.allowed) {
-        recordSecurityEvent('BLOCKED_OTHER_ACCOUNT_ADMIN_LOGIN', {
-            username: cleanUser,
+        recordSecurityEvent('BLOCKED_BINDING_MISMATCH', {
+            username: effectiveUser,
             voterSignature: bindingCheck.voterCtx.identitySignature,
             reason: bindingCheck.reason
         });
         return false;
     }
 
-    await persistAdminSession(cleanUser, matchedRole, bindingCheck.voterCtx.identitySignature);
+    await persistAdminSession(effectiveUser, matchedRole, bindingCheck.voterCtx.identitySignature);
+    lockAdminPanelButtons(document);
+    syncLockedUsernameFields(document);
     return true;
 }
 
 export async function verifyAdminPassword(rawPassword) {
+    const voterCtx = extractActiveVoterIdentity();
+    const lockedUsername = getLoggedInUsernameForAdminAccess();
     const cleanPass = String(rawPassword || '').trim();
     if (!cleanPass) return false;
+
+    const adaptiveStatus = evaluateAdaptiveAccessRisk(lockedUsername, voterCtx, 'VERIFY_PASSWORD');
+    if (adaptiveStatus.isTemporarilyLocked) {
+        recordSecurityEvent('TEMPORARY_SECURITY_LOCKOUT', {
+            username: lockedUsername,
+            voterSignature: voterCtx.identitySignature,
+            reason: 'Repeated unauthorized password verification attempts'
+        });
+        return false;
+    }
 
     const builtInMap = await getBuiltInAdminCredentialMap();
     const inputPassHash = await sha256Hex(cleanPass);
 
     for (const [uname, entry] of Object.entries(builtInMap)) {
         if (constantTimeEquals(inputPassHash, entry.passwordHash)) {
+            if (lockedUsername && lockedUsername !== uname) {
+                recordSecurityEvent('USERNAME_SESSION_MISMATCH', {
+                    username: uname,
+                    voterSignature: voterCtx.identitySignature,
+                    reason: `Password belongs to ${uname}, active user is ${lockedUsername}`
+                });
+                return false;
+            }
             const bindingCheck = await verifyAccountBindingPolicy(uname, entry.role);
             if (!bindingCheck.allowed) {
                 recordSecurityEvent('BLOCKED_OTHER_ACCOUNT_PASSWORD_LOGIN', {
@@ -582,12 +748,15 @@ export async function verifyAdminPassword(rawPassword) {
                 return false;
             }
             await persistAdminSession(uname, entry.role, bindingCheck.voterCtx.identitySignature);
+            lockAdminPanelButtons(document);
+            syncLockedUsernameFields(document);
             return true;
         }
     }
 
     recordSecurityEvent('INVALID_ADMIN_PASSWORD', {
-        voterSignature: extractActiveVoterIdentity().identitySignature,
+        username: lockedUsername,
+        voterSignature: voterCtx.identitySignature,
         reason: 'Password did not match any authorized admin account'
     });
     return false;
@@ -595,6 +764,8 @@ export async function verifyAdminPassword(rawPassword) {
 
 export function logoutAdmin() {
     safeStorageRemove(window.sessionStorage, ADMIN_SESSION_KEY);
+    lockAdminPanelButtons(document);
+    syncLockedUsernameFields(document);
 }
 
 export function lockAdminPanel(redirectUrl = 'index.html?admin_locked=1') {
@@ -648,6 +819,53 @@ export function enforceAdminWriteAccess(onBlocked = null) {
     return true;
 }
 
+export function syncLockedUsernameFields(rootElement = document) {
+    const container = rootElement && typeof rootElement.querySelectorAll === 'function'
+        ? rootElement
+        : document;
+    const lockedUsername = getLoggedInUsernameForAdminAccess();
+    const selector = USERNAME_INPUT_SELECTORS.join(', ');
+
+    container.querySelectorAll(selector).forEach((inputEl) => {
+        if (!inputEl) return;
+        inputEl.value = lockedUsername;
+        inputEl.defaultValue = lockedUsername;
+        inputEl.readOnly = true;
+        inputEl.setAttribute('readonly', 'readonly');
+        inputEl.setAttribute('aria-readonly', 'true');
+        inputEl.setAttribute('autocomplete', 'off');
+        inputEl.classList.add('cursor-not-allowed', 'opacity-80', 'select-none');
+
+        if (!inputEl.dataset.usernameLockBound) {
+            inputEl.dataset.usernameLockBound = 'true';
+
+            const enforceValue = () => {
+                const currentLocked = getLoggedInUsernameForAdminAccess();
+                if (inputEl.value !== currentLocked) {
+                    inputEl.value = currentLocked;
+                }
+            };
+
+            inputEl.addEventListener('input', enforceValue);
+            inputEl.addEventListener('change', enforceValue);
+            inputEl.addEventListener('keydown', (ev) => {
+                if (
+                    ev.key === 'Backspace' ||
+                    ev.key === 'Delete' ||
+                    (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey)
+                ) {
+                    ev.preventDefault();
+                    enforceValue();
+                }
+            });
+            inputEl.addEventListener('paste', (ev) => {
+                ev.preventDefault();
+                enforceValue();
+            });
+        }
+    });
+}
+
 function setAdminPanelButtonLockedState(el, locked) {
     if (!el || !el.style) return;
     if (locked) {
@@ -687,10 +905,16 @@ export function lockAdminPanelButtons(rootElement = document) {
     const container = rootElement && typeof rootElement.querySelectorAll === 'function'
         ? rootElement
         : document;
-    const isAuthorized = isAdminAuthenticated();
-    const selector = ADMIN_PANEL_SELECTORS.join(', ');
+    const voterCtx = extractActiveVoterIdentity();
+    const adminSession = getAdminSession();
+    const isAuthorized = Boolean(
+        adminSession &&
+        isAccountAuthorizedForAdmin(normalizeHandle(adminSession.username), voterCtx)
+    );
 
+    const selector = ADMIN_PANEL_SELECTORS.join(', ');
     const matchedNodes = new Set(container.querySelectorAll(selector));
+
     container.querySelectorAll('button, a').forEach((node) => {
         const labelText = String(node.textContent || '').trim().toLowerCase();
         const ariaText = String(node.getAttribute('aria-label') || '').trim().toLowerCase();
@@ -718,6 +942,7 @@ export function applyAdminReadOnlyUi(rootElement = document, options = {}) {
     const lockSelector = options.lockButtonSelector || '[data-admin-lock="true"]';
 
     lockAdminPanelButtons(container);
+    syncLockedUsernameFields(container);
 
     const actionTargets = container.querySelectorAll(
         '[data-admin-write="true"], [data-admin-action="true"], form[data-admin-form="true"] button[type="submit"], form[data-admin-form="true"] input, form[data-admin-form="true"] select, form[data-admin-form="true"] textarea'
@@ -763,6 +988,7 @@ function installStealthAdminGuard() {
 
     const syncGuards = () => {
         lockAdminPanelButtons(document);
+        syncLockedUsernameFields(document);
     };
 
     if (document.readyState === 'loading') {
@@ -771,24 +997,52 @@ function installStealthAdminGuard() {
         syncGuards();
     }
 
+    if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver(() => {
+            syncLockedUsernameFields(document);
+            lockAdminPanelButtons(document);
+        });
+        const startObserver = () => {
+            if (document.body) {
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
+        };
+        if (document.body) {
+            startObserver();
+        } else {
+            document.addEventListener('DOMContentLoaded', startObserver, { once: true });
+        }
+    }
+
     document.addEventListener('click', (event) => {
         const target = event.target?.closest?.('button, a, [data-admin-panel="true"], [data-admin-only="true"]');
         if (!target) return;
+
         const labelText = String(target.textContent || '').trim().toLowerCase();
         const isPanelTrigger =
             target.matches?.(ADMIN_PANEL_SELECTORS.join(', ')) ||
             labelText === 'panel admin' ||
             labelText.includes('panel admin');
 
-        if (isPanelTrigger && !isAdminAuthenticated()) {
-            event.preventDefault();
-            event.stopPropagation();
-            recordSecurityEvent('UNAUTHORIZED_ADMIN_PANEL_TRIGGER', {
-                username: '',
-                voterSignature: extractActiveVoterIdentity().identitySignature,
-                reason: 'Blocked click on admin panel trigger without valid session'
-            });
-            setAdminPanelButtonLockedState(target, true);
+        if (isPanelTrigger) {
+            const voterCtx = extractActiveVoterIdentity();
+            const adminSession = getAdminSession();
+            const authorized = Boolean(
+                adminSession &&
+                isAccountAuthorizedForAdmin(normalizeHandle(adminSession.username), voterCtx)
+            );
+
+            if (!authorized) {
+                event.preventDefault();
+                event.stopPropagation();
+                recordSecurityEvent('UNAUTHORIZED_ADMIN_PANEL_TRIGGER', {
+                    username: getLoggedInUsernameForAdminAccess(),
+                    voterSignature: voterCtx.identitySignature,
+                    reason: 'Blocked admin panel access for unauthorized or non-admin account'
+                });
+                setAdminPanelButtonLockedState(target, true);
+                syncLockedUsernameFields(document);
+            }
         }
     }, true);
 
