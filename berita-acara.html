@@ -783,18 +783,53 @@
             }).join('');
         }
 
+        function populateScheduleDropdown(list, preferredId = '') {
+            const ordered = sortSchedulesNewestFirst(list);
+            schedules = ordered;
+            scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
+                ordered.map(s => `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.title)}</option>`).join('');
+
+            const urlId = getScheduleIdFromUrl();
+            const bridgeContextId = readSelectedScheduleContextBridge();
+
+            if (preferredId && ordered.some(s => String(s.id) === String(preferredId))) {
+                scheduleSelect.value = preferredId;
+            } else if (urlId && ordered.some(s => String(s.id) === String(urlId))) {
+                scheduleSelect.value = urlId;
+            } else if (bridgeContextId && ordered.some(s => String(s.id) === String(bridgeContextId))) {
+                scheduleSelect.value = bridgeContextId;
+            } else if (ordered.length > 0) {
+                scheduleSelect.value = ordered[0].id;
+            }
+        }
+
         async function init() {
             syncLanguageButtons();
-            const { data } = await supabase.from('voting_schedules').select('*').order('start_time', { ascending: false });
-            schedules = data || [];
-            const urlId = getScheduleIdFromUrl();
-            scheduleSelect.innerHTML = `<option value="">${t('select_schedule')}</option>` +
-                schedules.map(s => `<option value="${escapeHtml(String(s.id))}">${escapeHtml(s.title)}</option>`).join('');
+            const cachedSchedules = readCachedSchedulesBridge();
+            if (cachedSchedules.length > 0) {
+                populateScheduleDropdown(cachedSchedules);
+                await renderMinutes();
+            }
 
-            if (urlId && schedules.some(s => String(s.id) === String(urlId))) {
-                scheduleSelect.value = urlId;
-            } else if (schedules.length > 0) {
-                scheduleSelect.value = schedules[0].id;
+            let schedRes = await supabase
+                .from('voting_schedules')
+                .select('*')
+                .order('created_at', { ascending: false, nullsFirst: false })
+                .order('start_time', { ascending: false });
+
+            if (schedRes.error) {
+                schedRes = await supabase
+                    .from('voting_schedules')
+                    .select('*')
+                    .order('start_time', { ascending: false });
+            }
+
+            const remoteSchedules = sortSchedulesNewestFirst(schedRes.data || []);
+            if (remoteSchedules.length > 0) {
+                try {
+                    localStorage.setItem(SHARED_SCHEDULES_CACHE_KEY, JSON.stringify(remoteSchedules));
+                } catch (_) {}
+                populateScheduleDropdown(remoteSchedules, scheduleSelect.value);
             }
             await renderMinutes();
         }
