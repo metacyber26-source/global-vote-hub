@@ -476,6 +476,41 @@
             };
         }
 
+        const REGISTRATION_SYNC_CHANNEL_NAME = 'gvh_realtime_sync_v1';
+        const registrationSyncChannel = typeof BroadcastChannel !== 'undefined'
+            ? new BroadcastChannel(REGISTRATION_SYNC_CHANNEL_NAME)
+            : null;
+
+        let reportBridgeHelper = null;
+        import('./js/report-sync-bridge.js')
+            .then((mod) => {
+                reportBridgeHelper = mod;
+            })
+            .catch(() => {});
+
+        function publishRegistrationSync(memberRecord) {
+            const eventDetail = {
+                event: 'MEMBER_REGISTERED',
+                payload: {
+                    member_code: memberRecord?.member_code || '',
+                    username: memberRecord?.username || '',
+                    chapter: memberRecord?.chapter || '',
+                    status: memberRecord?.status || 'ACTIVE',
+                    updated_at: new Date().toISOString()
+                },
+                timestamp: Date.now()
+            };
+            try {
+                registrationSyncChannel?.postMessage(eventDetail);
+            } catch (_) {}
+            try {
+                window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail: eventDetail }));
+            } catch (_) {}
+            if (reportBridgeHelper?.readActiveSessionBridge) {
+                reportBridgeHelper.readActiveSessionBridge();
+            }
+        }
+
         function upsertLocalMembersSnapshot(memberRecord) {
             try {
                 const raw = localStorage.getItem(MEMBERS_SNAPSHOT_KEY);
@@ -486,8 +521,14 @@
                         String(item.member_code || '').toUpperCase() !== String(memberRecord.member_code || '').toUpperCase() &&
                         String(item.username || '').toLowerCase() !== String(memberRecord.username || '').toLowerCase()
                 );
-                const next = [{ ...memberRecord, created_at: memberRecord.created_at || new Date().toISOString() }, ...filtered];
+                const normalizedRecord = {
+                    ...memberRecord,
+                    created_at: memberRecord.created_at || new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                };
+                const next = [normalizedRecord, ...filtered];
                 localStorage.setItem(MEMBERS_SNAPSHOT_KEY, JSON.stringify(next));
+                publishRegistrationSync(normalizedRecord);
             } catch (_) {}
         }
 
