@@ -331,12 +331,55 @@
         const SHARED_BROADCAST_CHANNEL = 'gvh_realtime_bridge_v1';
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+        const UNIFIED_REALTIME_CHANNEL = 'gvh_realtime_sync_v1';
         let bridgeChannel = null;
+        let unifiedSyncChannel = null;
+        let reportBridgeModule = null;
+
         try {
             if (typeof BroadcastChannel !== 'undefined') {
                 bridgeChannel = new BroadcastChannel(SHARED_BROADCAST_CHANNEL);
+                unifiedSyncChannel = new BroadcastChannel(UNIFIED_REALTIME_CHANNEL);
             }
         } catch (_) {}
+
+        import('./js/report-sync-bridge.js')
+            .then((mod) => {
+                reportBridgeModule = mod;
+            })
+            .catch(() => {});
+
+        function publishScheduleRealtimeEvent(eventName, payload = {}) {
+            const detail = {
+                event: eventName,
+                payload: {
+                    ...payload,
+                    updated_at: new Date().toISOString()
+                },
+                timestamp: Date.now()
+            };
+            try {
+                unifiedSyncChannel?.postMessage(detail);
+            } catch (_) {}
+            try {
+                window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail }));
+            } catch (_) {}
+        }
+
+        function deriveReuploadProposalCode(baseCode = '', existingProposals = []) {
+            const cleanedBase = String(baseCode || 'PROP').trim().toUpperCase().replace(/-REV\d+$/i, '');
+            const existingCodes = new Set(
+                (Array.isArray(existingProposals) ? existingProposals : [])
+                    .map((item) => String(item?.proposal_code || '').trim().toUpperCase())
+            );
+            let rev = 2;
+            let candidate = `${cleanedBase}-REV${rev}`;
+            while (existingCodes.has(candidate)) {
+                rev += 1;
+                candidate = `${cleanedBase}-REV${rev}`;
+            }
+            return candidate;
+        }
 
         function isStrictUuid(value) {
             return typeof value === 'string' && UUID_REGEX.test(value.trim());
@@ -391,6 +434,14 @@
                         ts: Date.now()
                     });
                 }
+                if (reportBridgeModule?.readActiveSessionBridge) {
+                    reportBridgeModule.readActiveSessionBridge();
+                }
+                publishScheduleRealtimeEvent('SCHEDULES_UPDATED', {
+                    schedule_id: targetSelected?.id || '',
+                    title: targetSelected?.title || '',
+                    total_schedules: sorted.length
+                });
             } catch (_) {}
         }
 
@@ -700,17 +751,40 @@
             `;
         }
 
-        function applyProposalToScheduleForm(proposal) {
+        function applyProposalToScheduleForm(proposal, options = {}) {
             if (!proposal) return;
 
-            activeApprovedProposal = proposal;
+            const isReupload = Boolean(options.isReupload);
+            const nextRoundNumber = isReupload
+                ? (Number(proposal.reupload_round || 1) + 1)
+                : Number(proposal.reupload_round || 1);
+            const nextProposalCode = isReupload
+                ? deriveReuploadProposalCode(proposal.proposal_code, allProposals)
+                : (proposal.proposal_code || '');
 
-            titleInput.value = proposal.voting_title || '';
+            const cleanBaseTitle = String(proposal.voting_title || '')
+                .replace(/\s*\[Voting Ulang(?:\s*#\d+)?\]\s*$/i, '')
+                .trim();
+
+            activeApprovedProposal = {
+                ...proposal,
+                _isReupload: isReupload,
+                _originalProposalId: proposal.id || null,
+                _originalProposalCode: proposal.proposal_code || '',
+                _previousScheduleId: proposal.linked_schedule_id || null,
+                _reuploadRound: nextRoundNumber,
+                _reuploadProposalCode: nextProposalCode
+            };
+
+            titleInput.value = isReupload
+                ? `${cleanBaseTitle} [Voting Ulang #${nextRoundNumber}]`
+                : (proposal.voting_title || '');
             categoryInput.value = proposal.voting_category || 'Tata Kelola Global';
             votingFeeInput.value = Number(proposal.voting_fee_pi || 0);
             objectiveInput.value = proposal.voting_objective || '';
             subjectDetailInput.value = proposal.voting_subject_detail || '';
             descriptionInput.value = proposal.voting_description || '';
+
 
             const refLink = (proposal.reference_link || '').trim();
             const refTitle = (proposal.reference_link_title || '').trim();
@@ -760,17 +834,36 @@
             renderTransferredProposalMedia(transferredProposalMedia);
 
             const banner = document.getElementById('approvedProposalContextBanner');
+            const bannerTitleEl = document.getElementById('approvedBannerTitle');
+            const bannerDescEl = document.getElementById('approvedBannerDesc');
             banner.classList.remove('hidden');
-            document.getElementById('approvedBannerTitle').textContent =
-                `APPROVE PENGAJUAN ${proposal.proposal_code || ''} — ${proposal.proposer_name || 'Pengaju'}`;
+
+            if (isReupload) {
+                banner.className = 'mb-4 rounded-xl bg-cyan-500/15 border border-cyan-400/50 p-3.5 space-y-1';
+                bannerTitleEl.className = 'text-xs font-extrabold text-cyan-300';
+                bannerTitleEl.textContent =
+                    `MODE UPLOAD ULANG (VOTING ULANG #${nextRoundNumber}) • ${nextProposalCode} — ${proposal.proposer_name || 'Pengaju'}`;
+                bannerDescEl.innerHTML =
+                    `Sesi ini akan disimpan sebagai <strong>jadwal voting baru yang terpisah sepenuhnya</strong> dari data voting sebelumnya (${escapeHtml(proposal.proposal_code || '-')}). Isi <strong>Waktu Mulai</strong>, <strong>Waktu Selesai</strong>, dan <strong>Reward (Pi)</strong> lalu klik <strong>Simpan Jadwal</strong>.`;
+            } else {
+                banner.className = 'mb-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3.5 space-y-1';
+                bannerTitleEl.className = 'text-xs font-extrabold text-emerald-300';
+                bannerTitleEl.textContent =
+                    `APPROVE PENGAJUAN ${proposal.proposal_code || ''} — ${proposal.proposer_name || 'Pengaju'}`;
+                bannerDescEl.innerHTML =
+                    `Data materi, biaya voting, link, gambar, video, audio, dan identitas pengaju telah terisi otomatis. Admin wajib mengisi: <strong>Waktu Mulai</strong>, <strong>Waktu Selesai</strong>, dan <strong>Reward per Partisipan (Pi)</strong>.`;
+            }
 
             document.getElementById('scheduleCreatorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
             setTimeout(() => startTimeInput.focus(), 350);
             setFeedback(
-                `Data pengajuan (teks, link, dan ${normalizedMedia.length} lampiran media) otomatis terisi. Lengkapi Waktu Mulai, Waktu Selesai, dan Reward (Pi) lalu klik Simpan Jadwal.`,
+                isReupload
+                    ? `Mode Upload Ulang siap (${nextProposalCode}). Data voting lama tetap utuh; atur jadwal baru lalu klik Simpan Jadwal.`
+                    : `Data pengajuan (teks, link, dan ${normalizedMedia.length} lampiran media) otomatis terisi. Lengkapi Waktu Mulai, Waktu Selesai, dan Reward (Pi) lalu klik Simpan Jadwal.`,
                 'success'
             );
         }
+
 
         async function deleteProposalRecord(proposal) {
             const propKey = String(proposal.id || proposal._queueKey || proposal.proposal_code);
@@ -957,28 +1050,52 @@
                             ${mediaPreviewHtml}
                         </div>
 
-                        <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-end gap-2">
-                            ${isPending && isAdmin ? `
-                                <button type="button" data-proposal-idx="${index}"
-                                    class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
-                                    Tolak Pengajuan
-                                </button>
-                                <button type="button" data-proposal-idx="${index}"
-                                    class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
-                                    Approve &amp; Isi Jadwal
-                                </button>
-                            ` : ''}
+                        <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                ${isAdmin ? `
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="reupload-proposal-btn px-3.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/45 text-xs font-bold transition"
+                                        title="Jadwalkan voting ulang sebagai sesi baru yang terpisah dari hasil voting sebelumnya">
+                                        Upload ulang
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                                ${isPending && isAdmin ? `
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="reject-proposal-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
+                                        Tolak Pengajuan
+                                    </button>
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="approve-proposal-btn px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 text-xs font-extrabold shadow">
+                                        Approve &amp; Isi Jadwal
+                                    </button>
+                                ` : ''}
 
-                            ${isProcessed && isAdmin ? `
-                                <button type="button" data-proposal-idx="${index}"
-                                    class="delete-proposal-btn px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 text-xs font-bold transition">
-                                    Hapus Antrean
-                                </button>
-                            ` : ''}
+                                ${isProcessed && isAdmin ? `
+                                    <button type="button" data-proposal-idx="${index}"
+                                        class="delete-proposal-btn px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/45 text-xs font-bold transition">
+                                        Hapus Antrean
+                                    </button>
+                                ` : ''}
+                            </div>
                         </div>
                     </div>
                 `;
             }).join('');
+
+            document.querySelectorAll('.reupload-proposal-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (!checkAdminPrivilege()) {
+                        setFeedback('Akses ditolak: Hanya Admin yang dapat melakukan upload ulang jadwal.', 'error');
+                        return;
+                    }
+                    const idx = Number(btn.getAttribute('data-proposal-idx'));
+                    const proposal = filteredProposals[idx];
+                    if (!proposal) return;
+                    applyProposalToScheduleForm(proposal, { isReupload: true });
+                });
+            });
 
             document.querySelectorAll('.approve-proposal-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
@@ -989,9 +1106,10 @@
                     const idx = Number(btn.getAttribute('data-proposal-idx'));
                     const proposal = filteredProposals[idx];
                     if (!proposal) return;
-                    applyProposalToScheduleForm(proposal);
+                    applyProposalToScheduleForm(proposal, { isReupload: false });
                 });
             });
+
 
             document.querySelectorAll('.reject-proposal-btn').forEach((btn) => {
                 btn.addEventListener('click', async () => {
@@ -1797,7 +1915,63 @@
                 if (activeApprovedProposal) {
                     const approvedAt = new Date().toISOString();
                     const adminUser = getAdminSession()?.username || 'admin';
-                    if (activeApprovedProposal._source === 'queue' && activeApprovedProposal._queueKey) {
+                    const isReuploadSession = Boolean(activeApprovedProposal._isReupload);
+
+                    if (isReuploadSession) {
+                        const reuploadCode = activeApprovedProposal._reuploadProposalCode
+                            || deriveReuploadProposalCode(activeApprovedProposal.proposal_code, allProposals);
+                        const reuploadRound = Number(activeApprovedProposal._reuploadRound || 2);
+
+                        const isolatedReuploadRecord = {
+                            proposal_code: reuploadCode,
+                            voting_title: schedulePayload.title,
+                            voting_category: schedulePayload.category,
+                            voting_fee_pi: schedulePayload.voting_fee_pi,
+                            voting_objective: schedulePayload.voting_objective,
+                            voting_subject_detail: schedulePayload.voting_subject_detail,
+                            voting_description: schedulePayload.description,
+                            reference_link: schedulePayload.document_url,
+                            reference_link_title: activeApprovedProposal.reference_link_title || null,
+                            proposer_name: schedulePayload.proposer_name,
+                            proposer_organization: schedulePayload.proposer_organization,
+                            proposer_role_title: schedulePayload.proposer_role_title,
+                            proposer_country_region: activeApprovedProposal.proposer_country_region || null,
+                            proposer_contact: activeApprovedProposal.proposer_contact || null,
+                            proposer_username: activeApprovedProposal.proposer_username || null,
+                            proposer_wallet_address: activeApprovedProposal.proposer_wallet_address || null,
+                            attachments_json: Array.isArray(transferredProposalMedia) ? transferredProposalMedia : [],
+                            approval_status: 'APPROVED',
+                            approved_by: adminUser,
+                            approved_at: approvedAt,
+                            linked_schedule_id: createdSchedule.id,
+                            reupload_from_code: activeApprovedProposal._originalProposalCode || null,
+                            reupload_from_schedule_id: activeApprovedProposal._previousScheduleId || null,
+                            reupload_round: reuploadRound,
+                            created_at: approvedAt
+                        };
+
+                        const insProposalRes = await supabase
+                            .from('voting_proposals')
+                            .insert([isolatedReuploadRecord])
+                            .select()
+                            .single();
+
+                        if (!insProposalRes.error && insProposalRes.data?.id) {
+                            await supabase
+                                .from('voting_schedules')
+                                .update({ proposal_id: insProposalRes.data.id })
+                                .eq('id', createdSchedule.id);
+                        } else {
+                            await supabase
+                                .from('app_settings')
+                                .upsert({
+                                    setting_key: `proposal_queue_${reuploadCode}`,
+                                    setting_value: isolatedReuploadRecord,
+                                    updated_by: adminUser,
+                                    updated_at: approvedAt
+                                }, { onConflict: 'setting_key' });
+                        }
+                    } else if (activeApprovedProposal._source === 'queue' && activeApprovedProposal._queueKey) {
                         const updatedQueueObj = {
                             ...activeApprovedProposal,
                             id: isStrictUuid(activeApprovedProposal.id) ? activeApprovedProposal.id : null,
@@ -1808,6 +1982,12 @@
                         };
                         delete updatedQueueObj._source;
                         delete updatedQueueObj._queueKey;
+                        delete updatedQueueObj._isReupload;
+                        delete updatedQueueObj._originalProposalId;
+                        delete updatedQueueObj._originalProposalCode;
+                        delete updatedQueueObj._previousScheduleId;
+                        delete updatedQueueObj._reuploadRound;
+                        delete updatedQueueObj._reuploadProposalCode;
 
                         await supabase
                             .from('app_settings')
@@ -1829,6 +2009,7 @@
                             .eq('id', activeApprovedProposal.id);
                     }
                 }
+
 
                 allSchedules = sortSchedulesNewestFirst([createdSchedule, ...allSchedules.filter((s) => String(s.id) !== String(createdSchedule.id))]);
                 syncSchedulesToSharedBridge(allSchedules, createdSchedule);
@@ -1899,8 +2080,28 @@
 
         document.addEventListener('visibilitychange', handleScheduleVisibility);
         window.addEventListener('focus', handleScheduleFocus);
-        window.addEventListener('storage', () => {
+        const handleUnifiedChannelSync = (ev) => {
+            const eventName = ev?.data?.event || ev?.data?.type || '';
+            if (
+                eventName === 'PROPOSAL_SUBMITTED' ||
+                eventName === 'SCHEDULES_UPDATED' ||
+                eventName === 'SCHEDULES_SYNCED' ||
+                eventName === 'SESSION_REPORT_UPDATED' ||
+                eventName === 'CLAIMS_UPDATED'
+            ) {
+                loadPendingProposals();
+                loadSchedules();
+            }
+        };
+
+        unifiedSyncChannel?.addEventListener('message', handleUnifiedChannelSync);
+        bridgeChannel?.addEventListener('message', handleUnifiedChannelSync);
+
+        window.addEventListener('storage', (ev) => {
             syncAdminHeaderBadge();
+            if (ev?.key === SHARED_SCHEDULES_CACHE_KEY || ev?.key === SHARED_ACTIVE_TOPIC_KEY) {
+                loadSchedules();
+            }
             renderProposalsList();
             renderSchedules();
         });
@@ -1909,8 +2110,20 @@
         window.addEventListener('beforeunload', () => {
             clearInterval(clockInterval);
             clearObjectUrls();
-            if (bridgeChannel) { try { bridgeChannel.close(); } catch (_) {} }
+            if (unifiedSyncChannel) {
+                try {
+                    unifiedSyncChannel.removeEventListener('message', handleUnifiedChannelSync);
+                    unifiedSyncChannel.close();
+                } catch (_) {}
+            }
+            if (bridgeChannel) {
+                try {
+                    bridgeChannel.removeEventListener('message', handleUnifiedChannelSync);
+                    bridgeChannel.close();
+                } catch (_) {}
+            }
             document.removeEventListener('visibilitychange', handleScheduleVisibility);
+
             window.removeEventListener('focus', handleScheduleFocus);
             unsubProposals();
             unsubProposalQueue();
