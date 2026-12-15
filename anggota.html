@@ -1350,16 +1350,28 @@
                 renderMembers();
             }
         };
+        const handleChannelSync = (ev) => {
+            const eventName = ev?.data?.event || '';
+            if (eventName === 'MEMBER_REGISTERED' || eventName === 'CLAIMS_UPDATED' || eventName === 'SESSION_REPORT_UPDATED') {
+                if (enforcePiBrowserAccess()) loadMembers(false);
+            }
+        };
 
+        membersSyncChannel?.addEventListener('message', handleChannelSync);
         window.addEventListener('storage', handleStorageSync);
         document.addEventListener('visibilitychange', handleVisibilitySync);
         window.addEventListener('focus', handleFocusSync);
         window.addEventListener('pagehide', () => {
+            membersSyncChannel?.removeEventListener('message', handleChannelSync);
             window.removeEventListener('storage', handleStorageSync);
             document.removeEventListener('visibilitychange', handleVisibilitySync);
             window.removeEventListener('focus', handleFocusSync);
             unsubMembers();
+            try {
+                membersSyncChannel?.close();
+            } catch (_) {}
         }, { once: true });
+
 
         ensureStableNavigationContext();
         if (enforcePiBrowserAccess()) {
