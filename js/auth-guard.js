@@ -290,24 +290,38 @@ function recordSecurityEvent(eventType, detail = {}) {
 }
 
 function isAccountAuthorizedForAdmin(cleanUser, voterCtx) {
-    if (!cleanUser) return false;
+    const normalizedUser = normalizeHandle(cleanUser);
+    if (!normalizedUser || !BUILTIN_ADMIN_CREDENTIALS[normalizedUser]) return false;
 
-    // If another voter account is actively signed in, block any admin escalation from that account
-    if (voterCtx.hasVoterIdentity) {
-        const activeUser = voterCtx.piUsername;
-        const activeCode = voterCtx.memberCode;
-        const binding = AUTHORIZED_ADMIN_ACCOUNT_BINDINGS[cleanUser];
-
-        const matchesBindingUser = binding?.usernames?.includes(activeUser) || activeUser === cleanUser;
-        const matchesBindingCode = Boolean(activeCode && binding?.memberCodes?.includes(activeCode));
-
-        if (!matchesBindingUser && !matchesBindingCode) {
-            return false;
-        }
+    // Require an active signed-in account and strictly match the bound admin identity
+    if (!voterCtx?.hasVoterIdentity) {
+        return false;
     }
 
-    return true;
+    const matchedAdmin = resolveMatchedAdminAccountForIdentity(voterCtx);
+    if (!matchedAdmin || matchedAdmin !== normalizedUser) {
+        return false;
+    }
+
+    const activeUser = normalizeHandle(voterCtx.piUsername || '');
+    const activeCode = String(voterCtx.memberCode || '').trim().toUpperCase();
+    const binding = AUTHORIZED_ADMIN_ACCOUNT_BINDINGS[normalizedUser];
+
+    const matchesBindingUser = Boolean(
+        activeUser && (
+            activeUser === normalizedUser ||
+            (Array.isArray(binding?.usernames) && binding.usernames.includes(activeUser))
+        )
+    );
+    const matchesBindingCode = Boolean(
+        activeCode &&
+        Array.isArray(binding?.memberCodes) &&
+        binding.memberCodes.includes(activeCode)
+    );
+
+    return matchesBindingUser || matchesBindingCode;
 }
+
 
 async function verifyAccountBindingPolicy(cleanUser, role) {
     const voterCtx = extractActiveVoterIdentity();
