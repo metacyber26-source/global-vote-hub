@@ -331,12 +331,55 @@
         const SHARED_BROADCAST_CHANNEL = 'gvh_realtime_bridge_v1';
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+        const UNIFIED_REALTIME_CHANNEL = 'gvh_realtime_sync_v1';
         let bridgeChannel = null;
+        let unifiedSyncChannel = null;
+        let reportBridgeModule = null;
+
         try {
             if (typeof BroadcastChannel !== 'undefined') {
                 bridgeChannel = new BroadcastChannel(SHARED_BROADCAST_CHANNEL);
+                unifiedSyncChannel = new BroadcastChannel(UNIFIED_REALTIME_CHANNEL);
             }
         } catch (_) {}
+
+        import('./js/report-sync-bridge.js')
+            .then((mod) => {
+                reportBridgeModule = mod;
+            })
+            .catch(() => {});
+
+        function publishScheduleRealtimeEvent(eventName, payload = {}) {
+            const detail = {
+                event: eventName,
+                payload: {
+                    ...payload,
+                    updated_at: new Date().toISOString()
+                },
+                timestamp: Date.now()
+            };
+            try {
+                unifiedSyncChannel?.postMessage(detail);
+            } catch (_) {}
+            try {
+                window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail }));
+            } catch (_) {}
+        }
+
+        function deriveReuploadProposalCode(baseCode = '', existingProposals = []) {
+            const cleanedBase = String(baseCode || 'PROP').trim().toUpperCase().replace(/-REV\d+$/i, '');
+            const existingCodes = new Set(
+                (Array.isArray(existingProposals) ? existingProposals : [])
+                    .map((item) => String(item?.proposal_code || '').trim().toUpperCase())
+            );
+            let rev = 2;
+            let candidate = `${cleanedBase}-REV${rev}`;
+            while (existingCodes.has(candidate)) {
+                rev += 1;
+                candidate = `${cleanedBase}-REV${rev}`;
+            }
+            return candidate;
+        }
 
         function isStrictUuid(value) {
             return typeof value === 'string' && UUID_REGEX.test(value.trim());
