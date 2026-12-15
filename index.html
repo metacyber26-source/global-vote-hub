@@ -2488,14 +2488,20 @@
                 openBtn.textContent = t('nav_admin_active');
                 openBtn.className = 'px-3 py-1 rounded border border-emerald-500/40 bg-emerald-500/20 text-emerald-200 font-semibold transition';
                 renderAdminScheduleCards();
+                loadAdminRewardClaims();
             } else {
                 adminNavBar.classList.add('hidden');
                 if (adminScheduleControlSection) {
                     adminScheduleControlSection.classList.add('hidden');
                 }
+                const adminRewardSec = document.getElementById('adminRewardClaimSection');
+                if (adminRewardSec) {
+                    adminRewardSec.classList.add('hidden');
+                }
                 openBtn.textContent = t('nav_admin_panel');
                 openBtn.className = 'px-3 py-1 rounded border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold transition';
             }
+
 
             syncAdminOnlyElements();
             renderRegistrationButtonsState();
