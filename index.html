@@ -657,23 +657,6 @@
             } catch (_) {}
         }
 
-        // Autonomous background telemetry & anomaly guard (stealth mode)
-        const telemetryAnomalyTracker = {
-            consecutiveErrors: 0,
-            lastErrorTimestamp: 0,
-            recordSuccess() {
-                this.consecutiveErrors = 0;
-            },
-            recordFailure() {
-                this.consecutiveErrors += 1;
-                this.lastErrorTimestamp = Date.now();
-            },
-            shouldBackoff() {
-                if (this.consecutiveErrors < 3) return false;
-                return (Date.now() - this.lastErrorTimestamp) < 4000;
-            }
-        };
-
         const REWARD_CLAIMS_STORAGE_KEY = 'gvh_session_reward_claims_v2';
         const LEGACY_WITHDRAW_CLAIMS_STORAGE_KEY = 'gvh_session_withdraw_claims_v1';
         const SESSION_REPORT_BRIDGE_KEY = 'gvh_active_session_report_v1';
@@ -1189,8 +1172,6 @@
                         .catch(() => {});
                 }
 
-                telemetryAnomalyTracker.recordSuccess();
-
                 if (finalizedClaim.status === 'PAID') {
                     setFeedback(
                         'text-emerald-400',
@@ -1207,7 +1188,6 @@
                     await loadAdminRewardClaims();
                 }
             } catch (err) {
-                telemetryAnomalyTracker.recordFailure();
                 setFeedback('text-rose-400', err?.message || 'Gagal memproses klaim reward.');
             } finally {
                 isClaimingReward = false;
@@ -2979,12 +2959,10 @@
                     throw new Error('Akun terverifikasi namun UUID anggota tidak ditemukan di database.');
                 }
 
-                telemetryAnomalyTracker.recordSuccess();
                 document.getElementById('voterLoginForm').reset();
                 syncVoterUi();
                 await evaluateBoothAccess();
             } catch (err) {
-                telemetryAnomalyTracker.recordFailure();
                 loginFeedback.classList.remove('hidden');
                 loginFeedback.className = 'text-xs text-rose-400 font-semibold';
                 loginFeedback.textContent = err.message || 'Gagal melakukan login.';
@@ -3092,9 +3070,7 @@
                     loginFeedback.className = 'text-xs text-amber-300';
                     loginFeedback.textContent = `Akun Pi @${user.username} terdeteksi. Silakan masuk dengan Kode Anggota & Password atau daftar melalui menu Pendaftaran untuk mengaktifkan hak suara.`;
                 }
-                telemetryAnomalyTracker.recordSuccess();
             } catch (err) {
-                telemetryAnomalyTracker.recordFailure();
                 loginFeedback.classList.remove('hidden');
                 loginFeedback.className = 'text-xs text-rose-400 font-semibold';
                 loginFeedback.textContent = err.message;
@@ -3430,7 +3406,6 @@
 
         async function loadSchedulesAndMaterials() {
             if (isReloadingSchedules || !enforcePiBrowserAccess() || !isSupabaseConfigured) return;
-            if (telemetryAnomalyTracker.shouldBackoff()) return;
             isReloadingSchedules = true;
 
             try {
@@ -3439,10 +3414,6 @@
                     supabase.from('schedule_materials').select('*').order('sort_order', { ascending: true }),
                     supabase.from('voting_proposals').select('*').not('linked_schedule_id', 'is', null)
                 ]);
-
-                if (schedRes.error) {
-                    throw new Error(schedRes.error.message || 'Gagal memuat jadwal voting.');
-                }
 
                 schedules = schedRes.data || [];
 
@@ -3469,12 +3440,9 @@
                 }
                 proposalsByScheduleMap = propMap;
 
-                telemetryAnomalyTracker.recordSuccess();
                 renderScheduleOptions();
                 renderAdminScheduleCards();
                 await evaluateBoothAccess();
-            } catch {
-                telemetryAnomalyTracker.recordFailure();
             } finally {
                 isReloadingSchedules = false;
             }
@@ -3525,9 +3493,6 @@
             if (indexCountdownInterval) clearInterval(indexCountdownInterval);
             document.removeEventListener('visibilitychange', handleVisibilityRefresh);
             window.removeEventListener('focus', handleWindowFocus);
-            try {
-                reportSyncChannel?.close();
-            } catch (_) {}
             unsubSched();
             unsubMat();
             unsubProp();
