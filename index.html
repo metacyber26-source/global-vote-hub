@@ -3342,11 +3342,20 @@
             e.preventDefault();
             if (isAdminLoginSubmitting || !enforcePiBrowserAccess()) return;
 
-            const username = document.getElementById('adminUsernameInput').value.trim().toLowerCase();
+            syncAdminUsernameModalField();
+            const username = resolveActiveLoginUsernameForAdmin();
             const pass = document.getElementById('adminPasswordInput').value;
             const btn = document.getElementById('submitAdminLoginBtn');
 
-            if (!username || !pass) return;
+            if (!username) {
+                adminError.classList.remove('hidden');
+                adminError.className = 'text-xs text-rose-400 font-semibold';
+                adminError.textContent = 'Username login tidak terdeteksi. Akses admin dikunci untuk akun lain.';
+                return;
+            }
+
+            if (!pass) return;
+
 
             isAdminLoginSubmitting = true;
             btn.disabled = true;
