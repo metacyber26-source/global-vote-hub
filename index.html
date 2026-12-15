@@ -2620,10 +2620,17 @@
                     return;
                 }
 
+                alreadyVoted = true;
+                refreshSessionReportAndWithdrawUi({
+                    main_choice: draftChoice,
+                    intensity_level: draftStars,
+                    weight_score: weightScore
+                });
                 submitVoteStatus.className = 'text-xs text-emerald-400';
-                submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen!';
+                submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen! Tombol Withdraw siap digunakan.';
                 await evaluateBoothAccess();
             } finally {
+
                 isVoteSubmitting = false;
                 confirmBtn.disabled = false;
                 confirmBtn.textContent = t('btn_confirm_final');
