@@ -2080,8 +2080,28 @@
 
         document.addEventListener('visibilitychange', handleScheduleVisibility);
         window.addEventListener('focus', handleScheduleFocus);
-        window.addEventListener('storage', () => {
+        const handleUnifiedChannelSync = (ev) => {
+            const eventName = ev?.data?.event || ev?.data?.type || '';
+            if (
+                eventName === 'PROPOSAL_SUBMITTED' ||
+                eventName === 'SCHEDULES_UPDATED' ||
+                eventName === 'SCHEDULES_SYNCED' ||
+                eventName === 'SESSION_REPORT_UPDATED' ||
+                eventName === 'CLAIMS_UPDATED'
+            ) {
+                loadPendingProposals();
+                loadSchedules();
+            }
+        };
+
+        unifiedSyncChannel?.addEventListener('message', handleUnifiedChannelSync);
+        bridgeChannel?.addEventListener('message', handleUnifiedChannelSync);
+
+        window.addEventListener('storage', (ev) => {
             syncAdminHeaderBadge();
+            if (ev?.key === SHARED_SCHEDULES_CACHE_KEY || ev?.key === SHARED_ACTIVE_TOPIC_KEY) {
+                loadSchedules();
+            }
             renderProposalsList();
             renderSchedules();
         });
@@ -2090,8 +2110,20 @@
         window.addEventListener('beforeunload', () => {
             clearInterval(clockInterval);
             clearObjectUrls();
-            if (bridgeChannel) { try { bridgeChannel.close(); } catch (_) {} }
+            if (unifiedSyncChannel) {
+                try {
+                    unifiedSyncChannel.removeEventListener('message', handleUnifiedChannelSync);
+                    unifiedSyncChannel.close();
+                } catch (_) {}
+            }
+            if (bridgeChannel) {
+                try {
+                    bridgeChannel.removeEventListener('message', handleUnifiedChannelSync);
+                    bridgeChannel.close();
+                } catch (_) {}
+            }
             document.removeEventListener('visibilitychange', handleScheduleVisibility);
+
             window.removeEventListener('focus', handleScheduleFocus);
             unsubProposals();
             unsubProposalQueue();
