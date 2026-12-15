@@ -1915,7 +1915,63 @@
                 if (activeApprovedProposal) {
                     const approvedAt = new Date().toISOString();
                     const adminUser = getAdminSession()?.username || 'admin';
-                    if (activeApprovedProposal._source === 'queue' && activeApprovedProposal._queueKey) {
+                    const isReuploadSession = Boolean(activeApprovedProposal._isReupload);
+
+                    if (isReuploadSession) {
+                        const reuploadCode = activeApprovedProposal._reuploadProposalCode
+                            || deriveReuploadProposalCode(activeApprovedProposal.proposal_code, allProposals);
+                        const reuploadRound = Number(activeApprovedProposal._reuploadRound || 2);
+
+                        const isolatedReuploadRecord = {
+                            proposal_code: reuploadCode,
+                            voting_title: schedulePayload.title,
+                            voting_category: schedulePayload.category,
+                            voting_fee_pi: schedulePayload.voting_fee_pi,
+                            voting_objective: schedulePayload.voting_objective,
+                            voting_subject_detail: schedulePayload.voting_subject_detail,
+                            voting_description: schedulePayload.description,
+                            reference_link: schedulePayload.document_url,
+                            reference_link_title: activeApprovedProposal.reference_link_title || null,
+                            proposer_name: schedulePayload.proposer_name,
+                            proposer_organization: schedulePayload.proposer_organization,
+                            proposer_role_title: schedulePayload.proposer_role_title,
+                            proposer_country_region: activeApprovedProposal.proposer_country_region || null,
+                            proposer_contact: activeApprovedProposal.proposer_contact || null,
+                            proposer_username: activeApprovedProposal.proposer_username || null,
+                            proposer_wallet_address: activeApprovedProposal.proposer_wallet_address || null,
+                            attachments_json: Array.isArray(transferredProposalMedia) ? transferredProposalMedia : [],
+                            approval_status: 'APPROVED',
+                            approved_by: adminUser,
+                            approved_at: approvedAt,
+                            linked_schedule_id: createdSchedule.id,
+                            reupload_from_code: activeApprovedProposal._originalProposalCode || null,
+                            reupload_from_schedule_id: activeApprovedProposal._previousScheduleId || null,
+                            reupload_round: reuploadRound,
+                            created_at: approvedAt
+                        };
+
+                        const insProposalRes = await supabase
+                            .from('voting_proposals')
+                            .insert([isolatedReuploadRecord])
+                            .select()
+                            .single();
+
+                        if (!insProposalRes.error && insProposalRes.data?.id) {
+                            await supabase
+                                .from('voting_schedules')
+                                .update({ proposal_id: insProposalRes.data.id })
+                                .eq('id', createdSchedule.id);
+                        } else {
+                            await supabase
+                                .from('app_settings')
+                                .upsert({
+                                    setting_key: `proposal_queue_${reuploadCode}`,
+                                    setting_value: isolatedReuploadRecord,
+                                    updated_by: adminUser,
+                                    updated_at: approvedAt
+                                }, { onConflict: 'setting_key' });
+                        }
+                    } else if (activeApprovedProposal._source === 'queue' && activeApprovedProposal._queueKey) {
                         const updatedQueueObj = {
                             ...activeApprovedProposal,
                             id: isStrictUuid(activeApprovedProposal.id) ? activeApprovedProposal.id : null,
@@ -1926,6 +1982,12 @@
                         };
                         delete updatedQueueObj._source;
                         delete updatedQueueObj._queueKey;
+                        delete updatedQueueObj._isReupload;
+                        delete updatedQueueObj._originalProposalId;
+                        delete updatedQueueObj._originalProposalCode;
+                        delete updatedQueueObj._previousScheduleId;
+                        delete updatedQueueObj._reuploadRound;
+                        delete updatedQueueObj._reuploadProposalCode;
 
                         await supabase
                             .from('app_settings')
@@ -1947,6 +2009,7 @@
                             .eq('id', activeApprovedProposal.id);
                     }
                 }
+
 
                 allSchedules = sortSchedulesNewestFirst([createdSchedule, ...allSchedules.filter((s) => String(s.id) !== String(createdSchedule.id))]);
                 syncSchedulesToSharedBridge(allSchedules, createdSchedule);
