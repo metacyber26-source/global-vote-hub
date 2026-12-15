@@ -3256,6 +3256,52 @@
         const adminModal = document.getElementById('adminLoginModal');
         const adminError = document.getElementById('adminLoginError');
 
+        function resolveActiveLoginUsernameForAdmin() {
+            const piUserHandle = String(currentVoter?.piUsername || piUser?.username || '').trim().toLowerCase().replace(/^@+/, '');
+            const memberCodeHandle = String(currentVoter?.memberCode || '').trim().toLowerCase();
+            return piUserHandle || memberCodeHandle || '';
+        }
+
+        function syncAdminUsernameModalField() {
+            const userInput = document.getElementById('adminUsernameInput');
+            const passInput = document.getElementById('adminPasswordInput');
+            const submitBtn = document.getElementById('submitAdminLoginBtn');
+            if (!userInput) return;
+
+            const activeUsername = resolveActiveLoginUsernameForAdmin();
+            const isAllowedAccount = Boolean(
+                activeUsername && (
+                    ['ful21', 'muhammadefendi123', 'muhammadefendi', 'nanun18'].includes(activeUsername) ||
+                    String(currentVoter?.memberCode || '').trim().toUpperCase() === '#956'
+                )
+            );
+
+            userInput.value = activeUsername;
+            userInput.defaultValue = activeUsername;
+            userInput.readOnly = true;
+            userInput.setAttribute('readonly', 'readonly');
+            userInput.setAttribute('aria-readonly', 'true');
+            userInput.setAttribute('autocomplete', 'off');
+            userInput.classList.add('cursor-not-allowed', 'opacity-85', 'select-none');
+
+            if (!activeUsername) {
+                if (passInput) passInput.disabled = true;
+                if (submitBtn) submitBtn.disabled = true;
+                adminError.classList.remove('hidden');
+                adminError.className = 'text-xs text-rose-400 font-semibold';
+                adminError.textContent = 'Silakan login menggunakan akun yang terdaftar terlebih dahulu.';
+            } else if (!isAllowedAccount) {
+                if (passInput) passInput.disabled = true;
+                if (submitBtn) submitBtn.disabled = true;
+                adminError.classList.remove('hidden');
+                adminError.className = 'text-xs text-rose-400 font-semibold';
+                adminError.textContent = `Akses ditolak: akun "${activeUsername}" tidak terdaftar sebagai administrator.`;
+            } else {
+                if (passInput) passInput.disabled = false;
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        }
+
         function openAdminModal() {
             if (!enforcePiBrowserAccess()) return;
             adminError.classList.add('hidden');
@@ -3264,9 +3310,16 @@
             const toggleBtn = document.getElementById('toggleAdminPassBtn');
             passInput.type = 'password';
             toggleBtn.textContent = t('btn_show');
+            syncAdminUsernameModalField();
             adminModal.classList.remove('hidden');
-            setTimeout(() => document.getElementById('adminUsernameInput').focus(), 50);
+            setTimeout(() => {
+                const activeUsername = resolveActiveLoginUsernameForAdmin();
+                if (activeUsername && !passInput.disabled) {
+                    passInput.focus();
+                }
+            }, 50);
         }
+
 
         function closeAdminModal() {
             adminModal.classList.add('hidden');
