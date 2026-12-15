@@ -751,17 +751,40 @@
             `;
         }
 
-        function applyProposalToScheduleForm(proposal) {
+        function applyProposalToScheduleForm(proposal, options = {}) {
             if (!proposal) return;
 
-            activeApprovedProposal = proposal;
+            const isReupload = Boolean(options.isReupload);
+            const nextRoundNumber = isReupload
+                ? (Number(proposal.reupload_round || 1) + 1)
+                : Number(proposal.reupload_round || 1);
+            const nextProposalCode = isReupload
+                ? deriveReuploadProposalCode(proposal.proposal_code, allProposals)
+                : (proposal.proposal_code || '');
 
-            titleInput.value = proposal.voting_title || '';
+            const cleanBaseTitle = String(proposal.voting_title || '')
+                .replace(/\s*\[Voting Ulang(?:\s*#\d+)?\]\s*$/i, '')
+                .trim();
+
+            activeApprovedProposal = {
+                ...proposal,
+                _isReupload: isReupload,
+                _originalProposalId: proposal.id || null,
+                _originalProposalCode: proposal.proposal_code || '',
+                _previousScheduleId: proposal.linked_schedule_id || null,
+                _reuploadRound: nextRoundNumber,
+                _reuploadProposalCode: nextProposalCode
+            };
+
+            titleInput.value = isReupload
+                ? `${cleanBaseTitle} [Voting Ulang #${nextRoundNumber}]`
+                : (proposal.voting_title || '');
             categoryInput.value = proposal.voting_category || 'Tata Kelola Global';
             votingFeeInput.value = Number(proposal.voting_fee_pi || 0);
             objectiveInput.value = proposal.voting_objective || '';
             subjectDetailInput.value = proposal.voting_subject_detail || '';
             descriptionInput.value = proposal.voting_description || '';
+
 
             const refLink = (proposal.reference_link || '').trim();
             const refTitle = (proposal.reference_link_title || '').trim();
