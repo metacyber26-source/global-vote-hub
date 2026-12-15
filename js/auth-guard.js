@@ -46,6 +46,57 @@ const AUTHORIZED_ADMIN_ACCOUNT_BINDINGS = Object.freeze({
     })
 });
 
+function resolveMatchedAdminAccountForIdentity(voterCtx) {
+    const activeUser = normalizeHandle(voterCtx?.piUsername || '');
+    const activeCode = String(voterCtx?.memberCode || '').trim().toUpperCase();
+
+    for (const [adminUser, binding] of Object.entries(AUTHORIZED_ADMIN_ACCOUNT_BINDINGS)) {
+        const cleanAdminUser = normalizeHandle(adminUser);
+        const matchesUser = Boolean(
+            activeUser && (
+                activeUser === cleanAdminUser ||
+                (Array.isArray(binding.usernames) && binding.usernames.includes(activeUser))
+            )
+        );
+        const matchesCode = Boolean(
+            activeCode &&
+            Array.isArray(binding.memberCodes) &&
+            binding.memberCodes.includes(activeCode)
+        );
+
+        if (matchesUser || matchesCode) {
+            return cleanAdminUser;
+        }
+    }
+
+    return '';
+}
+
+export function getLoggedInUsernameForAdminAccess() {
+    const adminSession = getAdminSessionRaw();
+    if (adminSession?.username) {
+        return normalizeHandle(adminSession.username);
+    }
+    const voterCtx = extractActiveVoterIdentity();
+    if (voterCtx.hasVoterIdentity) {
+        const matchedAdmin = resolveMatchedAdminAccountForIdentity(voterCtx);
+        if (matchedAdmin) {
+            return matchedAdmin;
+        }
+        return voterCtx.piUsername || voterCtx.memberCode.toLowerCase() || '';
+    }
+    return '';
+}
+
+export function isCurrentAccountEligibleForAdmin() {
+    const voterCtx = extractActiveVoterIdentity();
+    if (!voterCtx.hasVoterIdentity) {
+        return false;
+    }
+    return Boolean(resolveMatchedAdminAccountForIdentity(voterCtx));
+}
+
+
 const ADMIN_PANEL_SELECTORS = [
     '[data-admin-panel="true"]',
     '[data-admin-only="true"]',
