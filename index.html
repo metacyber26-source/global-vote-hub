@@ -3173,10 +3173,11 @@
                 alreadyVoted = true;
                 postVoteUnlockedForSession = true;
                 lastConfirmedVoteRecord = confirmedVote;
-                refreshSessionReportAndWithdrawUi(confirmedVote);
+                refreshSessionReportAndClaimUi(confirmedVote);
                 syncPostVoteClaimSection(confirmedVote);
                 submitVoteStatus.className = 'text-xs text-emerald-400';
-                submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen! Tombol Claim / Withdraw reward otomatis terbuka.';
+                submitVoteStatus.textContent = 'Suara berhasil dikonfirmasi dan dikunci permanen! Panel Claim reward otomatis terbuka.';
+
                 if (hasVerifiedAdminAccess()) {
                     await loadAdminRewardClaims();
                 }
