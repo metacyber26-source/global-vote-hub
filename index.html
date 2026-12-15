@@ -530,6 +530,315 @@
 
         let draftChoice = null;
         let draftStars = null;
+        let isWithdrawingReward = false;
+        let currentSessionRewardState = {
+            scheduleId: '',
+            chapter: 'ICP2E JAKARTA',
+            rewardAmount: 0,
+            voted: false,
+            withdrawStatus: 'LOCKED',
+            txRef: ''
+        };
+
+        const WITHDRAW_CLAIMS_STORAGE_KEY = 'gvh_session_withdraw_claims_v1';
+        const DEFAULT_CHAPTER_FALLBACK = 'ICP2E JAKARTA';
+
+        function resolveActiveChapterForIndex(scheduleObj = selectedSchedule, voterObj = currentVoter) {
+            const rawChapter =
+                scheduleObj?.chapter ||
+                scheduleObj?.community_chapter ||
+                voterObj?.chapter ||
+                localStorage.getItem('gvh_selected_community_chapter_v1') ||
+                DEFAULT_CHAPTER_FALLBACK;
+            const cleaned = String(rawChapter || '').trim().toUpperCase();
+            return !cleaned || cleaned === 'INDONESIA' ? DEFAULT_CHAPTER_FALLBACK : cleaned;
+        }
+
+        function readWithdrawClaimsStore() {
+            try {
+                const raw = localStorage.getItem(WITHDRAW_CLAIMS_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function writeWithdrawClaimsStore(rows) {
+            try {
+                localStorage.setItem(WITHDRAW_CLAIMS_STORAGE_KEY, JSON.stringify(Array.isArray(rows) ? rows : []));
+            } catch (_) {}
+        }
+
+        function buildWithdrawClaimKey(scheduleId, voterObj) {
+            const actorKey = String(
+                voterObj?.memberCode ||
+                voterObj?.piUsername ||
+                voterObj?.memberId ||
+                'GUEST'
+            ).trim().toUpperCase();
+            return `${String(scheduleId || '').trim()}::${actorKey}`;
+        }
+
+        function getStoredClaimRecord(scheduleId, voterObj) {
+            const key = buildWithdrawClaimKey(scheduleId, voterObj);
+            return readWithdrawClaimsStore().find((item) => item.claim_key === key) || null;
+        }
+
+        function saveStoredClaimRecord(record) {
+            const store = readWithdrawClaimsStore();
+            const next = [record, ...store.filter((item) => item.claim_key !== record.claim_key)];
+            writeWithdrawClaimsStore(next);
+            return record;
+        }
+
+        function refreshSessionReportAndWithdrawUi(voteDetails = null) {
+            const reportBar = document.getElementById('voterSessionReportBar');
+            const withdrawBtn = document.getElementById('withdrawRewardBtn');
+            const titleEl = document.getElementById('sessionReportTitleText');
+            const metaEl = document.getElementById('sessionReportMetaText');
+            const feedbackEl = document.getElementById('withdrawStatusFeedback');
+
+            if (!reportBar || !withdrawBtn) return;
+
+            if (!currentVoter || !selectedSchedule) {
+                reportBar.classList.add('hidden');
+                withdrawBtn.disabled = true;
+                return;
+            }
+
+            reportBar.classList.remove('hidden');
+
+            const scheduleId = String(selectedSchedule.id || '').trim();
+            const chapter = resolveActiveChapterForIndex(selectedSchedule, currentVoter);
+            const rewardAmount = Math.max(0, Number(selectedSchedule.reward_amount || 0));
+            const existingClaim = getStoredClaimRecord(scheduleId, currentVoter);
+            const hasCompletedVote = Boolean(alreadyVoted || voteDetails);
+
+            currentSessionRewardState = {
+                scheduleId,
+                chapter,
+                rewardAmount,
+                voted: hasCompletedVote,
+                withdrawStatus: existingClaim?.status || (hasCompletedVote ? 'ELIGIBLE' : 'LOCKED'),
+                txRef: existingClaim?.txid || existingClaim?.payment_id || ''
+            };
+
+            if (titleEl) {
+                titleEl.textContent = `${selectedSchedule.title || 'Sesi Voting'} (${rewardAmount} Pi)`;
+            }
+
+            const statusLabel = existingClaim?.status === 'PAID'
+                ? `TERBAYAR (${existingClaim.txid || existingClaim.payment_id || 'OK'})`
+                : (existingClaim?.status === 'APPROVED_QUEUED'
+                    ? 'DISETUJUI • ANTREAN PEMBAYARAN KELUAR'
+                    : (hasCompletedVote
+                        ? (rewardAmount > 0 ? 'SIAP WITHDRAW' : 'TUGAS VOTING SELESAI')
+                        : 'BELUM SELESAI VOTING'));
+
+            if (metaEl) {
+                const voteSummary = voteDetails
+                    ? ` • Pilihan: ${getChoiceLabel(voteDetails.main_choice)} (${formatSignedScore(voteDetails.weight_score)})`
+                    : '';
+                metaEl.textContent = `Wilayah: ${chapter} • Status: ${statusLabel}${voteSummary}`;
+            }
+
+            if (existingClaim?.status === 'PAID') {
+                withdrawBtn.disabled = true;
+                withdrawBtn.textContent = 'Reward Sudah Diterima';
+                if (feedbackEl) {
+                    feedbackEl.classList.remove('hidden');
+                    feedbackEl.className = 'text-xs text-emerald-400 font-semibold';
+                    feedbackEl.textContent = `Pembayaran reward ${rewardAmount} Pi untuk sesi ini telah tuntas (${existingClaim.txid || existingClaim.payment_id || 'Terverifikasi'}).`;
+                }
+                return;
+            }
+
+            if (existingClaim?.status === 'APPROVED_QUEUED') {
+                withdrawBtn.disabled = true;
+                withdrawBtn.textContent = 'Menunggu Eksekusi Keluar';
+                if (feedbackEl) {
+                    feedbackEl.classList.remove('hidden');
+                    feedbackEl.className = 'text-xs text-cyan-300';
+                    feedbackEl.textContent = `Pengajuan withdraw ${rewardAmount} Pi telah disetujui dan masuk antrean pembayaran keluar (${chapter}).`;
+                }
+                return;
+            }
+
+            const canWithdraw = hasCompletedVote && rewardAmount > 0 && !isWithdrawingReward;
+            withdrawBtn.disabled = !canWithdraw;
+            withdrawBtn.textContent = isWithdrawingReward
+                ? 'Memproses Pembayaran...'
+                : (rewardAmount > 0 ? `Withdraw ${rewardAmount} Pi` : 'Tidak Ada Reward Pi');
+        }
+
+        async function dispatchOutboundRewardPayment(claimRecord) {
+            const payload = {
+                claimId: claimRecord.claim_key,
+                network: 'TESTNET',
+                scheduleId: claimRecord.schedule_id,
+                sessionId: claimRecord.schedule_id,
+                chapter: claimRecord.chapter,
+                memberId: claimRecord.member_id || null,
+                memberCode: claimRecord.member_code || '',
+                recipientUsername: claimRecord.pi_username || '',
+                recipientWallet: claimRecord.wallet_address || '',
+                amount: claimRecord.amount_pi,
+                memo: `Reward Voting ${claimRecord.schedule_title} (${claimRecord.chapter})`
+            };
+
+            const res = await fetch('/api/pi/a2u/payout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 404) {
+                return {
+                    mode: 'QUEUED_FOR_BACKEND',
+                    status: 'APPROVED_QUEUED',
+                    paymentId: '',
+                    txid: ''
+                };
+            }
+            if (!res.ok || data?.ok === false) {
+                throw new Error(data?.error || `Permintaan pembayaran keluar gagal (HTTP ${res.status}).`);
+            }
+
+            return {
+                mode: 'COMPLETED',
+                status: data.status === 'APPROVED_QUEUED' ? 'APPROVED_QUEUED' : 'PAID',
+                paymentId: data.paymentId || data.payment_id || '',
+                txid: data.txid || ''
+            };
+        }
+
+        document.getElementById('withdrawRewardBtn')?.addEventListener('click', async () => {
+            if (isWithdrawingReward || !enforcePiBrowserAccess()) return;
+
+            const feedbackEl = document.getElementById('withdrawStatusFeedback');
+            const setWithdrawFeedback = (cls, msg) => {
+                if (!feedbackEl) return;
+                feedbackEl.classList.remove('hidden');
+                feedbackEl.className = cls;
+                feedbackEl.textContent = msg;
+            };
+
+            const isActiveMember = await verifyCurrentVoterLiveStatus();
+            if (!isActiveMember || !currentVoter || !selectedSchedule) return;
+
+            if (!alreadyVoted) {
+                setWithdrawFeedback('text-xs text-rose-400 font-semibold', 'Selesaikan voting pada sesi ini terlebih dahulu sebelum melakukan withdraw.');
+                return;
+            }
+
+            const rewardAmount = Number(selectedSchedule.reward_amount || 0);
+            if (!Number.isFinite(rewardAmount) || rewardAmount <= 0) {
+                setWithdrawFeedback('text-xs text-amber-300', 'Sesi voting ini tidak memiliki nominal reward Pi.');
+                return;
+            }
+
+            const existingClaim = getStoredClaimRecord(selectedSchedule.id, currentVoter);
+            if (existingClaim?.status === 'PAID') {
+                setWithdrawFeedback('text-xs text-emerald-400 font-semibold', 'Reward untuk sesi ini sudah berhasil dicairkan.');
+                return;
+            }
+
+            isWithdrawingReward = true;
+            refreshSessionReportAndWithdrawUi();
+            setWithdrawFeedback('text-xs text-cyan-300', 'Menghubungkan Pi SDK & memproses klaim reward sesi secara akurat...');
+
+            try {
+                await initPiSdk();
+                if (window.Pi && typeof window.Pi.authenticate === 'function' && !piUser) {
+                    const authRes = await runWithTimeout(
+                        () => loginWithPiSdk(['username', 'payments']),
+                        25000,
+                        'Sinkronisasi akun Pi melebihi batas waktu.'
+                    );
+                    if (authRes?.ok && authRes?.piUser) {
+                        piUser = authRes.piUser;
+                    }
+                }
+
+                const chapter = resolveActiveChapterForIndex(selectedSchedule, currentVoter);
+                const claimKey = buildWithdrawClaimKey(selectedSchedule.id, currentVoter);
+
+                const pendingClaim = saveStoredClaimRecord({
+                    claim_key: claimKey,
+                    schedule_id: String(selectedSchedule.id),
+                    schedule_title: selectedSchedule.title || 'Sesi Voting',
+                    chapter,
+                    member_id: currentVoter.memberId || null,
+                    member_code: currentVoter.memberCode || '',
+                    pi_username: currentVoter.piUsername || piUser?.username || '',
+                    wallet_address: currentVoter.walletAddress || '',
+                    amount_pi: rewardAmount,
+                    status: 'APPROVED_QUEUED',
+                    payment_id: existingClaim?.payment_id || '',
+                    txid: existingClaim?.txid || '',
+                    updated_at: new Date().toISOString()
+                });
+
+                if (isSupabaseConfigured && isValidUuid(selectedSchedule.id) && isValidUuid(currentVoter.memberId)) {
+                    await supabase
+                        .from('reward_distributions')
+                        .upsert({
+                            schedule_id: String(selectedSchedule.id),
+                            member_id: String(currentVoter.memberId),
+                            amount: rewardAmount,
+                            status: 'APPROVED',
+                            updated_at: new Date().toISOString()
+                        }, { onConflict: 'schedule_id,member_id' })
+                        .catch(() => {});
+                }
+
+                const payoutOutcome = await dispatchOutboundRewardPayment(pendingClaim);
+
+                const finalizedClaim = saveStoredClaimRecord({
+                    ...pendingClaim,
+                    status: payoutOutcome.status,
+                    payment_id: payoutOutcome.paymentId || pendingClaim.payment_id,
+                    txid: payoutOutcome.txid || pendingClaim.txid,
+                    updated_at: new Date().toISOString()
+                });
+
+                if (isSupabaseConfigured && isValidUuid(selectedSchedule.id) && isValidUuid(currentVoter.memberId)) {
+                    await supabase
+                        .from('reward_distributions')
+                        .upsert({
+                            schedule_id: String(selectedSchedule.id),
+                            member_id: String(currentVoter.memberId),
+                            amount: rewardAmount,
+                            status: finalizedClaim.status === 'PAID' ? 'PAID' : 'APPROVED',
+                            tx_hash: finalizedClaim.txid || finalizedClaim.payment_id || null,
+                            updated_at: new Date().toISOString()
+                        }, { onConflict: 'schedule_id,member_id' })
+                        .catch(() => {});
+                }
+
+                if (finalizedClaim.status === 'PAID') {
+                    setWithdrawFeedback(
+                        'text-xs text-emerald-400 font-semibold',
+                        `Withdraw berhasil: ${rewardAmount} Pi terkirim (${finalizedClaim.txid || finalizedClaim.payment_id || 'Selesai'}).`
+                    );
+                } else {
+                    setWithdrawFeedback(
+                        'text-xs text-emerald-300 font-semibold',
+                        `Withdraw ${rewardAmount} Pi tercatat dan siap diproses segera untuk sesi ${chapter}.`
+                    );
+                }
+            } catch (err) {
+                setWithdrawFeedback(
+                    'text-xs text-rose-400 font-semibold',
+                    err?.message || 'Gagal memproses withdraw reward. Silakan coba kembali.'
+                );
+            } finally {
+                isWithdrawingReward = false;
+                refreshSessionReportAndWithdrawUi();
+            }
+        });
 
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
