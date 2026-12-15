@@ -888,18 +888,23 @@ export function syncLockedUsernameFields(rootElement = document) {
     const container = rootElement && typeof rootElement.querySelectorAll === 'function'
         ? rootElement
         : document;
+    const voterCtx = extractActiveVoterIdentity();
     const lockedUsername = getLoggedInUsernameForAdminAccess();
+    const eligibleAccount = isCurrentAccountEligibleForAdmin();
     const selector = USERNAME_INPUT_SELECTORS.join(', ');
 
     container.querySelectorAll(selector).forEach((inputEl) => {
         if (!inputEl) return;
-        inputEl.value = lockedUsername;
-        inputEl.defaultValue = lockedUsername;
+        const displayUsername = lockedUsername || (voterCtx.piUsername || voterCtx.memberCode.toLowerCase() || '');
+        inputEl.value = displayUsername;
+        inputEl.defaultValue = displayUsername;
         inputEl.readOnly = true;
+        inputEl.disabled = !eligibleAccount;
         inputEl.setAttribute('readonly', 'readonly');
         inputEl.setAttribute('aria-readonly', 'true');
         inputEl.setAttribute('autocomplete', 'off');
         inputEl.classList.add('cursor-not-allowed', 'opacity-80', 'select-none');
+
 
         if (!inputEl.dataset.usernameLockBound) {
             inputEl.dataset.usernameLockBound = 'true';
