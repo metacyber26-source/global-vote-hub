@@ -631,6 +631,7 @@
         let postVoteUnlockedForSession = false;
         let lastConfirmedVoteRecord = null;
         let adminRewardClaimsCache = [];
+        let reportBridgeModule = null;
         let currentSessionRewardState = {
             scheduleId: '',
             chapter: 'ICP2E JAKARTA',
@@ -639,6 +640,35 @@
             claimStatus: 'LOCKED',
             txRef: ''
         };
+
+        const REPORT_SYNC_CHANNEL_NAME = 'gvh_realtime_sync_v1';
+        const reportSyncChannel = typeof BroadcastChannel !== 'undefined'
+            ? new BroadcastChannel(REPORT_SYNC_CHANNEL_NAME)
+            : null;
+
+        import('./js/report-sync-bridge.js')
+            .then((mod) => {
+                reportBridgeModule = mod;
+                if (currentVoter && selectedSchedule) {
+                    refreshSessionReportAndClaimUi(lastConfirmedVoteRecord);
+                }
+            })
+            .catch(() => {});
+
+        function broadcastRealtimeEvent(eventName, payload = {}) {
+            const detail = {
+                event: eventName,
+                payload,
+                timestamp: Date.now()
+            };
+            try {
+                reportSyncChannel?.postMessage(detail);
+            } catch (_) {}
+            try {
+                window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail }));
+            } catch (_) {}
+        }
+
 
         const REWARD_CLAIMS_STORAGE_KEY = 'gvh_session_reward_claims_v2';
         const LEGACY_WITHDRAW_CLAIMS_STORAGE_KEY = 'gvh_session_withdraw_claims_v1';
