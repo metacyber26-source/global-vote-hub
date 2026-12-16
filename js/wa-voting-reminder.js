@@ -1,4 +1,4 @@
-import { supabase, getScheduleStatus } from './config.js';
+import { supabase, getScheduleStatus, subscribeTableChanges } from './config.js';
 
 const DEFAULT_SENDER_PHONE = '+6285850671550';
 const DEFAULT_RECIPIENT_PHONES = Object.freeze([
@@ -17,20 +17,31 @@ const DEFAULT_RECIPIENT_PHONES = Object.freeze([
 
 const REMINDER_OFFSETS_MINUTES = Object.freeze([15, 10, 5]);
 const DISPATCH_WINDOW_TOLERANCE_MS = 120 * 1000;
-const TICK_INTERVAL_MS = 15 * 1000;
+const TICK_INTERVAL_MS = 12 * 1000;
 const DISPATCH_LOCK_TTL_MS = 45 * 1000;
+const MAX_CONCURRENT_DISPATCHES = 3;
+
+const MEMBERS_SNAPSHOT_KEY = 'gvh_members_snapshot_v1';
+const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
+const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
+const UNIFIED_SYNC_CHANNEL_NAME = 'gvh_realtime_sync_v1';
+const LEGACY_BRIDGE_CHANNEL_NAME = 'gvh_realtime_bridge_v1';
+const LOCAL_DISPATCH_LEDGER_KEY = 'gvh_wa_reminder_ledger_v1';
 
 export function normalizePhoneNumber(rawPhone) {
     const digitsOnly = String(rawPhone || '').replace(/[^\d+]/g, '').trim();
     if (!digitsOnly) return '';
     if (digitsOnly.startsWith('+')) {
         const cleanDigits = digitsOnly.slice(1).replace(/\D/g, '');
-        return cleanDigits ? `+${cleanDigits}` : '';
+        return cleanDigits.length >= 8 ? `+${cleanDigits}` : '';
     }
     const cleanDigits = digitsOnly.replace(/\D/g, '');
-    if (!cleanDigits) return '';
+    if (cleanDigits.length < 8) return '';
     if (cleanDigits.startsWith('0')) {
         return `+62${cleanDigits.slice(1)}`;
+    }
+    if (cleanDigits.startsWith('8')) {
+        return `+62${cleanDigits}`;
     }
     return `+${cleanDigits}`;
 }
@@ -64,28 +75,77 @@ export function formatDurationWindow(startTime, endTime, locale = 'id-ID') {
     return `${startText} s/d ${endText}`;
 }
 
-export function buildVotingReminderMessage({ minutesBefore, schedule }) {
+export function buildVotingReminderMessage({ minutesBefore, schedule, member = null }) {
     const safeMinutes = Number(minutesBefore) || 0;
     const topic = String(schedule?.title || schedule?.voting_title || '-').trim();
     const durationWindow = formatDurationWindow(schedule?.start_time, schedule?.end_time);
+    const recipientIdentity = member?.member_code
+        ? `Penerima: ${String(member.full_name || member.username || '').trim()} (${String(member.member_code).trim()})`
+        : '';
 
     return [
         'Jangan membalas pesan ini.',
         'Ini pesan otomatis dari app global-vote-hub.',
         `Voting dibuka : ${safeMinutes} menit lagi`,
         `Topik: ${topic}`,
-        `Durasi: ${durationWindow}`
+        `Durasi: ${durationWindow}`,
+        ...(recipientIdentity ? [recipientIdentity] : [])
     ].join('\n');
 }
 
+function readJsonStorageSafe(key, fallback = []) {
+    try {
+        if (typeof localStorage === 'undefined') return fallback;
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed ?? fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function writeJsonStorageSafe(key, value) {
+    try {
+        if (typeof localStorage === 'undefined') return;
+        localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+}
+
 /**
- * Adaptive dispatch engine that scores urgency, prioritizes active/imminent windows,
- * deduplicates recipients, and paces throughput to prevent rate-limit bursts.
+ * Adaptive dispatch coordinator that ranks imminent reminder windows,
+ * prevents duplicate sends across tabs/ticks, and manages backoff pacing.
  */
 class BackgroundDispatchCoordinator {
     constructor() {
         this.activeLocks = new Map();
         this.processedKeys = new Set();
+        this.consecutiveFailures = 0;
+        this.hydrateFromLocalLedger();
+    }
+
+    hydrateFromLocalLedger() {
+        const stored = readJsonStorageSafe(LOCAL_DISPATCH_LEDGER_KEY, {});
+        if (!stored || typeof stored !== 'object') return;
+        const now = Date.now();
+        const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
+        for (const [key, timestamp] of Object.entries(stored)) {
+            if (Number.isFinite(timestamp) && now - timestamp < maxAgeMs) {
+                this.processedKeys.add(key);
+            }
+        }
+    }
+
+    persistToLocalLedger() {
+        const now = Date.now();
+        const payload = {};
+        let count = 0;
+        for (const key of this.processedKeys) {
+            payload[key] = now;
+            count += 1;
+            if (count >= 1500) break;
+        }
+        writeJsonStorageSafe(LOCAL_DISPATCH_LEDGER_KEY, payload);
     }
 
     buildDispatchKey(scheduleId, minutesBefore, recipientPhone) {
@@ -107,10 +167,24 @@ class BackgroundDispatchCoordinator {
     markCompleted(key) {
         this.processedKeys.add(key);
         this.activeLocks.delete(key);
+        this.persistToLocalLedger();
     }
 
     isCompleted(key) {
         return this.processedKeys.has(key);
+    }
+
+    recordSuccess() {
+        this.consecutiveFailures = 0;
+    }
+
+    recordFailure() {
+        this.consecutiveFailures = Math.min(this.consecutiveFailures + 1, 6);
+    }
+
+    getAdaptiveIntervalMs() {
+        if (this.consecutiveFailures === 0) return TICK_INTERVAL_MS;
+        return Math.min(TICK_INTERVAL_MS * Math.pow(1.5, this.consecutiveFailures), 60 * 1000);
     }
 
     rankCandidates(candidates, nowMs = Date.now()) {
@@ -126,71 +200,270 @@ class BackgroundDispatchCoordinator {
 export class WhatsAppVotingReminderScheduler {
     constructor(options = {}) {
         this.senderPhone = normalizePhoneNumber(options.senderPhone || DEFAULT_SENDER_PHONE);
-        this.recipients = getConfiguredRecipientPhones(options.recipients);
+        this.explicitRecipients = Array.isArray(options.recipients) ? options.recipients : null;
+        this.includeDefaultRecipients = options.includeDefaultRecipients !== false;
         this.gatewayEndpoint = options.gatewayEndpoint || '';
         this.gatewayApiKey = options.gatewayApiKey || '';
         this.getSchedulesProvider = typeof options.getSchedules === 'function' ? options.getSchedules : null;
+        this.getMembersProvider = typeof options.getMembers === 'function' ? options.getMembers : null;
         this.onDispatchComplete = typeof options.onDispatchComplete === 'function' ? options.onDispatchComplete : null;
+
         this.coordinator = new BackgroundDispatchCoordinator();
+        this.recipients = getConfiguredRecipientPhones(this.explicitRecipients);
+        this.memberDirectoryByPhone = new Map();
         this.timerId = null;
         this.isTickRunning = false;
         this.sentCache = new Set();
+        this.lastMemberSyncAt = 0;
+        this.unsubscribers = [];
+        this.syncChannels = [];
+
+        this.bindRealtimeBridges();
+    }
+
+    bindRealtimeBridges() {
+        if (typeof window === 'undefined') return;
+
+        if (typeof BroadcastChannel !== 'undefined') {
+            for (const channelName of [UNIFIED_SYNC_CHANNEL_NAME, LEGACY_BRIDGE_CHANNEL_NAME]) {
+                try {
+                    const ch = new BroadcastChannel(channelName);
+                    const handler = (ev) => {
+                        const evt = ev?.data?.event || ev?.data?.type || '';
+                        if (
+                            evt === 'MEMBERS_UPDATED' ||
+                            evt === 'MEMBER_REGISTERED' ||
+                            evt === 'SCHEDULES_UPDATED' ||
+                            evt === 'SCHEDULES_SYNCED'
+                        ) {
+                            this.lastMemberSyncAt = 0;
+                            this.tick();
+                        }
+                    };
+                    ch.addEventListener('message', handler);
+                    this.syncChannels.push({ ch, handler });
+                } catch (_) {}
+            }
+        }
+
+        const storageHandler = (ev) => {
+            if (
+                ev?.key === MEMBERS_SNAPSHOT_KEY ||
+                ev?.key === PENDING_REG_QUEUE_KEY ||
+                ev?.key === SHARED_SCHEDULES_CACHE_KEY
+            ) {
+                this.lastMemberSyncAt = 0;
+                this.tick();
+            }
+        };
+        window.addEventListener('storage', storageHandler);
+        this.unsubscribers.push(() => window.removeEventListener('storage', storageHandler));
+
+        const visibilityHandler = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                this.tick();
+            }
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', visibilityHandler);
+            this.unsubscribers.push(() => document.removeEventListener('visibilitychange', visibilityHandler));
+        }
+
+        if (typeof subscribeTableChanges === 'function') {
+            try {
+                const unsubMembers = subscribeTableChanges('rt-wa-reminder-members', 'members', () => {
+                    this.lastMemberSyncAt = 0;
+                    this.tick();
+                });
+                const unsubSchedules = subscribeTableChanges('rt-wa-reminder-schedules', 'voting_schedules', () => {
+                    this.tick();
+                });
+                this.unsubscribers.push(unsubMembers, unsubSchedules);
+            } catch (_) {}
+        }
     }
 
     setRecipients(recipients) {
+        this.explicitRecipients = Array.isArray(recipients) ? recipients : null;
         this.recipients = getConfiguredRecipientPhones(recipients);
+    }
+
+    async syncActiveMemberRecipients(force = false) {
+        const now = Date.now();
+        if (!force && now - this.lastMemberSyncAt < 10 * 1000 && this.recipients.length > 0) {
+            return this.recipients;
+        }
+
+        const memberRows = [];
+
+        if (this.getMembersProvider) {
+            try {
+                const provided = await this.getMembersProvider();
+                if (Array.isArray(provided)) memberRows.push(...provided);
+            } catch (_) {}
+        }
+
+        const localSnapshot = readJsonStorageSafe(MEMBERS_SNAPSHOT_KEY, []);
+        if (Array.isArray(localSnapshot)) memberRows.push(...localSnapshot);
+
+        const localPending = readJsonStorageSafe(PENDING_REG_QUEUE_KEY, []);
+        if (Array.isArray(localPending)) memberRows.push(...localPending);
+
+        if (supabase) {
+            try {
+                const { data, error } = await supabase
+                    .from('members')
+                    .select('id, member_code, username, pi_username, full_name, whatsapp_number, status')
+                    .eq('status', 'ACTIVE');
+
+                if (!error && Array.isArray(data)) {
+                    memberRows.push(...data);
+                }
+            } catch (_) {}
+        }
+
+        const nextDirectory = new Map();
+        const combinedPhones = [];
+
+        for (const row of memberRows) {
+            if (!row || typeof row !== 'object') continue;
+            if (row.status && String(row.status).toUpperCase() !== 'ACTIVE') continue;
+            const rawWa = row.whatsapp_number ?? row.wa_number ?? row.whatsapp ?? null;
+            const normalizedWa = normalizePhoneNumber(rawWa);
+            if (!normalizedWa) continue;
+            combinedPhones.push(normalizedWa);
+            if (!nextDirectory.has(normalizedWa)) {
+                nextDirectory.set(normalizedWa, {
+                    member_code: row.member_code || '',
+                    username: row.username || row.pi_username || '',
+                    full_name: row.full_name || '',
+                    whatsapp_number: normalizedWa
+                });
+            }
+        }
+
+        if (Array.isArray(this.explicitRecipients)) {
+            combinedPhones.push(...this.explicitRecipients);
+        }
+        if (this.includeDefaultRecipients) {
+            combinedPhones.push(...DEFAULT_RECIPIENT_PHONES);
+        }
+
+        this.memberDirectoryByPhone = nextDirectory;
+        this.recipients = getConfiguredRecipientPhones(combinedPhones);
+        this.lastMemberSyncAt = now;
+        return this.recipients;
     }
 
     start() {
         if (this.timerId) return;
         this.tick();
-        this.timerId = setInterval(() => {
-            this.tick();
-        }, TICK_INTERVAL_MS);
+        const scheduleNextTick = () => {
+            this.timerId = setTimeout(async () => {
+                await this.tick();
+                if (this.timerId !== null) {
+                    scheduleNextTick();
+                }
+            }, this.coordinator.getAdaptiveIntervalMs());
+        };
+        scheduleNextTick();
     }
 
     stop() {
-        if (this.timerId) {
-            clearInterval(this.timerId);
+        if (this.timerId !== null) {
+            clearTimeout(this.timerId);
             this.timerId = null;
+        }
+        while (this.unsubscribers.length > 0) {
+            const unsub = this.unsubscribers.pop();
+            try {
+                if (typeof unsub === 'function') unsub();
+            } catch (_) {}
+        }
+        while (this.syncChannels.length > 0) {
+            const item = this.syncChannels.pop();
+            try {
+                item.ch.removeEventListener('message', item.handler);
+                item.ch.close();
+            } catch (_) {}
         }
     }
 
     async fetchCandidateSchedules() {
-        if (this.getSchedulesProvider) {
-            const provided = await this.getSchedulesProvider();
-            return Array.isArray(provided) ? provided : [];
-        }
-        const { data, error } = await supabase
-            .from('voting_schedules')
-            .select('id, title, start_time, end_time, reward_amount, document_url')
-            .order('start_time', { ascending: true });
+        const mergedMap = new Map();
 
-        if (error || !Array.isArray(data)) return [];
-        return data;
+        if (this.getSchedulesProvider) {
+            try {
+                const provided = await this.getSchedulesProvider();
+                if (Array.isArray(provided)) {
+                    for (const row of provided) {
+                        if (row?.id) mergedMap.set(String(row.id), row);
+                    }
+                }
+            } catch (_) {}
+        }
+
+        const cachedSchedules = readJsonStorageSafe(SHARED_SCHEDULES_CACHE_KEY, []);
+        if (Array.isArray(cachedSchedules)) {
+            for (const row of cachedSchedules) {
+                if (row?.id && !mergedMap.has(String(row.id))) {
+                    mergedMap.set(String(row.id), row);
+                }
+            }
+        }
+
+        if (supabase) {
+            try {
+                const { data, error } = await supabase
+                    .from('voting_schedules')
+                    .select('id, title, start_time, end_time, reward_amount, document_url')
+                    .order('start_time', { ascending: true });
+
+                if (!error && Array.isArray(data)) {
+                    for (const row of data) {
+                        if (row?.id) mergedMap.set(String(row.id), row);
+                    }
+                }
+            } catch (_) {}
+        }
+
+        return Array.from(mergedMap.values()).sort(
+            (a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
+        );
     }
 
     async loadExistingDispatchLogs(scheduleIds) {
-        if (!Array.isArray(scheduleIds) || scheduleIds.length === 0) return;
-        const { data, error } = await supabase
-            .from('wa_voting_reminders')
-            .select('schedule_id, reminder_minutes, recipient_phone, status')
-            .in('schedule_id', scheduleIds)
-            .in('status', ['SENT', 'PROCESSING']);
+        if (!supabase || !Array.isArray(scheduleIds) || scheduleIds.length === 0) return;
+        try {
+            const { data, error } = await supabase
+                .from('wa_voting_reminders')
+                .select('schedule_id, reminder_minutes, recipient_phone, status')
+                .in('schedule_id', scheduleIds)
+                .in('status', ['SENT', 'PROCESSING']);
 
-        if (error || !Array.isArray(data)) return;
-        for (const row of data) {
-            const key = this.coordinator.buildDispatchKey(
-                row.schedule_id,
-                row.reminder_minutes,
-                row.recipient_phone
-            );
-            this.sentCache.add(key);
-            this.coordinator.markCompleted(key);
-        }
+            if (error || !Array.isArray(data)) return;
+            for (const row of data) {
+                const key = this.coordinator.buildDispatchKey(
+                    row.schedule_id,
+                    row.reminder_minutes,
+                    row.recipient_phone
+                );
+                this.sentCache.add(key);
+                this.coordinator.markCompleted(key);
+            }
+        } catch (_) {}
     }
 
-    async upsertReminderLog({ scheduleId, minutesBefore, recipientPhone, messageBody, status, errorMessage = null, providerMessageId = null }) {
+    async upsertReminderLog({
+        scheduleId,
+        minutesBefore,
+        recipientPhone,
+        messageBody,
+        status,
+        errorMessage = null,
+        providerMessageId = null
+    }) {
+        if (!supabase) return;
         const cleanPhone = normalizePhoneNumber(recipientPhone);
         const nowIso = new Date().toISOString();
         const payload = {
@@ -211,7 +484,7 @@ export class WhatsAppVotingReminderScheduler {
             .upsert(payload, { onConflict: 'schedule_id,reminder_minutes,recipient_phone' });
     }
 
-    async sendViaGateway({ recipientPhone, messageBody }) {
+    async sendViaGateway({ recipientPhone, messageBody, scheduleId = null, minutesBefore = null }) {
         if (this.gatewayEndpoint) {
             const response = await fetch(this.gatewayEndpoint, {
                 method: 'POST',
@@ -222,7 +495,9 @@ export class WhatsAppVotingReminderScheduler {
                 body: JSON.stringify({
                     sender: this.senderPhone,
                     to: recipientPhone,
-                    message: messageBody
+                    message: messageBody,
+                    schedule_id: scheduleId,
+                    reminder_minutes: minutesBefore
                 })
             });
             if (!response.ok) {
@@ -232,11 +507,17 @@ export class WhatsAppVotingReminderScheduler {
             return json?.messageId || json?.id || `wa-${Date.now()}`;
         }
 
+        if (!supabase) {
+            throw new Error('Supabase client unavailable');
+        }
+
         const { data, error } = await supabase.functions.invoke('send-voting-wa-reminder', {
             body: {
                 sender_phone: this.senderPhone,
                 recipient_phone: recipientPhone,
-                message_body: messageBody
+                message_body: messageBody,
+                schedule_id: scheduleId,
+                reminder_minutes: minutesBefore
             }
         });
         if (error) {
@@ -265,12 +546,67 @@ export class WhatsAppVotingReminderScheduler {
         return dueOffsets;
     }
 
+    async dispatchSingleCandidate(item) {
+        if (!this.coordinator.acquireLock(item.key)) return false;
+
+        const memberInfo = this.memberDirectoryByPhone.get(item.recipientPhone) || null;
+        const messageBody = buildVotingReminderMessage({
+            minutesBefore: item.minutesBefore,
+            schedule: item.schedule,
+            member: memberInfo
+        });
+
+        try {
+            await this.upsertReminderLog({
+                scheduleId: item.schedule.id,
+                minutesBefore: item.minutesBefore,
+                recipientPhone: item.recipientPhone,
+                messageBody,
+                status: 'PROCESSING'
+            }).catch(() => {});
+
+            const providerMessageId = await this.sendViaGateway({
+                recipientPhone: item.recipientPhone,
+                messageBody,
+                scheduleId: item.schedule.id,
+                minutesBefore: item.minutesBefore
+            });
+
+            await this.upsertReminderLog({
+                scheduleId: item.schedule.id,
+                minutesBefore: item.minutesBefore,
+                recipientPhone: item.recipientPhone,
+                messageBody,
+                status: 'SENT',
+                providerMessageId
+            }).catch(() => {});
+
+            this.sentCache.add(item.key);
+            this.coordinator.markCompleted(item.key);
+            this.coordinator.recordSuccess();
+            return true;
+        } catch (err) {
+            this.coordinator.releaseLock(item.key);
+            this.coordinator.recordFailure();
+            await this.upsertReminderLog({
+                scheduleId: item.schedule.id,
+                minutesBefore: item.minutesBefore,
+                recipientPhone: item.recipientPhone,
+                messageBody,
+                status: 'FAILED',
+                errorMessage: err instanceof Error ? err.message : String(err)
+            }).catch(() => {});
+            return false;
+        }
+    }
+
     async tick() {
         if (this.isTickRunning) return;
         this.isTickRunning = true;
 
         try {
             const nowMs = Date.now();
+            await this.syncActiveMemberRecipients(false);
             const schedules = await this.fetchCandidateSchedules();
             if (!schedules.length || !this.recipients.length) return;
 
@@ -290,62 +626,47 @@ export class WhatsAppVotingReminderScheduler {
                 }
             }
 
+            if (!candidates.length) return;
+
             const ranked = this.coordinator.rankCandidates(candidates, nowMs);
             let dispatchedCount = 0;
 
-            for (const item of ranked) {
-                if (!this.coordinator.acquireLock(item.key)) continue;
-                const messageBody = buildVotingReminderMessage({
-                    minutesBefore: item.minutesBefore,
-                    schedule: item.schedule
-                });
-
-                try {
-                    await this.upsertReminderLog({
-                        scheduleId: item.schedule.id,
-                        minutesBefore: item.minutesBefore,
-                        recipientPhone: item.recipientPhone,
-                        messageBody,
-                        status: 'PROCESSING'
-                    });
-
-                    const providerMessageId = await this.sendViaGateway({
-                        recipientPhone: item.recipientPhone,
-                        messageBody
-                    });
-
-                    await this.upsertReminderLog({
-                        scheduleId: item.schedule.id,
-                        minutesBefore: item.minutesBefore,
-                        recipientPhone: item.recipientPhone,
-                        messageBody,
-                        status: 'SENT',
-                        providerMessageId
-                    });
-
-                    this.sentCache.add(item.key);
-                    this.coordinator.markCompleted(item.key);
-                    dispatchedCount += 1;
-                } catch (err) {
-                    this.coordinator.releaseLock(item.key);
-                    await this.upsertReminderLog({
-                        scheduleId: item.schedule.id,
-                        minutesBefore: item.minutesBefore,
-                        recipientPhone: item.recipientPhone,
-                        messageBody,
-                        status: 'FAILED',
-                        errorMessage: err instanceof Error ? err.message : String(err)
-                    }).catch(() => {});
-                }
+            for (let i = 0; i < ranked.length; i += MAX_CONCURRENT_DISPATCHES) {
+                const batch = ranked.slice(i, i + MAX_CONCURRENT_DISPATCHES);
+                const results = await Promise.all(batch.map((item) => this.dispatchSingleCandidate(item)));
+                dispatchedCount += results.filter(Boolean).length;
             }
 
             if (dispatchedCount > 0 && this.onDispatchComplete) {
-                this.onDispatchComplete({ dispatchedCount, timestamp: new Date().toISOString() });
+                this.onDispatchComplete({
+                    dispatchedCount,
+                    recipientCount: this.recipients.length,
+                    timestamp: new Date().toISOString()
+                });
             }
         } finally {
             this.isTickRunning = false;
         }
     }
+}
+
+let sharedSchedulerInstance = null;
+
+export function getSharedVotingReminderScheduler(options = {}) {
+    if (!sharedSchedulerInstance) {
+        sharedSchedulerInstance = new WhatsAppVotingReminderScheduler(options);
+    } else if (options && typeof options === 'object') {
+        if (typeof options.getSchedules === 'function') {
+            sharedSchedulerInstance.getSchedulesProvider = options.getSchedules;
+        }
+        if (typeof options.getMembers === 'function') {
+            sharedSchedulerInstance.getMembersProvider = options.getMembers;
+        }
+        if (Array.isArray(options.recipients)) {
+            sharedSchedulerInstance.setRecipients(options.recipients);
+        }
+    }
+    return sharedSchedulerInstance;
 }
 
 export const DEFAULT_WA_SENDER = DEFAULT_SENDER_PHONE;
