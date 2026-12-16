@@ -325,7 +325,6 @@
         const UNIFIED_REALTIME_CHANNEL = 'gvh_realtime_sync_v1';
         const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-        // Safe fallback utilities so buttons never fail even if external module exports vary
         function fallbackEscapeHtml(str) {
             return String(str ?? '')
                 .replace(/&/g, '&amp;')
@@ -355,15 +354,17 @@
             applyTranslations: () => {},
             t: (key) => key,
             getAdminSession: null,
-            reportBridgeModule: null
+            reportBridgeModule: null,
+            reminderModule: null
         };
 
         async function loadCoreModulesSafely() {
-            const [cfgRes, i18nRes, authRes, bridgeRes] = await Promise.allSettled([
+            const [cfgRes, i18nRes, authRes, bridgeRes, reminderRes] = await Promise.allSettled([
                 import('./js/config.js'),
                 import('./js/i18n.js'),
                 import('./js/auth-guard.js'),
-                import('./js/report-sync-bridge.js')
+                import('./js/report-sync-bridge.js'),
+                import('./js/wa-voting-reminder.js')
             ]);
 
             if (cfgRes.status === 'fulfilled' && cfgRes.value) {
@@ -394,6 +395,10 @@
             if (bridgeRes.status === 'fulfilled' && bridgeRes.value) {
                 deps.reportBridgeModule = bridgeRes.value;
             }
+
+            if (reminderRes.status === 'fulfilled' && reminderRes.value) {
+                deps.reminderModule = reminderRes.value;
+            }
         }
 
         // =========================================================================
@@ -401,6 +406,7 @@
         // =========================================================================
         let bridgeChannel = null;
         let unifiedSyncChannel = null;
+        let waReminderScheduler = null;
 
         try {
             if (typeof BroadcastChannel !== 'undefined') {
@@ -571,6 +577,9 @@
             };
             try { unifiedSyncChannel?.postMessage(detail); } catch (_) {}
             try { window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail })); } catch (_) {}
+            if (waReminderScheduler) {
+                waReminderScheduler.tick().catch(() => {});
+            }
         }
 
         function deriveReuploadProposalCode(baseCode = '', existingProposals = []) {
@@ -2133,7 +2142,6 @@
             const target = event.target;
             if (!(target instanceof Element)) return;
 
-            // 1. Language Switchers
             if (target.closest('#btnLangId')) {
                 deps.setLang('id');
                 applySafeTranslations();
@@ -2147,7 +2155,6 @@
                 return;
             }
 
-            // 2. Add / Remove Extra Link Rows
             if (target.closest('#addExtraLinkRowBtn')) {
                 addExtraLinkRow();
                 return;
@@ -2158,7 +2165,6 @@
                 return;
             }
 
-            // 3. Clear Approved Proposal Banner
             if (target.closest('#clearApprovedProposalBtn')) {
                 activeApprovedProposal = null;
                 transferredProposalMedia = [];
@@ -2169,7 +2175,6 @@
                 return;
             }
 
-            // 4. Proposal Queue Filter Buttons
             const propFilterBtn = target.closest('.proposal-filter-btn');
             if (propFilterBtn) {
                 currentProposalFilter = propFilterBtn.getAttribute('data-proposal-filter') || 'ALL';
@@ -2181,7 +2186,6 @@
                 return;
             }
 
-            // 5. Schedule List Filter Buttons
             const schedFilterBtn = target.closest('.filter-btn');
             if (schedFilterBtn) {
                 currentFilter = schedFilterBtn.getAttribute('data-filter') || 'ALL';
@@ -2193,7 +2197,6 @@
                 return;
             }
 
-            // 6. Proposal Queue Action Buttons (Re-upload, Approve, Reject, Delete)
             const reuploadBtn = target.closest('.reupload-proposal-btn');
             if (reuploadBtn) {
                 if (!checkAdminPrivilege()) {
@@ -2234,7 +2237,6 @@
                 return;
             }
 
-            // 7. Schedule Card Action Buttons (Bridge Links & Delete Schedule)
             const bridgeLink = target.closest('.bridge-topic-link');
             if (bridgeLink) {
                 const targetId = bridgeLink.getAttribute('data-bridge-schedule-id');
@@ -2329,6 +2331,9 @@
             window.addEventListener('beforeunload', () => {
                 clearInterval(clockInterval);
                 clearObjectUrls();
+                if (waReminderScheduler) {
+                    waReminderScheduler.stop();
+                }
                 if (unifiedSyncChannel) {
                     try {
                         unifiedSyncChannel.removeEventListener('message', handleUnifiedChannelSync);
@@ -2351,6 +2356,13 @@
             });
 
             await Promise.all([loadPendingProposals(), loadSchedules()]);
+
+            if (deps.reminderModule?.getSharedVotingReminderScheduler) {
+                waReminderScheduler = deps.reminderModule.getSharedVotingReminderScheduler({
+                    getSchedules: () => allSchedules
+                });
+                waReminderScheduler.start();
+            }
         })();
     </script>
 </body>
