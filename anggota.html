@@ -127,12 +127,18 @@
                 </div>
 
                 <div>
+                    <label for="whatsappInput" class="block text-xs text-emerald-300 mb-1">No. WA</label>
+                    <input id="whatsappInput" type="tel" inputmode="tel" placeholder="Contoh: 6281234567890"
+                        class="w-full rounded-xl bg-slate-950 border border-emerald-500/40 focus:border-emerald-400 focus:outline-none px-3 py-2 text-sm text-white font-mono" />
+                </div>
+
+                <div>
                     <label class="block text-xs text-amber-300 mb-1">Password Login <span id="adminPassStar">*</span></label>
                     <input id="memberPasswordInput" type="password" required minlength="4" placeholder="Min. 4 karakter"
                         class="w-full rounded-xl bg-slate-950 border border-amber-500/50 focus:border-amber-400 focus:outline-none px-3 py-2 text-sm text-white" />
                 </div>
 
-                <div>
+                <div class="lg:col-span-2">
                     <label class="block text-xs text-purple-300 mb-1">Pi Wallet Address</label>
                     <input id="walletInput" type="text" placeholder="G... (56 karakter)"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-sm text-white font-mono uppercase" />
@@ -176,7 +182,7 @@
                     </select>
                 </div>
 
-                <div class="sm:col-span-2 lg:col-span-2">
+                <div class="sm:col-span-2 lg:col-span-6">
                     <label class="block text-xs text-slate-300 mb-1">Hash NFT (Pisahkan koma jika 3 unit PiDay2026)</label>
                     <input id="nftHashesInput" type="text" placeholder="Contoh: hash1, hash2, hash3"
                         class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs text-white font-mono" />
@@ -203,7 +209,7 @@
                         class="px-3 py-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-60 text-xs font-bold text-cyan-200 shrink-0 transition">
                         Muat Ulang
                     </button>
-                    <input id="searchInput" type="search" placeholder="Cari status, username, kode (#911/D#911), wallet, chapter, atau hash..."
+                    <input id="searchInput" type="search" placeholder="Cari status, username, kode (#911/D#911), no. WA, wallet, chapter, atau hash..."
                         class="w-full sm:w-80 rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs text-white" />
                 </div>
             </div>
@@ -216,6 +222,7 @@
                             <th class="py-3 px-3">Username</th>
                             <th class="py-3 px-3">Kode Garuda</th>
                             <th class="py-3 px-3">Nama &amp; Wilayah</th>
+                            <th class="py-3 px-3 text-emerald-300">No. WA</th>
                             <th class="py-3 px-3">Pi Wallet &amp; Hash NFT</th>
                             <th class="py-3 px-3">Password</th>
                             <th class="py-3 px-3 text-right">Aksi Admin</th>
@@ -239,6 +246,34 @@
             { code: 'id', label: 'ID', name: 'Indonesia' },
             { code: 'en', label: 'EN', name: 'English' }
         ];
+
+        function normalizeWhatsappNumber(rawValue) {
+            const digitsOnly = String(rawValue || '').replace(/[^0-9]/g, '');
+            if (!digitsOnly) return null;
+            if (digitsOnly.startsWith('0')) {
+                return `62${digitsOnly.slice(1)}`.slice(0, 20);
+            }
+            return digitsOnly.slice(0, 20);
+        }
+
+        function resolveMemberWhatsapp(row) {
+            if (!row || typeof row !== 'object') return null;
+            const directWa = normalizeWhatsappNumber(
+                row.whatsapp_number ?? row.wa_number ?? row.whatsapp ?? null
+            );
+            if (directWa) return directWa;
+
+            const codeKey = String(row.member_code || '').toUpperCase();
+            const userKey = String(row.username || row.pi_username || '').toLowerCase();
+            const cachedSnap = readMembersSnapshot().find(
+                (item) =>
+                    (codeKey && String(item.member_code || '').toUpperCase() === codeKey) ||
+                    (userKey && String(item.username || item.pi_username || '').toLowerCase() === userKey)
+            );
+            return normalizeWhatsappNumber(
+                cachedSnap?.whatsapp_number ?? cachedSnap?.wa_number ?? cachedSnap?.whatsapp ?? null
+            );
+        }
 
         async function loadOptionalModules() {
             const safeImport = async (path) => {
@@ -379,7 +414,6 @@
             } catch (_) {}
         }
 
-
         const memberForm = document.getElementById('memberForm');
         const memberTableBody = document.getElementById('memberTableBody');
         const memberCount = document.getElementById('memberCount');
@@ -391,6 +425,7 @@
         const adminModeUpdateBtn = document.getElementById('adminModeUpdateBtn');
         const submitMemberBtn = document.getElementById('addMemberBtn');
         const chapterInput = document.getElementById('chapterInput');
+        const whatsappInput = document.getElementById('whatsappInput');
 
         const backgroundSyncEngine = {
             lastLatencyMs: 0,
@@ -486,7 +521,10 @@
             try {
                 const normalizedRows = (Array.isArray(rows) ? rows : []).map((row) => ({
                     ...row,
-                    chapter: resolveMemberChapter(row)
+                    chapter: resolveMemberChapter(row),
+                    whatsapp_number: normalizeWhatsappNumber(
+                        row.whatsapp_number ?? row.wa_number ?? row.whatsapp ?? null
+                    )
                 }));
                 localStorage.setItem(MEMBERS_SNAPSHOT_KEY, JSON.stringify(normalizedRows));
                 if (reportBridgeModule?.readSessionClaimRecords) {
@@ -515,7 +553,10 @@
                 const resolvedChapter = (!remoteChapter || remoteChapter === 'INDONESIA') && snapChapter && snapChapter !== 'INDONESIA'
                     ? snapChapter
                     : normalizeCommunityChapter(remoteChapter, activeCommunityChapter || DEFAULT_CHAPTER);
-                mergedMap.set(key, { ...row, chapter: resolvedChapter });
+                const resolvedWa = normalizeWhatsappNumber(
+                    row.whatsapp_number ?? row.wa_number ?? row.whatsapp ?? snapRow?.whatsapp_number ?? null
+                );
+                mergedMap.set(key, { ...row, chapter: resolvedChapter, whatsapp_number: resolvedWa });
             });
 
             (Array.isArray(localRows) ? localRows : []).forEach((row) => {
@@ -523,7 +564,10 @@
                 if (!mergedMap.has(key)) {
                     mergedMap.set(key, {
                         ...row,
-                        chapter: normalizeCommunityChapter(row.chapter, activeCommunityChapter || DEFAULT_CHAPTER)
+                        chapter: normalizeCommunityChapter(row.chapter, activeCommunityChapter || DEFAULT_CHAPTER),
+                        whatsapp_number: normalizeWhatsappNumber(
+                            row.whatsapp_number ?? row.wa_number ?? row.whatsapp ?? null
+                        )
                     });
                 }
             });
@@ -582,6 +626,9 @@
             const inferredNftType = rawPayload.delegation_nft_type
                 || (hashes.length === 3 ? 'PIDAY2026_3' : 'GARUDA_1');
             const normalizedChapter = normalizeCommunityChapter(rawPayload.chapter, activeCommunityChapter || DEFAULT_CHAPTER);
+            const normalizedWhatsapp = normalizeWhatsappNumber(
+                rawPayload.whatsapp_number ?? rawPayload.wa_number ?? rawPayload.whatsapp ?? null
+            );
 
             return {
                 id: rawPayload.id || `local_${code}_${Date.now()}`,
@@ -591,6 +638,7 @@
                 pi_username: String(rawPayload.pi_username || cleanUsername).replace(/^@+/, '').trim().toLowerCase(),
                 pi_uid: rawPayload.pi_uid || null,
                 full_name: String(rawPayload.full_name || '').trim(),
+                whatsapp_number: normalizedWhatsapp,
                 chapter: normalizedChapter,
                 governance_role: rawPayload.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER',
                 voter_category: (rawPayload.voter_category === 'DELEGATOR' || parsedCode.isDelegator || code.startsWith('D#'))
@@ -620,6 +668,7 @@
                 wallet_address: payload.wallet_address,
                 status: payload.status
             };
+            if (payload.whatsapp_number !== undefined) minimal.whatsapp_number = payload.whatsapp_number;
             if (payload.chapter !== undefined) minimal.chapter = payload.chapter;
             if (payload.username !== undefined) minimal.username = payload.username;
             if (payload.garuda_number !== undefined) minimal.garuda_number = payload.garuda_number;
@@ -777,6 +826,9 @@
                     document.getElementById('usernameInput').value = target.username || target.pi_username || '';
                     document.getElementById('memberCodeInput').value = target.member_code || '';
                     document.getElementById('fullNameInput').value = target.full_name || '';
+                    if (whatsappInput) {
+                        whatsappInput.value = resolveMemberWhatsapp(target) || '';
+                    }
                     document.getElementById('memberPasswordInput').value = '';
                     document.getElementById('walletInput').value = target.wallet_address || '';
 
@@ -792,6 +844,20 @@
                     memberFeedback.className = 'text-xs text-amber-300';
                     memberFeedback.textContent = `Mode "Up date data" aktif dengan patokan Kode Garuda ${target.member_code} (${targetChapter}).`;
                     memberForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+            });
+
+            document.querySelectorAll('.copy-member-wa-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const wa = btn.getAttribute('data-wa') || '';
+                    if (!wa) return;
+                    try {
+                        if (navigator.clipboard?.writeText) {
+                            await navigator.clipboard.writeText(wa);
+                        }
+                    } catch (_) {}
+                    memberFeedback.className = 'text-xs text-emerald-300';
+                    memberFeedback.textContent = `No. WA disalin: ${wa}`;
                 });
             });
 
@@ -897,10 +963,12 @@
 
         function renderMembers() {
             const q = searchInput.value.trim().toLowerCase();
+            const qDigits = q.replace(/[^0-9]/g, '');
             const filtered = q
                 ? members.filter(m => {
                     const statusLabel = m.status === 'ACTIVE' ? 'aktif' : 'blokir';
                     const chapterLabel = resolveMemberChapter(m).toLowerCase();
+                    const waVal = String(resolveMemberWhatsapp(m) || '').toLowerCase();
                     const hashesStr = Array.isArray(m.nft_hashes) ? m.nft_hashes.join(' ').toLowerCase() : '';
                     return (
                         statusLabel.includes(q) ||
@@ -908,6 +976,8 @@
                         (m.pi_username || '').toLowerCase().includes(q) ||
                         (m.member_code || '').toLowerCase().includes(q) ||
                         (m.full_name || '').toLowerCase().includes(q) ||
+                        waVal.includes(q) ||
+                        (qDigits && waVal.includes(qDigits)) ||
                         chapterLabel.includes(q) ||
                         (m.wallet_address || '').toLowerCase().includes(q) ||
                         hashesStr.includes(q)
@@ -920,7 +990,7 @@
             memberCount.textContent = `Total: ${members.length} anggota | Aktif: ${activeTotal} | Blokir: ${blockedTotal}`;
 
             if (!filtered.length) {
-                memberTableBody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data anggota yang cocok.</td></tr>`;
+                memberTableBody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada data anggota yang cocok.</td></tr>`;
                 return;
             }
 
@@ -935,6 +1005,7 @@
                 const categoryBadge = String(m.member_code || '').toUpperCase().startsWith('D#')
                     ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-purple-500/20 text-purple-200 border border-purple-500/40">DELEGATOR</span>'
                     : '<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">TETAP</span>';
+                const waVal = resolveMemberWhatsapp(m) || '';
                 const walletVal = m.wallet_address || '';
                 const chapterDisplay = resolveMemberChapter(m);
 
@@ -964,6 +1035,15 @@
                         <td class="py-2.5 px-3">
                             <div class="font-medium text-white">${escapeHtml(m.full_name)}</div>
                             <div class="text-[11px] font-mono text-cyan-200/90">${escapeHtml(chapterDisplay)}</div>
+                        </td>
+
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            ${waVal
+                                ? `<div class="inline-flex items-center gap-1.5">
+                                        <span class="font-mono text-xs font-semibold text-emerald-300">${escapeHtml(waVal)}</span>
+                                        <button type="button" data-wa="${escapeHtml(waVal)}" class="copy-member-wa-btn px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-[10px] text-emerald-200 border border-emerald-500/30">Salin</button>
+                                   </div>`
+                                : `<span class="text-[11px] text-slate-500">-</span>`}
                         </td>
 
                         <td class="py-2.5 px-3">
@@ -1129,6 +1209,8 @@
             const parsedCode = normalizeGarudaCode(rawCodeInput);
             const member_code = parsedCode.code || rawCodeInput;
             const full_name = document.getElementById('fullNameInput').value.trim();
+            const rawWaInput = whatsappInput ? whatsappInput.value.trim() : '';
+            const whatsapp_number = normalizeWhatsappNumber(rawWaInput);
             const rawPass = document.getElementById('memberPasswordInput').value.trim();
             const wallet_address = document.getElementById('walletInput').value.trim().toUpperCase() || null;
             const chapter = persistCommunityChapterPreference(chapterInput.value);
@@ -1140,6 +1222,12 @@
             if (!member_code) {
                 memberFeedback.className = 'text-xs text-rose-400';
                 memberFeedback.textContent = 'Kode Garuda wajib diisi.';
+                return;
+            }
+
+            if (rawWaInput && (!whatsapp_number || whatsapp_number.length < 8)) {
+                memberFeedback.className = 'text-xs text-rose-400';
+                memberFeedback.textContent = 'Format No. WA tidak valid (minimal 8 digit).';
                 return;
             }
 
@@ -1168,6 +1256,7 @@
                         username,
                         pi_username: username,
                         full_name,
+                        whatsapp_number,
                         password_hash,
                         wallet_address,
                         garuda_number: parsedCode.garudaNumber,
@@ -1252,6 +1341,7 @@
                         patch.pi_username = username;
                     }
                     if (full_name) patch.full_name = full_name;
+                    if (whatsapp_number) patch.whatsapp_number = whatsapp_number;
                     if (password_hash) patch.password_hash = password_hash;
                     if (wallet_address) patch.wallet_address = wallet_address;
                     if (rawHashes) patch.nft_hashes = nft_hashes;
@@ -1371,7 +1461,6 @@
                 membersSyncChannel?.close();
             } catch (_) {}
         }, { once: true });
-
 
         ensureStableNavigationContext();
         if (enforcePiBrowserAccess()) {
