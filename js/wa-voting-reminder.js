@@ -1,7 +1,7 @@
 import { supabase, getScheduleStatus, subscribeTableChanges } from './config.js';
 
-const DEFAULT_SENDER_PHONE = '+62857-08486588';
-const DEFAULT_RECIPIENT_PHONES = Object.freeze(
+const DEFAULT_SENDER_PHONE = '+6285850671550';
+const DEFAULT_RECIPIENT_PHONES = Object.freeze([
     '+6285328506639',
     '+6283189155919',
     '+628123000076',
