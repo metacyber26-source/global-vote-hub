@@ -17,13 +17,14 @@ const DEFAULT_RECIPIENT_PHONES = Object.freeze([
 
 const REMINDER_OFFSETS_MINUTES = Object.freeze([15, 10, 5]);
 const DISPATCH_WINDOW_TOLERANCE_MS = 120 * 1000;
-const TICK_INTERVAL_MS = 12 * 1000;
+const TICK_INTERVAL_MS = 10 * 1000;
 const DISPATCH_LOCK_TTL_MS = 45 * 1000;
 const MAX_CONCURRENT_DISPATCHES = 3;
 
 const MEMBERS_SNAPSHOT_KEY = 'gvh_members_snapshot_v1';
 const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
 const SHARED_SCHEDULES_CACHE_KEY = 'gvh_voting_schedules_cache_v1';
+const SHARED_ACTIVE_TOPIC_KEY = 'gvh_selected_schedule_context_v1';
 const UNIFIED_SYNC_CHANNEL_NAME = 'gvh_realtime_sync_v1';
 const LEGACY_BRIDGE_CHANNEL_NAME = 'gvh_realtime_bridge_v1';
 const LOCAL_DISPATCH_LEDGER_KEY = 'gvh_wa_reminder_ledger_v1';
@@ -112,10 +113,6 @@ function writeJsonStorageSafe(key, value) {
     } catch (_) {}
 }
 
-/**
- * Adaptive dispatch coordinator that ranks imminent reminder windows,
- * prevents duplicate sends across tabs/ticks, and manages backoff pacing.
- */
 class BackgroundDispatchCoordinator {
     constructor() {
         this.activeLocks = new Map();
@@ -170,6 +167,12 @@ class BackgroundDispatchCoordinator {
         this.persistToLocalLedger();
     }
 
+    clearCompleted(key) {
+        this.processedKeys.delete(key);
+        this.activeLocks.delete(key);
+        this.persistToLocalLedger();
+    }
+
     isCompleted(key) {
         return this.processedKeys.has(key);
     }
@@ -207,6 +210,7 @@ export class WhatsAppVotingReminderScheduler {
         this.getSchedulesProvider = typeof options.getSchedules === 'function' ? options.getSchedules : null;
         this.getMembersProvider = typeof options.getMembers === 'function' ? options.getMembers : null;
         this.onDispatchComplete = typeof options.onDispatchComplete === 'function' ? options.onDispatchComplete : null;
+        this.onDispatchError = typeof options.onDispatchError === 'function' ? options.onDispatchError : null;
 
         this.coordinator = new BackgroundDispatchCoordinator();
         this.recipients = getConfiguredRecipientPhones(this.explicitRecipients);
@@ -215,10 +219,27 @@ export class WhatsAppVotingReminderScheduler {
         this.isTickRunning = false;
         this.sentCache = new Set();
         this.lastMemberSyncAt = 0;
+        this.lastStatusSnapshot = {
+            checkedAt: null,
+            scheduleCount: 0,
+            recipientCount: 0,
+            dueCandidateCount: 0,
+            lastDispatchedCount: 0,
+            lastError: null
+        };
         this.unsubscribers = [];
         this.syncChannels = [];
 
         this.bindRealtimeBridges();
+    }
+
+    getStatusSnapshot() {
+        return {
+            ...this.lastStatusSnapshot,
+            senderPhone: this.senderPhone,
+            recipientCount: this.recipients.length,
+            recipients: [...this.recipients]
+        };
     }
 
     bindRealtimeBridges() {
@@ -250,7 +271,8 @@ export class WhatsAppVotingReminderScheduler {
             if (
                 ev?.key === MEMBERS_SNAPSHOT_KEY ||
                 ev?.key === PENDING_REG_QUEUE_KEY ||
-                ev?.key === SHARED_SCHEDULES_CACHE_KEY
+                ev?.key === SHARED_SCHEDULES_CACHE_KEY ||
+                ev?.key === SHARED_ACTIVE_TOPIC_KEY
             ) {
                 this.lastMemberSyncAt = 0;
                 this.tick();
@@ -403,6 +425,11 @@ export class WhatsAppVotingReminderScheduler {
             } catch (_) {}
         }
 
+        const activeContext = readJsonStorageSafe(SHARED_ACTIVE_TOPIC_KEY, null);
+        if (activeContext?.schedule?.id && !mergedMap.has(String(activeContext.schedule.id))) {
+            mergedMap.set(String(activeContext.schedule.id), activeContext.schedule);
+        }
+
         const cachedSchedules = readJsonStorageSafe(SHARED_SCHEDULES_CACHE_KEY, []);
         if (Array.isArray(cachedSchedules)) {
             for (const row of cachedSchedules) {
@@ -526,14 +553,18 @@ export class WhatsAppVotingReminderScheduler {
         return data?.message_id || data?.id || `edge-${Date.now()}`;
     }
 
-    findDueOffsetsForSchedule(schedule, nowMs = Date.now()) {
+    findDueOffsetsForSchedule(schedule, nowMs = Date.now(), bypassWindow = false) {
         const status = typeof getScheduleStatus === 'function'
             ? getScheduleStatus(schedule?.start_time, schedule?.end_time)
             : 'UPCOMING';
-        if (status === 'ENDED') return [];
+        if (!bypassWindow && status === 'ENDED') return [];
 
         const startMs = new Date(schedule?.start_time).getTime();
         if (!Number.isFinite(startMs)) return [];
+
+        if (bypassWindow) {
+            return [...REMINDER_OFFSETS_MINUTES];
+        }
 
         const dueOffsets = [];
         for (const offsetMinutes of REMINDER_OFFSETS_MINUTES) {
@@ -546,8 +577,13 @@ export class WhatsAppVotingReminderScheduler {
         return dueOffsets;
     }
 
-    async dispatchSingleCandidate(item) {
-        if (!this.coordinator.acquireLock(item.key)) return false;
+    async dispatchSingleCandidate(item, forceResend = false) {
+        if (!forceResend && !this.coordinator.acquireLock(item.key)) return { ok: false, error: null };
+        if (forceResend) {
+            this.coordinator.clearCompleted(item.key);
+            this.sentCache.delete(item.key);
+            this.coordinator.acquireLock(item.key);
+        }
 
         const memberInfo = this.memberDirectoryByPhone.get(item.recipientPhone) || null;
         const messageBody = buildVotingReminderMessage({
@@ -584,20 +620,92 @@ export class WhatsAppVotingReminderScheduler {
             this.sentCache.add(item.key);
             this.coordinator.markCompleted(item.key);
             this.coordinator.recordSuccess();
-            return true;
+            return { ok: true, error: null };
         } catch (err) {
             this.coordinator.releaseLock(item.key);
             this.coordinator.recordFailure();
+            const errMessage = err instanceof Error ? err.message : String(err);
             await this.upsertReminderLog({
                 scheduleId: item.schedule.id,
                 minutesBefore: item.minutesBefore,
                 recipientPhone: item.recipientPhone,
                 messageBody,
                 status: 'FAILED',
-                errorMessage: err instanceof Error ? err.message : String(err)
+                errorMessage: errMessage
             }).catch(() => {});
-            return false;
+            return { ok: false, error: errMessage };
         }
+    }
+
+    /**
+     * Allows immediate manual trigger or test verification for a specific schedule
+     * without altering normal automated 15/10/5-minute window behavior.
+     */
+    async triggerImmediateReminderForSchedule(scheduleOrId, options = {}) {
+        const bypassWindow = options.bypassWindow !== false;
+        const forceResend = Boolean(options.forceResend);
+        const offsets = Array.isArray(options.offsets) && options.offsets.length > 0
+            ? options.offsets
+            : [...REMINDER_OFFSETS_MINUTES];
+
+        await this.syncActiveMemberRecipients(true);
+        const schedules = await this.fetchCandidateSchedules();
+        const targetSchedule = typeof scheduleOrId === 'object' && scheduleOrId?.id
+            ? scheduleOrId
+            : schedules.find((s) => String(s?.id) === String(scheduleOrId)) || schedules[0] || null;
+
+        if (!targetSchedule?.id) {
+            return { dispatchedCount: 0, error: 'Tidak ada jadwal voting yang tersedia.' };
+        }
+        if (!this.recipients.length) {
+            return { dispatchedCount: 0, error: 'Tidak ada nomor WA penerima aktif.' };
+        }
+
+        const dueOffsets = bypassWindow
+            ? offsets
+            : this.findDueOffsetsForSchedule(targetSchedule, Date.now(), false);
+
+        const candidates = [];
+        for (const minutesBefore of dueOffsets) {
+            for (const recipientPhone of this.recipients) {
+                const key = this.coordinator.buildDispatchKey(targetSchedule.id, minutesBefore, recipientPhone);
+                if (!forceResend && (this.sentCache.has(key) || this.coordinator.isCompleted(key))) continue;
+                candidates.push({ schedule: targetSchedule, minutesBefore, recipientPhone, key });
+            }
+        }
+
+        let dispatchedCount = 0;
+        let lastError = null;
+        for (let i = 0; i < candidates.length; i += MAX_CONCURRENT_DISPATCHES) {
+            const batch = candidates.slice(i, i + MAX_CONCURRENT_DISPATCHES);
+            const results = await Promise.all(batch.map((item) => this.dispatchSingleCandidate(item, forceResend)));
+            for (const r of results) {
+                if (r.ok) dispatchedCount += 1;
+                else if (r.error) lastError = r.error;
+            }
+        }
+
+        this.lastStatusSnapshot = {
+            checkedAt: new Date().toISOString(),
+            scheduleCount: schedules.length,
+            recipientCount: this.recipients.length,
+            dueCandidateCount: candidates.length,
+            lastDispatchedCount: dispatchedCount,
+            lastError
+        };
+
+        if (dispatchedCount > 0 && this.onDispatchComplete) {
+            this.onDispatchComplete({
+                dispatchedCount,
+                recipientCount: this.recipients.length,
+                scheduleId: targetSchedule.id,
+                timestamp: new Date().toISOString()
+            });
+        } else if (lastError && this.onDispatchError) {
+            this.onDispatchError(lastError);
+        }
+
+        return { dispatchedCount, candidateCount: candidates.length, error: lastError };
     }
 
     async tick() {
@@ -608,7 +716,19 @@ export class WhatsAppVotingReminderScheduler {
             const nowMs = Date.now();
             await this.syncActiveMemberRecipients(false);
             const schedules = await this.fetchCandidateSchedules();
-            if (!schedules.length || !this.recipients.length) return;
+
+            let lastError = null;
+            if (!schedules.length || !this.recipients.length) {
+                this.lastStatusSnapshot = {
+                    checkedAt: new Date(nowMs).toISOString(),
+                    scheduleCount: schedules.length,
+                    recipientCount: this.recipients.length,
+                    dueCandidateCount: 0,
+                    lastDispatchedCount: 0,
+                    lastError: !schedules.length ? 'Belum ada jadwal voting' : 'Belum ada nomor WA penerima'
+                };
+                return;
+            }
 
             const scheduleIds = schedules.map((s) => s?.id).filter(Boolean);
             await this.loadExistingDispatchLogs(scheduleIds);
@@ -616,7 +736,7 @@ export class WhatsAppVotingReminderScheduler {
             const candidates = [];
             for (const schedule of schedules) {
                 if (!schedule?.id || !schedule?.start_time) continue;
-                const dueOffsets = this.findDueOffsetsForSchedule(schedule, nowMs);
+                const dueOffsets = this.findDueOffsetsForSchedule(schedule, nowMs, false);
                 for (const minutesBefore of dueOffsets) {
                     for (const recipientPhone of this.recipients) {
                         const key = this.coordinator.buildDispatchKey(schedule.id, minutesBefore, recipientPhone);
@@ -626,16 +746,26 @@ export class WhatsAppVotingReminderScheduler {
                 }
             }
 
-            if (!candidates.length) return;
-
             const ranked = this.coordinator.rankCandidates(candidates, nowMs);
             let dispatchedCount = 0;
 
             for (let i = 0; i < ranked.length; i += MAX_CONCURRENT_DISPATCHES) {
                 const batch = ranked.slice(i, i + MAX_CONCURRENT_DISPATCHES);
-                const results = await Promise.all(batch.map((item) => this.dispatchSingleCandidate(item)));
-                dispatchedCount += results.filter(Boolean).length;
+                const results = await Promise.all(batch.map((item) => this.dispatchSingleCandidate(item, false)));
+                for (const r of results) {
+                    if (r.ok) dispatchedCount += 1;
+                    else if (r.error) lastError = r.error;
+                }
             }
+
+            this.lastStatusSnapshot = {
+                checkedAt: new Date(nowMs).toISOString(),
+                scheduleCount: schedules.length,
+                recipientCount: this.recipients.length,
+                dueCandidateCount: candidates.length,
+                lastDispatchedCount: dispatchedCount,
+                lastError
+            };
 
             if (dispatchedCount > 0 && this.onDispatchComplete) {
                 this.onDispatchComplete({
@@ -643,6 +773,8 @@ export class WhatsAppVotingReminderScheduler {
                     recipientCount: this.recipients.length,
                     timestamp: new Date().toISOString()
                 });
+            } else if (lastError && this.onDispatchError) {
+                this.onDispatchError(lastError);
             }
         } finally {
             this.isTickRunning = false;
