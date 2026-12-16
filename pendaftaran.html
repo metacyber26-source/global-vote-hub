@@ -181,7 +181,7 @@
                     </select>
                 </div>
 
-                <!-- 6. NAMA LENGKAP & PI WALLET ADDRESS -->
+                <!-- 6. NAMA LENGKAP, NO. WA & PI WALLET ADDRESS -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="regFullName" class="block text-xs font-semibold text-cyan-300 mb-1">6. Nama Lengkap *</label>
@@ -190,6 +190,12 @@
                     </div>
 
                     <div>
+                        <label for="regWhatsapp" class="block text-xs font-semibold text-emerald-300 mb-1">No. WA *</label>
+                        <input id="regWhatsapp" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Contoh: 6281234567890 atau 081234567890"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                    </div>
+
+                    <div class="sm:col-span-2">
                         <label for="regWallet" class="block text-xs font-semibold text-purple-300 mb-1">7. Pi Wallet Address *</label>
                         <input id="regWallet" type="text" required maxlength="64" placeholder="G... (56 karakter alamat wallet Pi)"
                             class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono uppercase" />
@@ -239,6 +245,19 @@
             'FOUNDER RECOMMENDED',
             'NFT GLOBAL MARKET'
         ]);
+
+        /**
+         * Normalizes WhatsApp numbers into clean numeric country/subscriber digits
+         * without mutating valid non-zero prefixes.
+         */
+        function normalizeWhatsappNumber(rawValue) {
+            const digitsOnly = String(rawValue || '').replace(/[^0-9]/g, '');
+            if (!digitsOnly) return null;
+            if (digitsOnly.startsWith('0')) {
+                return `62${digitsOnly.slice(1)}`.slice(0, 20);
+            }
+            return digitsOnly.slice(0, 20);
+        }
 
         async function loadConfigModule() {
             try {
@@ -326,6 +345,7 @@
         const submitBtn = document.getElementById('submitRegBtn');
         const bindPiBtn = document.getElementById('bindPiUsernameBtn');
         const usernameInput = document.getElementById('regUsername');
+        const whatsappInput = document.getElementById('regWhatsapp');
         const usernameModeAutoBtn = document.getElementById('usernameModeAutoBtn');
         const usernameModeManualBtn = document.getElementById('usernameModeManualBtn');
         const usernameStatusNote = document.getElementById('piUsernameStatusNote');
@@ -345,7 +365,7 @@
                 usernameModeAutoBtn.className = 'px-2.5 py-1 rounded-md bg-amber-500/25 text-amber-200 font-bold transition';
                 usernameModeManualBtn.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-slate-200 font-semibold transition';
                 bindPiBtn.classList.remove('hidden');
-                usernameInput.placeholder = 'Klik Ambil Username Pi atau ketik otomatis';
+                usernameInput.placeholder = 'Klik Ambil Pi SDK atau ketik otomatis';
                 usernameStatusNote.textContent = piUid
                     ? `Terverifikasi Pi SDK (@${usernameInput.value.replace(/^@/, '')}).`
                     : 'Mode Otomatis: klik "Ambil Username Pi" untuk menarik akun Pi SDK Anda.';
@@ -457,6 +477,10 @@
                 ? rawPayload.nft_hashes.map((h) => String(h || '').trim()).filter(Boolean)
                 : [];
 
+            const normalizedWhatsapp = normalizeWhatsappNumber(
+                rawPayload.whatsapp_number ?? rawPayload.wa_number ?? rawPayload.whatsapp ?? null
+            );
+
             return {
                 member_code: code,
                 garuda_number: validNum,
@@ -464,6 +488,7 @@
                 pi_username: String(rawPayload.pi_username || cleanUsername).replace(/^@+/, '').trim().toLowerCase(),
                 pi_uid: rawPayload.pi_uid || null,
                 full_name: String(rawPayload.full_name || '').trim(),
+                whatsapp_number: normalizedWhatsapp,
                 chapter: safeChapter,
                 governance_role: rawPayload.governance_role === 'GROUP_LEADER' ? 'GROUP_LEADER' : 'MEMBER',
                 voter_category: isDelegator ? 'DELEGATOR' : 'REGULAR',
@@ -494,6 +519,7 @@
                 payload: {
                     member_code: memberRecord?.member_code || '',
                     username: memberRecord?.username || '',
+                    whatsapp_number: memberRecord?.whatsapp_number || null,
                     chapter: memberRecord?.chapter || '',
                     status: memberRecord?.status || 'ACTIVE',
                     updated_at: new Date().toISOString()
@@ -523,6 +549,7 @@
                 );
                 const normalizedRecord = {
                     ...memberRecord,
+                    whatsapp_number: normalizeWhatsappNumber(memberRecord.whatsapp_number),
                     created_at: memberRecord.created_at || new Date().toISOString(),
                     updated_at: new Date().toISOString()
                 };
@@ -545,6 +572,7 @@
                 username: payload.username,
                 pi_username: payload.pi_username,
                 full_name: payload.full_name,
+                whatsapp_number: payload.whatsapp_number,
                 chapter: payload.chapter,
                 governance_role: payload.governance_role,
                 voter_category: payload.voter_category,
@@ -797,6 +825,7 @@
             const nftHashes = collectNftHashes();
             const role = document.getElementById('regRole').value;
             const fullName = document.getElementById('regFullName').value.trim();
+            const normalizedWa = normalizeWhatsappNumber(whatsappInput.value);
             const wallet = document.getElementById('regWallet').value.trim().toUpperCase();
             const pass = document.getElementById('regPassword').value.trim();
             const passConfirm = document.getElementById('regPasswordConfirm').value.trim();
@@ -829,6 +858,11 @@
                 document.getElementById('regFullName').focus();
                 return;
             }
+            if (!normalizedWa || normalizedWa.length < 8 || normalizedWa.length > 20) {
+                setFeedbackMessage('error', 'No. WA wajib diisi dengan nomor yang valid (8–20 digit).');
+                whatsappInput.focus();
+                return;
+            }
             if (!wallet || wallet.length < 20) {
                 setFeedbackMessage('error', 'Pi Wallet Address wajib diisi dengan format yang valid.');
                 document.getElementById('regWallet').focus();
@@ -859,6 +893,7 @@
                     pi_username: username,
                     pi_uid: piUid,
                     full_name: fullName,
+                    whatsapp_number: normalizedWa,
                     chapter,
                     governance_role: role,
                     voter_category: codeInfo.isDelegator ? 'DELEGATOR' : 'REGULAR',
@@ -974,7 +1009,6 @@
                 registrationSyncChannel?.close();
             } catch (_) {}
         });
-
 
         setUsernameEntryMode('AUTO');
         computeFormattedMemberCode();
