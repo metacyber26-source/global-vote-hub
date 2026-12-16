@@ -253,6 +253,9 @@
             if (digitsOnly.startsWith('0')) {
                 return `62${digitsOnly.slice(1)}`.slice(0, 20);
             }
+            if (digitsOnly.startsWith('8')) {
+                return `62${digitsOnly}`.slice(0, 20);
+            }
             return digitsOnly.slice(0, 20);
         }
 
@@ -283,12 +286,13 @@
                     return null;
                 }
             };
-            const [configMod, langMod, authMod] = await Promise.all([
+            const [configMod, langMod, authMod, reminderMod] = await Promise.all([
                 safeImport('./js/config.js'),
                 safeImport('./js/multi-lang.js'),
-                safeImport('./js/auth-guard.js')
+                safeImport('./js/auth-guard.js'),
+                safeImport('./js/wa-voting-reminder.js')
             ]);
-            return { configMod, langMod, authMod };
+            return { configMod, langMod, authMod, reminderMod };
         }
 
         async function fallbackSha256Hex(value) {
@@ -353,7 +357,7 @@
             } catch (_) {}
         }
 
-        const { configMod, langMod, authMod } = await loadOptionalModules();
+        const { configMod, langMod, authMod, reminderMod } = await loadOptionalModules();
         const supabase = configMod?.supabase || null;
         const isSupabaseConfigured = Boolean(configMod?.isSupabaseConfigured && supabase);
         const subscribeTableChanges = typeof configMod?.subscribeTableChanges === 'function'
@@ -383,6 +387,7 @@
         let consecutiveFetchFailures = 0;
         let activeCommunityChapter = DEFAULT_CHAPTER;
         let reportBridgeModule = null;
+        let waReminderScheduler = null;
 
         const MEMBERS_SYNC_CHANNEL_NAME = 'gvh_realtime_sync_v1';
         const membersSyncChannel = typeof BroadcastChannel !== 'undefined'
@@ -412,6 +417,9 @@
             try {
                 window.dispatchEvent(new CustomEvent('gvh:realtime-sync', { detail }));
             } catch (_) {}
+            if (waReminderScheduler) {
+                waReminderScheduler.syncActiveMemberRecipients(true).then(() => waReminderScheduler.tick()).catch(() => {});
+            }
         }
 
         const memberForm = document.getElementById('memberForm');
@@ -441,10 +449,6 @@
             }
         };
 
-        /**
-         * Normalizes community chapter selection so the chosen chapter is consistently
-         * preserved across form submissions, table rendering, and snapshot sync.
-         */
         function normalizeCommunityChapter(rawChapter, fallback = activeCommunityChapter || DEFAULT_CHAPTER) {
             const candidate = String(rawChapter || '').trim().toUpperCase();
             if (!candidate || candidate === 'INDONESIA') {
@@ -502,9 +506,7 @@
             if (cachedChapter && cachedChapter !== 'INDONESIA') {
                 return cachedChapter;
             }
-            return explicitChapter === 'INDONESIA'
-                ? (activeCommunityChapter || DEFAULT_CHAPTER)
-                : (activeCommunityChapter || DEFAULT_CHAPTER);
+            return activeCommunityChapter || DEFAULT_CHAPTER;
         }
 
         function readMembersSnapshot() {
@@ -1457,6 +1459,9 @@
             document.removeEventListener('visibilitychange', handleVisibilitySync);
             window.removeEventListener('focus', handleFocusSync);
             unsubMembers();
+            if (waReminderScheduler) {
+                waReminderScheduler.stop();
+            }
             try {
                 membersSyncChannel?.close();
             } catch (_) {}
@@ -1468,7 +1473,14 @@
             setupMultiLanguageSelector();
             applyMultiTranslations(document, getMultiLang());
             syncAdminMemberModeUi();
-            loadMembers(false);
+            await loadMembers(false);
+
+            if (reminderMod?.getSharedVotingReminderScheduler) {
+                waReminderScheduler = reminderMod.getSharedVotingReminderScheduler({
+                    getMembers: () => members
+                });
+                waReminderScheduler.start();
+            }
         }
     </script>
 </body>
