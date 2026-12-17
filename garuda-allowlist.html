@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Daftar ID Garuda &amp; Kontrol Akses - Global Vote Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberbg: '#070b14',
+                        cybercard: '#0f172a',
+                        cyberborder: '#1e293b',
+                        neoncyan: '#06b6d4',
+                        neonpurple: '#a855f7'
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-cyberbg text-slate-100 min-h-screen font-sans antialiased">
+    <header class="sticky top-0 z-30 bg-cybercard/95 backdrop-blur border-b border-cyberborder px-4 py-3">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                <span class="font-bold tracking-wider text-sm sm:text-base text-amber-300">DAFTAR ID GARUDA</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">#1 – #1000</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <a href="pendaftaran.html" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-semibold transition">
+                    Halaman Pendaftaran
+                </a>
+                <a href="anggota.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-semibold transition">
+                    Daftar Anggota
+                </a>
+                <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                    Portal Utama
+                </a>
+                <!-- Tombol Akses Dashboard: Hanya Tampil & Aktif untuk Admin Pi Terverifikasi di Browser Ini -->
+                <button type="button" id="openGarudaDashboardBtn"
+                    class="hidden px-3 py-1 rounded border border-purple-400/60 bg-purple-600/25 hover:bg-purple-600/40 text-purple-200 font-bold transition">
+                    Buka Dashboard ID Garuda
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+        <!-- Ringkasan & Status Koneksi -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-white">Daftar ID Garuda Terdaftar (Global Vote Hub)</h1>
+                    <p class="text-xs text-slate-400 mt-1">
+                        Hanya pemilik ID Garuda dalam format <code class="text-cyan-300 font-mono">#1</code> atau <code class="text-cyan-300 font-mono">#0001</code>–<code class="text-cyan-300 font-mono">#1000</code> yang tercantum di daftar ini yang dapat mengaktifkan tombol pendaftaran di <code class="text-amber-300 font-mono">pendaftaran.html</code>.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+                    <span id="garudaTotalCountBadge" class="px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-cyan-200 font-bold">
+                        Total ID: 0
+                    </span>
+                    <span id="garudaActiveCountBadge" class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 font-bold">
+                        Aktif: 0
+                    </span>
+                    <span id="adminLockStatusBadge" class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">
+                        Dashboard: Terkunci
+                    </span>
+                </div>
+            </div>
+
+            <!-- Panel Otorisasi Admin Pi Network + Penguncian Browser -->
+            <div class="rounded-xl bg-slate-950/90 border border-purple-500/35 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">
+                            Verifikasi Admin Pi Network &amp; Kunci Browser
+                        </h2>
+                        <p id="adminLockExplanation" class="text-xs text-slate-400 mt-0.5">
+                            Dashboard pengelola ID Garuda dikunci khusus untuk akun Pi Network admin terverifikasi dan browser/perangkat saat ini.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="connectAdminPiBtn"
+                            class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 text-xs font-bold transition">
+                            Hubungkan Pi Network
+                        </button>
+                        <button type="button" id="toggleDashboardLockBtn"
+                            class="hidden px-3 py-1.5 rounded-lg bg-purple-600/25 hover:bg-purple-600/35 text-purple-200 border border-purple-400/40 text-xs font-bold transition">
+                            Tampilkan / Sembunyikan Dashboard
+                        </button>
+                        <button type="button" id="lockAdminSessionBtn"
+                            class="hidden px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 text-xs font-semibold transition">
+                            Kunci Sesi Admin
+                        </button>
+                    </div>
+                </div>
+
+                <form id="adminGateUnlockForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
+                    <div class="sm:col-span-4">
+                        <label for="gatePiUsernameInput" class="block text-xs font-semibold text-amber-300 mb-1">
+                            Username Pi Network Admin *
+                        </label>
+                        <input id="gatePiUsernameInput" type="text" required autocomplete="username"
+                            placeholder="Contoh: ful21"
+                            class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label for="gateAdminPasswordInput" class="block text-xs font-semibold text-purple-300 mb-1">
+                            Password Admin *
+                        </label>
+                        <input id="gateAdminPasswordInput" type="password" required autocomplete="current-password"
+                            placeholder="Masukkan password admin..."
+                            class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-purple-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-white" />
+                    </div>
+                    <div class="sm:col-span-4">
+                        <button type="submit" id="verifyAdminGateBtn"
+                            class="w-full px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 hover:opacity-95 text-white font-extrabold text-xs sm:text-sm transition">
+                            Verifikasi &amp; Kunci Dashboard ke Browser Ini
+                        </button>
+                    </div>
+                </form>
+
+                <div id="adminGateFeedback" class="text-xs min-h-[1.1rem]"></div>
+            </div>
+        </section>
+
+        <!-- Dashboard Kelola ID Garuda (Hanya Terbuka Jika Admin Pi Terverifikasi & Browser Cocok) -->
+        <section id="garudaAdminDashboard" class="hidden bg-cybercard border-2 border-purple-500/50 rounded-2xl p-4 sm:p-6 space-y-5 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                        TERKUNCI PADA AKUN PI ADMIN &amp; BROWSER AKTIF
+                    </span>
+                    <h2 id="dashboardActiveIdentityTitle" class="text-base sm:text-lg font-extrabold text-white mt-1">
+                        Dashboard Manajemen Daftar ID Garuda
+                    </h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="resetGarudaFormBtn"
+                        class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">
+                        Reset Form
+                    </button>
+                    <button type="button" id="syncGarudaNowBtn"
+                        class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-xs font-bold">
+                        Sinkronkan Sekarang
+                    </button>
+                </div>
+            </div>
+
+            <form id="garudaCrudForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <input type="hidden" id="editingOriginalCode" value="" />
+
+                <div>
+                    <label for="garudaCodeInput" class="block text-xs font-bold text-amber-300 mb-1">
+                        ID Garuda (#1 / #0001-#1000) *
+                    </label>
+                    <input id="garudaCodeInput" type="text" required placeholder="#0001 atau #1"
+                        class="w-full rounded-xl bg-slate-950 border border-amber-500/50 focus:border-amber-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+                </div>
+
+                <div>
+                    <label for="garudaCategoryInput" class="block text-xs font-semibold text-cyan-300 mb-1">
+                        Kategori Keanggotaan
+                    </label>
+                    <select id="garudaCategoryInput"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs sm:text-sm text-white font-semibold">
+                        <option value="REGULAR">Pemilih Tetap (REGULAR)</option>
+                        <option value="DELEGATOR">Delegator (DELEGATOR)</option>
+                        <option value="BOTH">Keduanya (BOTH)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="garudaChapterInput" class="block text-xs font-semibold text-cyan-300 mb-1">
+                        Wilayah (Chapter)
+                    </label>
+                    <select id="garudaChapterInput"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs sm:text-sm text-white font-semibold">
+                        <option value="ICP2E JAKARTA">ICP2E JAKARTA</option>
+                        <option value="ICP2E SOLO">ICP2E SOLO</option>
+                        <option value="ICP2E BANTEN">ICP2E BANTEN</option>
+                        <option value="ICP2E JATIM">ICP2E JATIM</option>
+                        <option value="ICP2E BLITAR RAYA">ICP2E BLITAR RAYA</option>
+                        <option value="ICP2E LAMPUNG">ICP2E LAMPUNG</option>
+                        <option value="ICP2E JEMBER">ICP2E JEMBER</option>
+                        <option value="ICP2E SIDOARJO">ICP2E SIDOARJO</option>
+                        <option value="ICP2E MADURA">ICP2E MADURA</option>
+                        <option value="GLOBAL">GLOBAL</option>
+                        <option value="FOUNDER RECOMMENDED">FOUNDER RECOMMENDED</option>
+                        <option value="NFT GLOBAL MARKET">NFT GLOBAL MARKET</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="garudaPiOwnerInput" class="block text-xs font-semibold text-purple-300 mb-1">
+                        Username Pi Terkait (Opsional)
+                    </label>
+                    <input id="garudaPiOwnerInput" type="text" placeholder="username_pi"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neonpurple focus:outline-none px-3 py-2 text-xs sm:text-sm text-white font-mono" />
+                </div>
+
+                <div>
+                    <label for="garudaActiveInput" class="block text-xs font-semibold text-emerald-300 mb-1">
+                        Status ID Garuda
+                    </label>
+                    <select id="garudaActiveInput"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-white font-semibold">
+                        <option value="TRUE">Aktif (Boleh Daftar)</option>
+                        <option value="FALSE">Nonaktif (Diblokir)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="garudaNotesInput" class="block text-xs font-semibold text-slate-300 mb-1">
+                        Catatan
+                    </label>
+                    <input id="garudaNotesInput" type="text" placeholder="Keterangan singkat..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3 py-2 text-xs sm:text-sm text-white" />
+                </div>
+
+                <div class="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span id="garudaCrudFeedback" class="text-xs font-semibold"></span>
+                    <button type="submit" id="saveGarudaEntryBtn"
+                        class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-cyan-500 to-purple-600 hover:opacity-95 text-slate-950 font-extrabold text-xs sm:text-sm transition">
+                        Tambah / Simpan ID Garuda
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Tabel Publik / Admin Daftar ID Garuda -->
+        <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Daftar ID Garuda Aktif &amp; Terdaftar</h2>
+                    <p class="text-xs text-slate-400">Gunakan pencarian berdasarkan nomor atau kode <code class="text-cyan-300">#1</code> / <code class="text-cyan-300">#0001</code> atau chapter.</p>
+                </div>
+                <input id="garudaSearchInput" type="search" placeholder="Cari ID Garuda (#1, #0001), chapter, atau catatan..."
+                    class="w-full sm:w-80 rounded-xl bg-slate-950 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2 text-xs text-white" />
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-xs sm:text-sm">
+                    <thead class="bg-slate-950 text-cyan-300 border-b border-slate-800">
+                        <tr>
+                            <th class="py-3 px-3">ID Garuda</th>
+                            <th class="py-3 px-3">Kode Tampil</th>
+                            <th class="py-3 px-3">Kategori</th>
+                            <th class="py-3 px-3">Chapter</th>
+                            <th class="py-3 px-3">Status</th>
+                            <th class="py-3 px-3">Catatan</th>
+                            <th id="garudaActionColHeader" class="hidden py-3 px-3 text-right">Aksi Admin</th>
+                        </tr>
+                    </thead>
+                    <tbody id="garudaAllowlistBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        import {
+            parseStrictGarudaId,
+            readGarudaAllowlist,
+            writeGarudaAllowlist,
+            fetchUnifiedGarudaAllowlist,
+            bindAndVerifyAdminPiBrowserLock,
+            readAdminDeviceLockRecord,
+            computeCurrentBrowserFingerprint,
+            subscribeCrossPageSync,
+            emitCrossPageSync
+        } from './js/report-sync-bridge.js';
+
+        async function loadConfigAndAuth() {
+            try {
+                return await import('./js/config.js');
+            } catch {
+                return null;
+            }
+        }
+
+        const configMod = await loadConfigAndAuth();
+        const supabase = configMod?.supabase || null;
+        const isSupabaseConfigured = Boolean(configMod?.isSupabaseConfigured && supabase);
+        const getAdminSession = typeof configMod?.getAdminSession === 'function' ? configMod.getAdminSession : () => null;
+        const verifyAdminCredentials = typeof configMod?.verifyAdminCredentials === 'function'
+            ? configMod.verifyAdminCredentials
+            : async () => false;
+        const logoutAdmin = typeof configMod?.logoutAdmin === 'function' ? configMod.logoutAdmin : () => {};
+        const getVoterSession = typeof configMod?.getVoterSession === 'function' ? configMod.getVoterSession : () => null;
+        const loginWithPiSdk = typeof configMod?.loginWithPiSdk === 'function'
+            ? configMod.loginWithPiSdk
+            : async () => ({ ok: false, reason: 'Pi SDK tidak tersedia.' });
+
+        const ALLOWED_ADMIN_PI_USERNAMES = new Set([
+            'ful21',
+            'muhammadefendi123',
+            'muhammadefendi',
+            'nanun18'
+        ]);
+
+        let allowlistRows = readGarudaAllowlist();
+        let connectedPiUsername = '';
+        let isAdminDashboardAuthorized = false;
+        let isDashboardExpanded = false;
+        let isSavingEntry = false;
+
+        const openDashboardBtn = document.getElementById('openGarudaDashboardBtn');
+        const toggleDashboardLockBtn = document.getElementById('toggleDashboardLockBtn');
+        const lockAdminSessionBtn = document.getElementById('lockAdminSessionBtn');
+        const connectAdminPiBtn = document.getElementById('connectAdminPiBtn');
+        const adminGateUnlockForm = document.getElementById('adminGateUnlockForm');
+        const gatePiUsernameInput = document.getElementById('gatePiUsernameInput');
+        const gateAdminPasswordInput = document.getElementById('gateAdminPasswordInput');
+        const adminGateFeedback = document.getElementById('adminGateFeedback');
+        const adminLockStatusBadge = document.getElementById('adminLockStatusBadge');
+        const adminLockExplanation = document.getElementById('adminLockExplanation');
+        const garudaAdminDashboard = document.getElementById('garudaAdminDashboard');
+        const dashboardActiveIdentityTitle = document.getElementById('dashboardActiveIdentityTitle');
+        const garudaActionColHeader = document.getElementById('garudaActionColHeader');
+        const garudaAllowlistBody = document.getElementById('garudaAllowlistBody');
+        const garudaSearchInput = document.getElementById('garudaSearchInput');
+
+        const garudaCrudForm = document.getElementById('garudaCrudForm');
+        const editingOriginalCodeInput = document.getElementById('editingOriginalCode');
+        const garudaCodeInput = document.getElementById('garudaCodeInput');
+        const garudaCategoryInput = document.getElementById('garudaCategoryInput');
+        const garudaChapterInput = document.getElementById('garudaChapterInput');
+        const garudaPiOwnerInput = document.getElementById('garudaPiOwnerInput');
+        const garudaActiveInput = document.getElementById('garudaActiveInput');
+        const garudaNotesInput = document.getElementById('garudaNotesInput');
+        const garudaCrudFeedback = document.getElementById('garudaCrudFeedback');
+        const saveGarudaEntryBtn = document.getElementById('saveGarudaEntryBtn');
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;');
+        }
+
+        function setGateFeedback(type, text) {
+            const palette = {
+                error: 'text-rose-400 font-semibold',
+                success: 'text-emerald-400 font-bold',
+                warn: 'text-amber-300 font-semibold',
+                info: 'text-cyan-300'
+            };
+            adminGateFeedback.className = `text-xs ${palette[type] || palette.info}`;
+            adminGateFeedback.textContent = text;
+        }
+
+        function setCrudFeedback(type, text) {
+            const palette = {
+                error: 'text-rose-400 font-semibold',
+                success: 'text-emerald-400 font-bold',
+                warn: 'text-amber-300 font-semibold',
+                info: 'text-cyan-300'
+            };
+            garudaCrudFeedback.className = `text-xs ${palette[type] || palette.info}`;
+            garudaCrudFeedback.textContent = text;
+        }
+
+        function resolveCandidatePiUsername() {
+            const voterSess = getVoterSession();
+            const fromVoter = String(voterSess?.piUsername || voterSess?.pi_username || '').replace(/^@+/, '').trim().toLowerCase();
+            if (fromVoter) return fromVoter;
+
+            const adminSess = getAdminSession();
+            const fromAdmin = String(adminSess?.username || '').replace(/^@+/, '').trim().toLowerCase();
+            if (fromAdmin) return fromAdmin;
+
+            const fromInput = String(gatePiUsernameInput.value || '').replace(/^@+/, '').trim().toLowerCase();
+            if (fromInput) return fromInput;
+
+            return connectedPiUsername;
+        }
+
+        async function refreshAdminAccessState(forceVerify = false) {
+            const candidateUser = resolveCandidatePiUsername();
+            if (candidateUser && !gatePiUsernameInput.value.trim()) {
+                gatePiUsernameInput.value = candidateUser;
+            }
+
+            const adminSess = getAdminSession();
+            const sessionUsername = String(adminSess?.username || '').replace(/^@+/, '').trim().toLowerCase();
+            const lockRecord = readAdminDeviceLockRecord();
+            const currentFp = await computeCurrentBrowserFingerprint();
+
+            const hasAdminSession = Boolean(adminSess && (adminSess.username || adminSess.token || adminSess.authenticated));
+            const effectiveUser = sessionUsername || candidateUser;
+            const isWhitelistedAdmin = ALLOWED_ADMIN_PI_USERNAMES.has(effectiveUser);
+            const isBrowserMatch = !lockRecord?.browser_fingerprint_hash || lockRecord.browser_fingerprint_hash === currentFp;
+            const isAccountMatch = !lockRecord?.pi_username || String(lockRecord.pi_username).toLowerCase() === effectiveUser;
+
+            if (hasAdminSession && isWhitelistedAdmin && isBrowserMatch && isAccountMatch) {
+                isAdminDashboardAuthorized = true;
+                if (forceVerify || !lockRecord?.browser_fingerprint_hash) {
+                    await bindAndVerifyAdminPiBrowserLock(supabase, effectiveUser);
+                }
+                openDashboardBtn.classList.remove('hidden');
+                toggleDashboardLockBtn.classList.remove('hidden');
+                lockAdminSessionBtn.classList.remove('hidden');
+                adminLockStatusBadge.textContent = `Terverifikasi: @${effectiveUser} (Browser Terkunci)`;
+                adminLockStatusBadge.className = 'px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold';
+                adminLockExplanation.textContent = `Akses admin terverifikasi untuk Pi Network @${effectiveUser} pada browser ini saja.`;
+                dashboardActiveIdentityTitle.textContent = `Dashboard Manajemen Daftar ID Garuda — @${effectiveUser}`;
+            } else {
+                isAdminDashboardAuthorized = false;
+                isDashboardExpanded = false;
+                openDashboardBtn.classList.add('hidden');
+                toggleDashboardLockBtn.classList.add('hidden');
+                lockAdminSessionBtn.classList.add('hidden');
+
+                if (lockRecord && !isBrowserMatch) {
+                    adminLockStatusBadge.textContent = 'Terkunci: Browser Berbeda';
+                    adminLockStatusBadge.className = 'px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 font-bold';
+                    adminLockExplanation.textContent = `Dashboard dikunci untuk @${lockRecord.pi_username} di browser/perangkat asal. Tidak dapat dibuka di browser lain.`;
+                } else if (lockRecord && effectiveUser && !isAccountMatch) {
+                    adminLockStatusBadge.textContent = 'Terkunci: Akun Berbeda';
+                    adminLockStatusBadge.className = 'px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 font-bold';
+                    adminLockExplanation.textContent = `Dashboard dikunci khusus untuk akun Pi @${lockRecord.pi_username}. Akun lain tidak diizinkan.`;
+                } else {
+                    adminLockStatusBadge.textContent = 'Dashboard: Terkunci';
+                    adminLockStatusBadge.className = 'px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300';
+                }
+            }
+
+            syncDashboardVisibility();
+        }
+
+        function syncDashboardVisibility() {
+            const showDash = Boolean(isAdminDashboardAuthorized && isDashboardExpanded);
+            garudaAdminDashboard.classList.toggle('hidden', !showDash);
+            garudaActionColHeader.classList.toggle('hidden', !showDash);
+            renderAllowlistTable(showDash);
+        }
+
+        function renderAllowlistTable(showAdminActions) {
+            const query = String(garudaSearchInput.value || '').trim().toLowerCase();
+            const filtered = query
+                ? allowlistRows.filter((row) =>
+                    String(row.garuda_code).toLowerCase().includes(query) ||
+                    String(row.display_code).toLowerCase().includes(query) ||
+                    String(row.garuda_number).includes(query) ||
+                    String(row.chapter).toLowerCase().includes(query) ||
+                    String(row.notes).toLowerCase().includes(query)
+                )
+                : allowlistRows;
+
+            const activeCount = allowlistRows.filter((r) => r.is_active).length;
+            document.getElementById('garudaTotalCountBadge').textContent = `Total ID: ${allowlistRows.length}`;
+            document.getElementById('garudaActiveCountBadge').textContent = `Aktif: ${activeCount}`;
+
+            if (!filtered.length) {
+                garudaAllowlistBody.innerHTML = `
+                    <tr>
+                        <td colspan="${showAdminActions ? 7 : 6}" class="py-6 text-center text-slate-400">
+                            Belum ada ID Garuda yang cocok dengan pencarian.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            garudaAllowlistBody.innerHTML = filtered.map((row) => {
+                const statusBadge = row.is_active
+                    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">AKTIF</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">NONAKTIF</span>`;
+
+                const actionsHtml = showAdminActions
+                    ? `
+                        <td class="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+                            <button type="button" data-edit-code="${escapeHtml(row.garuda_code)}"
+                                class="edit-garuda-btn px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 text-xs font-semibold">
+                                Edit
+                            </button>
+                            <button type="button" data-del-code="${escapeHtml(row.garuda_code)}"
+                                class="del-garuda-btn px-2.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold">
+                                Hapus
+                            </button>
+                        </td>
+                    `
+                    : '';
+
+                return `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-2.5 px-3 font-mono font-extrabold text-cyan-300 whitespace-nowrap">${escapeHtml(row.garuda_code)}</td>
+                        <td class="py-2.5 px-3 font-mono text-amber-200 whitespace-nowrap">${escapeHtml(row.display_code)}</td>
+                        <td class="py-2.5 px-3 text-xs font-mono text-purple-200 whitespace-nowrap">${escapeHtml(row.member_category)}</td>
+                        <td class="py-2.5 px-3 text-xs font-semibold text-white whitespace-nowrap">${escapeHtml(row.chapter)}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">${statusBadge}</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-300">${escapeHtml(row.notes || '-')}</td>
+                        ${actionsHtml}
+                    </tr>
+                `;
+            }).join('');
+
+            if (showAdminActions) {
+                garudaAllowlistBody.querySelectorAll('.edit-garuda-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const code = btn.getAttribute('data-edit-code');
+                        const target = allowlistRows.find((r) => r.garuda_code === code);
+                        if (!target) return;
+                        editingOriginalCodeInput.value = target.garuda_code;
+                        garudaCodeInput.value = target.display_code || target.garuda_code;
+                        garudaCategoryInput.value = target.member_category || 'REGULAR';
+                        garudaChapterInput.value = target.chapter || 'ICP2E JAKARTA';
+                        garudaPiOwnerInput.value = target.assigned_pi_username || '';
+                        garudaActiveInput.value = target.is_active ? 'TRUE' : 'FALSE';
+                        garudaNotesInput.value = target.notes || '';
+                        saveGarudaEntryBtn.textContent = `Perbarui ID Garuda (${target.garuda_code})`;
+                        setCrudFeedback('warn', `Mode edit aktif untuk ${target.garuda_code}.`);
+                        garudaCrudForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    });
+                });
+
+                garudaAllowlistBody.querySelectorAll('.del-garuda-btn').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        if (!isAdminDashboardAuthorized) return;
+                        const code = btn.getAttribute('data-del-code');
+                        if (!code) return;
+                        if (!confirm(`Hapus ID Garuda ${code} dari daftar pendaftaran?`)) return;
+
+                        if (isSupabaseConfigured && supabase) {
+                            await supabase.from('garuda_allowed_ids').delete().eq('garuda_code', code).catch(() => {});
+                        }
+
+                        allowlistRows = writeGarudaAllowlist(
+                            allowlistRows.filter((item) => item.garuda_code !== code),
+                            true
+                        );
+                        renderAllowlistTable(true);
+                        setCrudFeedback('success', `ID Garuda ${code} dihapus & disinkronkan.`);
+                    });
+                });
+            }
+        }
+
+        connectAdminPiBtn.addEventListener('click', async () => {
+            connectAdminPiBtn.disabled = true;
+            connectAdminPiBtn.textContent = 'Menghubungkan Pi...';
+            try {
+                const res = await loginWithPiSdk(['username', 'payments']);
+                if (!res?.ok || !res?.piUser?.username) {
+                    setGateFeedback('warn', res?.reason || 'Gagal menarik username Pi Network. Anda dapat mengetik username Pi admin secara manual.');
+                    return;
+                }
+                connectedPiUsername = String(res.piUser.username).replace(/^@+/, '').trim().toLowerCase();
+                gatePiUsernameInput.value = connectedPiUsername;
+                setGateFeedback('success', `Akun Pi Network @${connectedPiUsername} terhubung. Masukkan password admin untuk membuka dashboard.`);
+            } finally {
+                connectAdminPiBtn.disabled = false;
+                connectAdminPiBtn.textContent = 'Hubungkan Pi Network';
+            }
+        });
+
+        adminGateUnlockForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const piUser = String(gatePiUsernameInput.value || '').replace(/^@+/, '').trim().toLowerCase();
+            const pass = String(gateAdminPasswordInput.value || '');
+
+            if (!piUser || !pass) {
+                setGateFeedback('error', 'Username Pi Network admin dan password wajib diisi.');
+                return;
+            }
+
+            if (!ALLOWED_ADMIN_PI_USERNAMES.has(piUser)) {
+                setGateFeedback('error', `Akses ditolak: @${piUser} bukan akun Pi Network admin yang terdaftar.`);
+                return;
+            }
+
+            const verified = await verifyAdminCredentials(piUser, pass);
+            if (!verified) {
+                setGateFeedback('error', 'Kredensial admin tidak valid.');
+                return;
+            }
+
+            const lockResult = await bindAndVerifyAdminPiBrowserLock(supabase, piUser);
+            if (!lockResult.ok) {
+                setGateFeedback('error', lockResult.message);
+                await refreshAdminAccessState(false);
+                return;
+            }
+
+            connectedPiUsername = piUser;
+            isAdminDashboardAuthorized = true;
+            isDashboardExpanded = true;
+            gateAdminPasswordInput.value = '';
+            setGateFeedback('success', `Dashboard dibuka & dikunci khusus untuk @${piUser} pada browser ini.`);
+            await refreshAdminAccessState(false);
+        });
+
+        openDashboardBtn.addEventListener('click', () => {
+            if (!isAdminDashboardAuthorized) return;
+            isDashboardExpanded = true;
+            syncDashboardVisibility();
+            garudaAdminDashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        toggleDashboardLockBtn.addEventListener('click', () => {
+            if (!isAdminDashboardAuthorized) return;
+            isDashboardExpanded = !isDashboardExpanded;
+            syncDashboardVisibility();
+        });
+
+        lockAdminSessionBtn.addEventListener('click', () => {
+            logoutAdmin();
+            isAdminDashboardAuthorized = false;
+            isDashboardExpanded = false;
+            setGateFeedback('info', 'Sesi admin dikunci.');
+            refreshAdminAccessState(false);
+        });
+
+        document.getElementById('resetGarudaFormBtn').addEventListener('click', () => {
+            editingOriginalCodeInput.value = '';
+            garudaCrudForm.reset();
+            saveGarudaEntryBtn.textContent = 'Tambah / Simpan ID Garuda';
+            setCrudFeedback('info', '');
+        });
+
+        document.getElementById('syncGarudaNowBtn').addEventListener('click', async () => {
+            allowlistRows = await fetchUnifiedGarudaAllowlist(supabase);
+            emitCrossPageSync('GARUDA_ALLOWLIST_UPDATED', { count: allowlistRows.length });
+            syncDashboardVisibility();
+            setCrudFeedback('success', `Sinkronisasi selesai (${allowlistRows.length} ID Garuda).`);
+        });
+
+        garudaCrudForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isAdminDashboardAuthorized || isSavingEntry) return;
+
+            const parsedCode = parseStrictGarudaId(garudaCodeInput.value);
+            if (!parsedCode.valid) {
+                setCrudFeedback('error', parsedCode.message);
+                garudaCodeInput.focus();
+                return;
+            }
+
+            isSavingEntry = true;
+            saveGarudaEntryBtn.disabled = true;
+
+            try {
+                const origCode = String(editingOriginalCodeInput.value || '').trim();
+                const activeUser = resolveCandidatePiUsername() || 'admin';
+                const newEntry = {
+                    id: `garuda_${parsedCode.number}`,
+                    garuda_number: parsedCode.number,
+                    garuda_code: parsedCode.canonicalCode,
+                    display_code: parsedCode.raw,
+                    member_category: garudaCategoryInput.value || 'REGULAR',
+                    chapter: garudaChapterInput.value || 'ICP2E JAKARTA',
+                    assigned_pi_username: String(garudaPiOwnerInput.value || '').replace(/^@+/, '').trim().toLowerCase(),
+                    is_active: garudaActiveInput.value === 'TRUE',
+                    notes: String(garudaNotesInput.value || '').trim(),
+                    updated_by: activeUser,
+                    updated_at: new Date().toISOString()
+                };
+
+                const nextList = allowlistRows.filter(
+                    (row) => row.garuda_code !== parsedCode.canonicalCode && (!origCode || row.garuda_code !== origCode)
+                );
+                nextList.push(newEntry);
+
+                allowlistRows = writeGarudaAllowlist(nextList, true);
+
+                if (isSupabaseConfigured && supabase) {
+                    if (origCode && origCode !== parsedCode.canonicalCode) {
+                        await supabase.from('garuda_allowed_ids').delete().eq('garuda_code', origCode).catch(() => {});
+                    }
+                    await supabase
+                        .from('garuda_allowed_ids')
+                        .upsert({
+                            garuda_number: newEntry.garuda_number,
+                            garuda_code: newEntry.garuda_code,
+                            display_code: newEntry.display_code,
+                            member_category: newEntry.member_category,
+                            chapter: newEntry.chapter,
+                            assigned_pi_username: newEntry.assigned_pi_username || null,
+                            is_active: newEntry.is_active,
+                            notes: newEntry.notes || null,
+                            updated_by: activeUser
+                        }, { onConflict: 'garuda_code' })
+                        .catch(() => {});
+                }
+
+                editingOriginalCodeInput.value = '';
+                garudaCrudForm.reset();
+                saveGarudaEntryBtn.textContent = 'Tambah / Simpan ID Garuda';
+                renderAllowlistTable(true);
+                setCrudFeedback('success', `ID Garuda ${newEntry.display_code} (${newEntry.garuda_code}) tersimpan dan tersinkronkan ke pendaftaran.`);
+            } finally {
+                isSavingEntry = false;
+                saveGarudaEntryBtn.disabled = false;
+            }
+        });
+
+        garudaSearchInput.addEventListener('input', () => {
+            renderAllowlistTable(Boolean(isAdminDashboardAuthorized && isDashboardExpanded));
+        });
+
+        const unsubSync = subscribeCrossPageSync(async (eventName) => {
+            if (eventName === 'GARUDA_ALLOWLIST_UPDATED') {
+                allowlistRows = readGarudaAllowlist();
+                renderAllowlistTable(Boolean(isAdminDashboardAuthorized && isDashboardExpanded));
+            }
+        });
+
+        window.addEventListener('pagehide', () => {
+            unsubSync();
+        }, { once: true });
+
+        allowlistRows = await fetchUnifiedGarudaAllowlist(supabase);
+        await refreshAdminAccessState(false);
+    </script>
+</body>
+</html>
