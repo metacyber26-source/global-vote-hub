@@ -36,6 +36,10 @@
                     class="px-3 py-1 rounded border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold transition">
                     Pendaftaran
                 </a>
+                <a id="headerGarudaAllowlistBtn" href="garuda-allowlist.html"
+                    class="px-3 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-bold transition">
+                    Daftar ID Garuda
+                </a>
                 <label for="multiLangSelect" class="sr-only">Bahasa</label>
                 <select id="multiLangSelect" aria-label="Pilih Bahasa (10 Bahasa)"
                     class="px-2.5 py-1 rounded border border-cyan-500/40 bg-slate-900 text-cyan-200 font-semibold focus:outline-none">
@@ -104,12 +108,15 @@
                     </button>
                 </div>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
                 <a href="jadwal.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-cyan-300 transition">
                     Jadwal &amp; Materi
                 </a>
                 <a href="anggota.html" data-i18n="nav_members" class="px-3 py-2 rounded-xl bg-cybercard hover:border-cyan-400 border border-slate-800 text-center font-semibold text-slate-200 transition">
                     Kelola Anggota
+                </a>
+                <a href="garuda-allowlist.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-amber-400 border border-slate-800 text-center font-semibold text-amber-300 transition">
+                    Daftar ID Garuda
                 </a>
                 <a href="performa.html" class="px-3 py-2 rounded-xl bg-cybercard hover:border-emerald-400 border border-slate-800 text-center font-semibold text-emerald-300 transition">
                     Performa &amp; Bonus
@@ -3499,6 +3506,9 @@
             unsubVotes();
             unsubMembers();
             unsubSettings();
+            try {
+                reportSyncChannel?.close();
+            } catch (_) {}
         };
 
         document.addEventListener('visibilitychange', handleVisibilityRefresh);
