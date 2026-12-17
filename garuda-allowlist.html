@@ -42,7 +42,6 @@
                 <a href="index.html" class="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
                     Portal Utama
                 </a>
-                <!-- Tombol Akses Dashboard: Hanya Tampil & Aktif untuk Admin Pi Terverifikasi di Browser Ini -->
                 <button type="button" id="openGarudaDashboardBtn"
                     class="hidden px-3 py-1 rounded border border-purple-400/60 bg-purple-600/25 hover:bg-purple-600/40 text-purple-200 font-bold transition">
                     Buka Dashboard ID Garuda
@@ -52,7 +51,6 @@
     </header>
 
     <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <!-- Ringkasan & Status Koneksi -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
                 <div>
@@ -74,7 +72,6 @@
                 </div>
             </div>
 
-            <!-- Panel Otorisasi Admin Pi Network + Penguncian Browser -->
             <div class="rounded-xl bg-slate-950/90 border border-purple-500/35 p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -130,7 +127,6 @@
             </div>
         </section>
 
-        <!-- Dashboard Kelola ID Garuda (Hanya Terbuka Jika Admin Pi Terverifikasi & Browser Cocok) -->
         <section id="garudaAdminDashboard" class="hidden bg-cybercard border-2 border-purple-500/50 rounded-2xl p-4 sm:p-6 space-y-5 shadow-2xl">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
                 <div>
@@ -141,7 +137,11 @@
                         Dashboard Manajemen Daftar ID Garuda
                     </h2>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="purgeRange1To10Btn"
+                        class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/40 text-xs font-bold transition">
+                        Bersihkan #1–#10
+                    </button>
                     <button type="button" id="resetGarudaFormBtn"
                         class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">
                         Reset Form
@@ -234,7 +234,6 @@
             </form>
         </section>
 
-        <!-- Tabel Publik / Admin Daftar ID Garuda -->
         <section class="bg-cybercard border border-cyberborder rounded-2xl p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -294,6 +293,12 @@
             : async () => false;
         const logoutAdmin = typeof configMod?.logoutAdmin === 'function' ? configMod.logoutAdmin : () => {};
         const getVoterSession = typeof configMod?.getVoterSession === 'function' ? configMod.getVoterSession : () => null;
+        const ensurePiSdkReady = typeof configMod?.ensurePiSdkReady === 'function'
+            ? configMod.ensurePiSdkReady
+            : () => Boolean(window.Pi);
+        const waitForPiSdk = typeof configMod?.waitForPiSdk === 'function'
+            ? configMod.waitForPiSdk
+            : async () => Boolean(window.Pi);
         const loginWithPiSdk = typeof configMod?.loginWithPiSdk === 'function'
             ? configMod.loginWithPiSdk
             : async () => ({ ok: false, reason: 'Pi SDK tidak tersedia.' });
@@ -305,16 +310,25 @@
             'nanun18'
         ]);
 
-        let allowlistRows = readGarudaAllowlist();
+        const GARUDA_PURGE_REGISTRY_KEY = 'gvh_garuda_purged_ids_v1';
+        const GARUDA_ALLOWLIST_CACHE_KEY = 'gvh_garuda_allowlist_v1';
+        const GARUDA_ALLOWLIST_LEGACY_KEY = 'gvh_garuda_ids_v1';
+
+        let allowlistRows = [];
         let connectedPiUsername = '';
         let isAdminDashboardAuthorized = false;
         let isDashboardExpanded = false;
         let isSavingEntry = false;
+        let isPurgingRange = false;
+        let activePaymentPromise = null;
+        let isPiSdkConfigured = false;
+        let initialAutoPurgeDone = false;
 
         const openDashboardBtn = document.getElementById('openGarudaDashboardBtn');
         const toggleDashboardLockBtn = document.getElementById('toggleDashboardLockBtn');
         const lockAdminSessionBtn = document.getElementById('lockAdminSessionBtn');
         const connectAdminPiBtn = document.getElementById('connectAdminPiBtn');
+        const purgeRange1To10Btn = document.getElementById('purgeRange1To10Btn');
         const adminGateUnlockForm = document.getElementById('adminGateUnlockForm');
         const gatePiUsernameInput = document.getElementById('gatePiUsernameInput');
         const gateAdminPasswordInput = document.getElementById('gateAdminPasswordInput');
@@ -367,6 +381,395 @@
             garudaCrudFeedback.className = `text-xs ${palette[type] || palette.info}`;
             garudaCrudFeedback.textContent = text;
         }
+
+        function hasActiveFormInput() {
+            const active = document.activeElement;
+            if (!active) return false;
+            return active.closest('#adminGateUnlockForm, #garudaCrudForm') !== null;
+        }
+
+        function readPurgedGarudaNumbers() {
+            try {
+                const raw = localStorage.getItem(GARUDA_PURGE_REGISTRY_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return new Set(
+                    (Array.isArray(arr) ? arr : [])
+                        .map((n) => Number(n))
+                        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 1000)
+                );
+            } catch {
+                return new Set();
+            }
+        }
+
+        function writePurgedGarudaNumbers(numSet) {
+            try {
+                const sorted = Array.from(numSet).sort((a, b) => a - b);
+                localStorage.setItem(GARUDA_PURGE_REGISTRY_KEY, JSON.stringify(sorted));
+            } catch (_) {}
+        }
+
+        function markGarudaNumbersPurged(numbers) {
+            const currentSet = readPurgedGarudaNumbers();
+            for (const num of numbers) {
+                const n = Number(num);
+                if (Number.isInteger(n) && n >= 1 && n <= 1000) {
+                    currentSet.add(n);
+                }
+            }
+            writePurgedGarudaNumbers(currentSet);
+            return currentSet;
+        }
+
+        function unmarkGarudaNumberPurged(number) {
+            const n = Number(number);
+            if (!Number.isInteger(n)) return;
+            const currentSet = readPurgedGarudaNumbers();
+            if (currentSet.delete(n)) {
+                writePurgedGarudaNumbers(currentSet);
+            }
+        }
+
+        function extractGarudaNumber(row) {
+            if (!row || typeof row !== 'object') return NaN;
+            if (Number.isInteger(Number(row.garuda_number)) && Number(row.garuda_number) > 0) {
+                return Number(row.garuda_number);
+            }
+            const parsed = parseStrictGarudaId(row.garuda_code || row.display_code || '');
+            return parsed?.valid ? Number(parsed.number) : NaN;
+        }
+
+        function isUninputSeedRange1To10(row) {
+            const num = extractGarudaNumber(row);
+            if (!Number.isInteger(num) || num < 1 || num > 10) return false;
+            const notes = String(row?.notes || '').trim().toLowerCase();
+            const updatedBy = String(row?.updated_by || '').trim().toLowerCase();
+            const isSeedLike =
+                !notes ||
+                /seed|default|auto|initial|template|sample|preset|dummy|belum diinput/i.test(notes) ||
+                ['system', 'seed', 'default', 'migration'].includes(updatedBy);
+            return isSeedLike;
+        }
+
+        function sanitizeAndDeduplicateGarudaRows(rows, options = {}) {
+            const { stripRange1To10 = false } = options;
+            const purgedSet = readPurgedGarudaNumbers();
+            const dedupedByNumber = new Map();
+
+            for (const item of (Array.isArray(rows) ? rows : [])) {
+                if (!item || typeof item !== 'object') continue;
+                const parsed = parseStrictGarudaId(item.garuda_code || item.display_code || '');
+                const num = parsed?.valid ? Number(parsed.number) : extractGarudaNumber(item);
+                if (!Number.isInteger(num) || num < 1 || num > 1000) continue;
+
+                if (purgedSet.has(num)) continue;
+                if (stripRange1To10 && num >= 1 && num <= 10 && isUninputSeedRange1To10(item)) continue;
+
+                const canonicalCode = parsed?.canonicalCode || `#${String(num).padStart(4, '0')}`;
+                const displayCode = String(item.display_code || parsed?.raw || canonicalCode).trim();
+
+                const normalized = {
+                    ...item,
+                    id: item.id || `garuda_${num}`,
+                    garuda_number: num,
+                    garuda_code: canonicalCode,
+                    display_code: displayCode,
+                    member_category: String(item.member_category || 'REGULAR').toUpperCase(),
+                    chapter: String(item.chapter || 'ICP2E JAKARTA').trim() || 'ICP2E JAKARTA',
+                    assigned_pi_username: String(item.assigned_pi_username || '').replace(/^@+/, '').trim().toLowerCase(),
+                    is_active: item.is_active !== false,
+                    notes: String(item.notes || '').trim()
+                };
+
+                const existing = dedupedByNumber.get(num);
+                if (!existing) {
+                    dedupedByNumber.set(num, normalized);
+                } else {
+                    const prevTime = Date.parse(existing.updated_at || existing.created_at || 0) || 0;
+                    const nextTime = Date.parse(normalized.updated_at || normalized.created_at || 0) || 0;
+                    dedupedByNumber.set(num, nextTime >= prevTime ? normalized : existing);
+                }
+            }
+
+            return Array.from(dedupedByNumber.values()).sort((a, b) => a.garuda_number - b.garuda_number);
+        }
+
+        function persistCleanAllowlist(rows, emitSync = true) {
+            const cleanRows = sanitizeAndDeduplicateGarudaRows(rows, { stripRange1To10: false });
+            try {
+                writeGarudaAllowlist(cleanRows, false);
+            } catch (_) {}
+            try {
+                localStorage.setItem(GARUDA_ALLOWLIST_CACHE_KEY, JSON.stringify(cleanRows));
+                localStorage.setItem(GARUDA_ALLOWLIST_LEGACY_KEY, JSON.stringify(cleanRows));
+            } catch (_) {}
+            if (emitSync) {
+                emitCrossPageSync('GARUDA_ALLOWLIST_UPDATED', {
+                    count: cleanRows.length,
+                    purgedIds: Array.from(readPurgedGarudaNumbers())
+                });
+            }
+            return cleanRows;
+        }
+
+        async function loadSanitizedAllowlist(stripSeed1To10 = false) {
+            let fetched = [];
+            try {
+                fetched = await fetchUnifiedGarudaAllowlist(supabase);
+            } catch {
+                fetched = readGarudaAllowlist();
+            }
+            const cleanRows = sanitizeAndDeduplicateGarudaRows(fetched, { stripRange1To10: stripSeed1To10 });
+            return persistCleanAllowlist(cleanRows, false);
+        }
+
+        async function executePurgeNumbers1To10({ silent = false, syncBackend = true } = {}) {
+            if (isPurgingRange) return allowlistRows;
+            isPurgingRange = true;
+            if (purgeRange1To10Btn) {
+                purgeRange1To10Btn.disabled = true;
+                purgeRange1To10Btn.textContent = 'Membersihkan #1–#10...';
+            }
+
+            try {
+                const targetNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+                const purgedSet = markGarudaNumbersPurged(targetNumbers);
+
+                const remaining = allowlistRows.filter((row) => {
+                    const num = extractGarudaNumber(row);
+                    return !(Number.isInteger(num) && purgedSet.has(num));
+                });
+
+                allowlistRows = persistCleanAllowlist(remaining, true);
+
+                if (syncBackend && isSupabaseConfigured && supabase) {
+                    const codesToDelete = targetNumbers.flatMap((n) => [
+                        `#${String(n).padStart(4, '0')}`,
+                        `#${n}`
+                    ]);
+                    await supabase
+                        .from('garuda_allowed_ids')
+                        .delete()
+                        .in('garuda_number', targetNumbers)
+                        .catch(() => {});
+                    await supabase
+                        .from('garuda_allowed_ids')
+                        .delete()
+                        .in('garuda_code', codesToDelete)
+                        .catch(() => {});
+                }
+
+                renderAllowlistTable(Boolean(isAdminDashboardAuthorized && isDashboardExpanded));
+
+                if (!silent) {
+                    setCrudFeedback('success', 'Entri #1–#10 (termasuk duplikat) berhasil dihapus dan dikunci agar tidak muncul kembali.');
+                }
+            } finally {
+                isPurgingRange = false;
+                if (purgeRange1To10Btn) {
+                    purgeRange1To10Btn.disabled = false;
+                    purgeRange1To10Btn.textContent = 'Bersihkan #1–#10';
+                }
+            }
+
+            return allowlistRows;
+        }
+
+        function configurePiSdkSafe() {
+            if (!window.Pi || typeof window.Pi.init !== 'function') return false;
+            if (isPiSdkConfigured) return true;
+            const isSandbox = ['localhost', '127.0.0.1'].includes(window.location.hostname) ||
+                window.location.search.includes('pi_sandbox=1');
+            try {
+                window.Pi.init({ version: '2.0', sandbox: isSandbox });
+                isPiSdkConfigured = true;
+            } catch {
+                isPiSdkConfigured = true;
+            }
+            return true;
+        }
+
+        async function runWithTimeout(fn, timeoutMs, timeoutMsg) {
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                const timer = setTimeout(() => {
+                    if (!settled) {
+                        settled = true;
+                        reject(new Error(timeoutMsg));
+                    }
+                }, timeoutMs);
+
+                Promise.resolve()
+                    .then(fn)
+                    .then((res) => {
+                        if (!settled) {
+                            settled = true;
+                            clearTimeout(timer);
+                            resolve(res);
+                        }
+                    })
+                    .catch((err) => {
+                        if (!settled) {
+                            settled = true;
+                            clearTimeout(timer);
+                            reject(err);
+                        }
+                    });
+            });
+        }
+
+        window.executeReliablePiPayment = async function ({
+            amount,
+            memo,
+            metadata = {},
+            onServerApprove,
+            onServerComplete,
+            onIncompletePaymentFound
+        }) {
+            if (activePaymentPromise) return activePaymentPromise;
+
+            const runFlow = async () => {
+                if (!ensurePiSdkReady()) {
+                    await waitForPiSdk(2500);
+                }
+                configurePiSdkSafe();
+
+                if (!window.Pi || typeof window.Pi.createPayment !== 'function') {
+                    throw new Error('Pi SDK belum tersedia di browser ini.');
+                }
+
+                const numAmount = Number(amount);
+                if (!Number.isFinite(numAmount) || numAmount <= 0) {
+                    throw new Error('Nominal pembayaran Pi tidak valid.');
+                }
+
+                const normalizedAmount = Math.round(numAmount * 1e7) / 1e7;
+                const safeMemo = String(memo || 'Global Vote Hub').slice(0, 120);
+                const approvedIds = new Set();
+                const completedKeys = new Set();
+
+                const handleIncomplete = async (payment) => {
+                    if (!payment?.identifier) return;
+                    if (typeof onIncompletePaymentFound === 'function') {
+                        await runWithTimeout(
+                            () => onIncompletePaymentFound(payment),
+                            25000,
+                            'Sinkronisasi transaksi Pi sebelumnya melebihi batas waktu.'
+                        );
+                    } else if (typeof onServerComplete === 'function') {
+                        const txid = payment.transaction?.txid || payment.identifier;
+                        await runWithTimeout(
+                            () => onServerComplete(payment.identifier, txid),
+                            25000,
+                            'Penyelesaian transaksi Pi sebelumnya melebihi batas waktu.'
+                        );
+                    }
+                };
+
+                return new Promise((resolve, reject) => {
+                    let done = false;
+                    let retriedOnce = false;
+
+                    const watchdog = setTimeout(() => {
+                        if (!done) {
+                            done = true;
+                            reject(new Error('Waktu tunggu pembayaran Pi berakhir. Silakan coba kembali.'));
+                        }
+                    }, 300000);
+
+                    const finishOk = (payload) => {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(watchdog);
+                        resolve(payload);
+                    };
+
+                    const finishErr = (err) => {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(watchdog);
+                        reject(err instanceof Error ? err : new Error(String(err || 'Pembayaran gagal')));
+                    };
+
+                    const startPayment = () => {
+                        window.Pi.createPayment(
+                            {
+                                amount: normalizedAmount,
+                                memo: safeMemo,
+                                metadata: { ...metadata, ts: Date.now() }
+                            },
+                            {
+                                onReadyForServerApproval: async (paymentId) => {
+                                    if (done || !paymentId || approvedIds.has(paymentId)) return;
+                                    approvedIds.add(paymentId);
+                                    try {
+                                        if (typeof onServerApprove === 'function') {
+                                            await runWithTimeout(
+                                                () => onServerApprove(paymentId),
+                                                25000,
+                                                'Persetujuan pembayaran Pi melebihi batas waktu.'
+                                            );
+                                        }
+                                    } catch (err) {
+                                        approvedIds.delete(paymentId);
+                                        finishErr(err);
+                                    }
+                                },
+                                onReadyForServerCompletion: async (paymentId, txid) => {
+                                    if (done) return;
+                                    const key = `${paymentId || ''}:${txid || ''}`;
+                                    if (completedKeys.has(key)) return;
+                                    completedKeys.add(key);
+                                    try {
+                                        if (typeof onServerComplete === 'function') {
+                                            await runWithTimeout(
+                                                () => onServerComplete(paymentId, txid),
+                                                30000,
+                                                'Konfirmasi penyelesaian Pi melebihi batas waktu.'
+                                            );
+                                        }
+                                        finishOk({ ok: true, paymentId, txid, amount: normalizedAmount });
+                                    } catch (err) {
+                                        completedKeys.delete(key);
+                                        finishErr(err);
+                                    }
+                                },
+                                onCancel: (paymentId) => {
+                                    finishErr(new Error(`Pembayaran dibatalkan (${paymentId || 'cancel'}).`));
+                                },
+                                onError: async (error, payment) => {
+                                    const msg = error?.message || String(error || 'Kesalahan Pi SDK');
+                                    if (payment?.identifier && !retriedOnce) {
+                                        retriedOnce = true;
+                                        try {
+                                            await handleIncomplete(payment);
+                                            startPayment();
+                                            return;
+                                        } catch (recErr) {
+                                            finishErr(new Error(`${msg} • ${recErr.message}`));
+                                            return;
+                                        }
+                                    }
+                                    finishErr(new Error(payment?.identifier ? `${msg} (${payment.identifier})` : msg));
+                                }
+                            }
+                        );
+                    };
+
+                    try {
+                        startPayment();
+                    } catch (err) {
+                        finishErr(err);
+                    }
+                });
+            };
+
+            activePaymentPromise = runFlow().finally(() => {
+                activePaymentPromise = null;
+            });
+
+            return activePaymentPromise;
+        };
 
         function resolveCandidatePiUsername() {
             const voterSess = getVoterSession();
@@ -529,11 +932,17 @@
                         if (!code) return;
                         if (!confirm(`Hapus ID Garuda ${code} dari daftar pendaftaran?`)) return;
 
+                        const targetRow = allowlistRows.find((item) => item.garuda_code === code);
+                        const targetNum = extractGarudaNumber(targetRow || { garuda_code: code });
+                        if (Number.isInteger(targetNum) && targetNum >= 1 && targetNum <= 10) {
+                            markGarudaNumbersPurged([targetNum]);
+                        }
+
                         if (isSupabaseConfigured && supabase) {
                             await supabase.from('garuda_allowed_ids').delete().eq('garuda_code', code).catch(() => {});
                         }
 
-                        allowlistRows = writeGarudaAllowlist(
+                        allowlistRows = persistCleanAllowlist(
                             allowlistRows.filter((item) => item.garuda_code !== code),
                             true
                         );
@@ -548,7 +957,12 @@
             connectAdminPiBtn.disabled = true;
             connectAdminPiBtn.textContent = 'Menghubungkan Pi...';
             try {
-                const res = await loginWithPiSdk(['username', 'payments']);
+                configurePiSdkSafe();
+                const res = await runWithTimeout(
+                    () => loginWithPiSdk(['username', 'payments']),
+                    25000,
+                    'Waktu koneksi Pi Network habis. Silakan coba lagi.'
+                );
                 if (!res?.ok || !res?.piUser?.username) {
                     setGateFeedback('warn', res?.reason || 'Gagal menarik username Pi Network. Anda dapat mengetik username Pi admin secara manual.');
                     return;
@@ -556,6 +970,8 @@
                 connectedPiUsername = String(res.piUser.username).replace(/^@+/, '').trim().toLowerCase();
                 gatePiUsernameInput.value = connectedPiUsername;
                 setGateFeedback('success', `Akun Pi Network @${connectedPiUsername} terhubung. Masukkan password admin untuk membuka dashboard.`);
+            } catch (err) {
+                setGateFeedback('warn', err?.message || 'Gagal menghubungkan Pi Network.');
             } finally {
                 connectAdminPiBtn.disabled = false;
                 connectAdminPiBtn.textContent = 'Hubungkan Pi Network';
@@ -566,6 +982,7 @@
             e.preventDefault();
             const piUser = String(gatePiUsernameInput.value || '').replace(/^@+/, '').trim().toLowerCase();
             const pass = String(gateAdminPasswordInput.value || '');
+            const submitBtn = document.getElementById('verifyAdminGateBtn');
 
             if (!piUser || !pass) {
                 setGateFeedback('error', 'Username Pi Network admin dan password wajib diisi.');
@@ -577,25 +994,37 @@
                 return;
             }
 
-            const verified = await verifyAdminCredentials(piUser, pass);
-            if (!verified) {
-                setGateFeedback('error', 'Kredensial admin tidak valid.');
-                return;
-            }
+            if (submitBtn) submitBtn.disabled = true;
 
-            const lockResult = await bindAndVerifyAdminPiBrowserLock(supabase, piUser);
-            if (!lockResult.ok) {
-                setGateFeedback('error', lockResult.message);
+            try {
+                const verified = await runWithTimeout(
+                    () => verifyAdminCredentials(piUser, pass),
+                    15000,
+                    'Waktu verifikasi admin habis. Silakan coba lagi.'
+                );
+                if (!verified) {
+                    setGateFeedback('error', 'Kredensial admin tidak valid.');
+                    return;
+                }
+
+                const lockResult = await bindAndVerifyAdminPiBrowserLock(supabase, piUser);
+                if (!lockResult.ok) {
+                    setGateFeedback('error', lockResult.message);
+                    await refreshAdminAccessState(false);
+                    return;
+                }
+
+                connectedPiUsername = piUser;
+                isAdminDashboardAuthorized = true;
+                isDashboardExpanded = true;
+                gateAdminPasswordInput.value = '';
+                setGateFeedback('success', `Dashboard dibuka & dikunci khusus untuk @${piUser} pada browser ini.`);
                 await refreshAdminAccessState(false);
-                return;
+            } catch (err) {
+                setGateFeedback('error', err?.message || 'Gagal memverifikasi akses admin.');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
             }
-
-            connectedPiUsername = piUser;
-            isAdminDashboardAuthorized = true;
-            isDashboardExpanded = true;
-            gateAdminPasswordInput.value = '';
-            setGateFeedback('success', `Dashboard dibuka & dikunci khusus untuk @${piUser} pada browser ini.`);
-            await refreshAdminAccessState(false);
         });
 
         openDashboardBtn.addEventListener('click', () => {
@@ -619,6 +1048,15 @@
             refreshAdminAccessState(false);
         });
 
+        purgeRange1To10Btn?.addEventListener('click', async () => {
+            if (!isAdminDashboardAuthorized) {
+                setCrudFeedback('error', 'Akses admin diperlukan untuk membersihkan entri #1–#10.');
+                return;
+            }
+            if (!confirm('Hapus seluruh entri #1 sampai #10 dari daftar ID Garuda?')) return;
+            await executePurgeNumbers1To10({ silent: false, syncBackend: true });
+        });
+
         document.getElementById('resetGarudaFormBtn').addEventListener('click', () => {
             editingOriginalCodeInput.value = '';
             garudaCrudForm.reset();
@@ -627,8 +1065,11 @@
         });
 
         document.getElementById('syncGarudaNowBtn').addEventListener('click', async () => {
-            allowlistRows = await fetchUnifiedGarudaAllowlist(supabase);
-            emitCrossPageSync('GARUDA_ALLOWLIST_UPDATED', { count: allowlistRows.length });
+            allowlistRows = await loadSanitizedAllowlist(false);
+            emitCrossPageSync('GARUDA_ALLOWLIST_UPDATED', {
+                count: allowlistRows.length,
+                purgedIds: Array.from(readPurgedGarudaNumbers())
+            });
             syncDashboardVisibility();
             setCrudFeedback('success', `Sinkronisasi selesai (${allowlistRows.length} ID Garuda).`);
         });
@@ -650,9 +1091,13 @@
             try {
                 const origCode = String(editingOriginalCodeInput.value || '').trim();
                 const activeUser = resolveCandidatePiUsername() || 'admin';
+                const num = Number(parsedCode.number);
+
+                unmarkGarudaNumberPurged(num);
+
                 const newEntry = {
-                    id: `garuda_${parsedCode.number}`,
-                    garuda_number: parsedCode.number,
+                    id: `garuda_${num}`,
+                    garuda_number: num,
                     garuda_code: parsedCode.canonicalCode,
                     display_code: parsedCode.raw,
                     member_category: garudaCategoryInput.value || 'REGULAR',
@@ -669,7 +1114,7 @@
                 );
                 nextList.push(newEntry);
 
-                allowlistRows = writeGarudaAllowlist(nextList, true);
+                allowlistRows = persistCleanAllowlist(nextList, true);
 
                 if (isSupabaseConfigured && supabase) {
                     if (origCode && origCode !== parsedCode.canonicalCode) {
@@ -708,16 +1153,43 @@
 
         const unsubSync = subscribeCrossPageSync(async (eventName) => {
             if (eventName === 'GARUDA_ALLOWLIST_UPDATED') {
-                allowlistRows = readGarudaAllowlist();
+                allowlistRows = sanitizeAndDeduplicateGarudaRows(readGarudaAllowlist(), { stripRange1To10: false });
                 renderAllowlistTable(Boolean(isAdminDashboardAuthorized && isDashboardExpanded));
             }
         });
 
+        const handlePageRefresh = async () => {
+            configurePiSdkSafe();
+            if (!hasActiveFormInput()) {
+                allowlistRows = await loadSanitizedAllowlist(false);
+            }
+            await refreshAdminAccessState(false);
+        };
+
+        window.addEventListener('focus', handlePageRefresh);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                handlePageRefresh();
+            }
+        });
         window.addEventListener('pagehide', () => {
             unsubSync();
+            window.removeEventListener('focus', handlePageRefresh);
         }, { once: true });
 
-        allowlistRows = await fetchUnifiedGarudaAllowlist(supabase);
+        configurePiSdkSafe();
+        allowlistRows = await loadSanitizedAllowlist(true);
+        if (!initialAutoPurgeDone) {
+            initialAutoPurgeDone = true;
+            markGarudaNumbersPurged([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+            allowlistRows = persistCleanAllowlist(
+                allowlistRows.filter((row) => {
+                    const n = extractGarudaNumber(row);
+                    return !(Number.isInteger(n) && n >= 1 && n <= 10);
+                }),
+                false
+            );
+        }
         await refreshAdminAccessState(false);
     </script>
 </body>
