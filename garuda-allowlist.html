@@ -313,6 +313,7 @@
         const GARUDA_PURGE_REGISTRY_KEY = 'gvh_garuda_purged_ids_v1';
         const GARUDA_ALLOWLIST_CACHE_KEY = 'gvh_garuda_allowlist_v1';
         const GARUDA_ALLOWLIST_LEGACY_KEY = 'gvh_garuda_ids_v1';
+        const GARUDA_SNAPSHOT_KEY = 'gvh_garuda_allowlist_snapshot_v1';
 
         let allowlistRows = [];
         let connectedPiUsername = '';
@@ -323,6 +324,7 @@
         let activePaymentPromise = null;
         let isPiSdkConfigured = false;
         let initialAutoPurgeDone = false;
+        let isRefreshingList = false;
 
         const openDashboardBtn = document.getElementById('openGarudaDashboardBtn');
         const toggleDashboardLockBtn = document.getElementById('toggleDashboardLockBtn');
@@ -444,11 +446,11 @@
             if (!Number.isInteger(num) || num < 1 || num > 10) return false;
             const notes = String(row?.notes || '').trim().toLowerCase();
             const updatedBy = String(row?.updated_by || '').trim().toLowerCase();
-            const isSeedLike =
+            return (
                 !notes ||
                 /seed|default|auto|initial|template|sample|preset|dummy|belum diinput/i.test(notes) ||
-                ['system', 'seed', 'default', 'migration'].includes(updatedBy);
-            return isSeedLike;
+                ['system', 'seed', 'default', 'migration'].includes(updatedBy)
+            );
         }
 
         function sanitizeAndDeduplicateGarudaRows(rows, options = {}) {
@@ -494,33 +496,168 @@
             return Array.from(dedupedByNumber.values()).sort((a, b) => a.garuda_number - b.garuda_number);
         }
 
-        function persistCleanAllowlist(rows, emitSync = true) {
+        function readSnapshotRows() {
+            const parseArr = (raw) => {
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+                if (Array.isArray(parsed?.rows)) return parsed.rows;
+                return [];
+            };
+
+            try {
+                const localSnap = parseArr(localStorage.getItem(GARUDA_SNAPSHOT_KEY));
+                if (localSnap.length) return localSnap;
+            } catch (_) {}
+
+            try {
+                const sessionSnap = parseArr(sessionStorage.getItem(GARUDA_SNAPSHOT_KEY));
+                if (sessionSnap.length) return sessionSnap;
+            } catch (_) {}
+
+            for (const key of [GARUDA_ALLOWLIST_CACHE_KEY, GARUDA_ALLOWLIST_LEGACY_KEY]) {
+                try {
+                    const rows = parseArr(localStorage.getItem(key));
+                    if (rows.length) return rows;
+                } catch (_) {}
+            }
+
+            return [];
+        }
+
+        function writeSnapshotRows(rows) {
+            const payload = JSON.stringify({
+                saved_at: new Date().toISOString(),
+                rows
+            });
+            try {
+                localStorage.setItem(GARUDA_SNAPSHOT_KEY, payload);
+            } catch (_) {}
+            try {
+                sessionStorage.setItem(GARUDA_SNAPSHOT_KEY, payload);
+            } catch (_) {}
+        }
+
+        function persistCleanAllowlist(rows, emitSync = true, options = {}) {
+            const { allowEmpty = false } = options;
             const cleanRows = sanitizeAndDeduplicateGarudaRows(rows, { stripRange1To10: false });
+
+            if (!cleanRows.length && !allowEmpty) {
+                const backup = sanitizeAndDeduplicateGarudaRows(readSnapshotRows(), { stripRange1To10: false });
+                if (backup.length) {
+                    return backup;
+                }
+            }
+
             try {
                 writeGarudaAllowlist(cleanRows, false);
             } catch (_) {}
+
             try {
                 localStorage.setItem(GARUDA_ALLOWLIST_CACHE_KEY, JSON.stringify(cleanRows));
                 localStorage.setItem(GARUDA_ALLOWLIST_LEGACY_KEY, JSON.stringify(cleanRows));
             } catch (_) {}
+
+            if (cleanRows.length || allowEmpty) {
+                writeSnapshotRows(cleanRows);
+            }
+
             if (emitSync) {
                 emitCrossPageSync('GARUDA_ALLOWLIST_UPDATED', {
                     count: cleanRows.length,
+                    explicitClear: Boolean(allowEmpty && cleanRows.length === 0),
                     purgedIds: Array.from(readPurgedGarudaNumbers())
                 });
             }
             return cleanRows;
         }
 
-        async function loadSanitizedAllowlist(stripSeed1To10 = false) {
-            let fetched = [];
-            try {
-                fetched = await fetchUnifiedGarudaAllowlist(supabase);
-            } catch {
-                fetched = readGarudaAllowlist();
+        async function syncRowsToSupabase(rows) {
+            if (!isSupabaseConfigured || !supabase || !Array.isArray(rows) || !rows.length) return;
+            const payload = rows.map((row) => ({
+                garuda_number: row.garuda_number,
+                garuda_code: row.garuda_code,
+                display_code: row.display_code,
+                member_category: row.member_category,
+                chapter: row.chapter,
+                assigned_pi_username: row.assigned_pi_username || null,
+                is_active: row.is_active,
+                notes: row.notes || null,
+                updated_by: row.updated_by || 'admin'
+            }));
+
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                const { error } = await supabase
+                    .from('garuda_allowed_ids')
+                    .upsert(payload, { onConflict: 'garuda_code' });
+                if (!error) break;
+                await new Promise((r) => setTimeout(r, 400));
             }
-            const cleanRows = sanitizeAndDeduplicateGarudaRows(fetched, { stripRange1To10: stripSeed1To10 });
-            return persistCleanAllowlist(cleanRows, false);
+        }
+
+        async function loadSanitizedAllowlist(stripSeed1To10 = false, { preferLocalIfEmpty = true } = {}) {
+            if (isRefreshingList) {
+                return allowlistRows.length ? allowlistRows : sanitizeAndDeduplicateGarudaRows(readSnapshotRows());
+            }
+            isRefreshingList = true;
+
+            try {
+                let remoteRows = [];
+                let remoteOk = false;
+
+                if (isSupabaseConfigured && supabase) {
+                    const { data, error } = await supabase
+                        .from('garuda_allowed_ids')
+                        .select('*')
+                        .order('garuda_number', { ascending: true });
+                    if (!error && Array.isArray(data)) {
+                        remoteOk = true;
+                        remoteRows = data;
+                    }
+                }
+
+                let bridgeRows = [];
+                try {
+                    const fetched = await fetchUnifiedGarudaAllowlist(supabase);
+                    if (Array.isArray(fetched)) bridgeRows = fetched;
+                } catch {
+                    bridgeRows = readGarudaAllowlist();
+                }
+
+                const snapshotRows = readSnapshotRows();
+                const currentRows = allowlistRows;
+
+                const mergedSource = [
+                    ...(preferLocalIfEmpty ? snapshotRows : []),
+                    ...(preferLocalIfEmpty ? currentRows : []),
+                    ...bridgeRows,
+                    ...remoteRows
+                ];
+
+                let cleanRows = sanitizeAndDeduplicateGarudaRows(mergedSource, {
+                    stripRange1To10: stripSeed1To10
+                });
+
+                if (!cleanRows.length && remoteOk && remoteRows.length === 0 && !snapshotRows.length && !currentRows.length) {
+                    cleanRows = [];
+                }
+
+                if (cleanRows.length) {
+                    persistCleanAllowlist(cleanRows, false);
+                    if (remoteOk && remoteRows.length === 0 && currentRows.length > 0) {
+                        syncRowsToSupabase(cleanRows).catch(() => {});
+                    }
+                    return cleanRows;
+                }
+
+                const fallback = sanitizeAndDeduplicateGarudaRows(
+                    currentRows.length ? currentRows : snapshotRows,
+                    { stripRange1To10: false }
+                );
+                return fallback;
+            } finally {
+                isRefreshingList = false;
+            }
         }
 
         async function executePurgeNumbers1To10({ silent = false, syncBackend = true } = {}) {
@@ -540,7 +677,7 @@
                     return !(Number.isInteger(num) && purgedSet.has(num));
                 });
 
-                allowlistRows = persistCleanAllowlist(remaining, true);
+                allowlistRows = persistCleanAllowlist(remaining, true, { allowEmpty: remaining.length === 0 });
 
                 if (syncBackend && isSupabaseConfigured && supabase) {
                     const codesToDelete = targetNumbers.flatMap((n) => [
@@ -942,10 +1079,8 @@
                             await supabase.from('garuda_allowed_ids').delete().eq('garuda_code', code).catch(() => {});
                         }
 
-                        allowlistRows = persistCleanAllowlist(
-                            allowlistRows.filter((item) => item.garuda_code !== code),
-                            true
-                        );
+                        const nextRows = allowlistRows.filter((item) => item.garuda_code !== code);
+                        allowlistRows = persistCleanAllowlist(nextRows, true, { allowEmpty: nextRows.length === 0 });
                         renderAllowlistTable(true);
                         setCrudFeedback('success', `ID Garuda ${code} dihapus & disinkronkan.`);
                     });
@@ -1065,7 +1200,8 @@
         });
 
         document.getElementById('syncGarudaNowBtn').addEventListener('click', async () => {
-            allowlistRows = await loadSanitizedAllowlist(false);
+            allowlistRows = await loadSanitizedAllowlist(false, { preferLocalIfEmpty: true });
+            await syncRowsToSupabase(allowlistRows).catch(() => {});
             emitCrossPageSync('GARUDA_ALLOWLIST_UPDATED', {
                 count: allowlistRows.length,
                 purgedIds: Array.from(readPurgedGarudaNumbers())
@@ -1120,20 +1256,7 @@
                     if (origCode && origCode !== parsedCode.canonicalCode) {
                         await supabase.from('garuda_allowed_ids').delete().eq('garuda_code', origCode).catch(() => {});
                     }
-                    await supabase
-                        .from('garuda_allowed_ids')
-                        .upsert({
-                            garuda_number: newEntry.garuda_number,
-                            garuda_code: newEntry.garuda_code,
-                            display_code: newEntry.display_code,
-                            member_category: newEntry.member_category,
-                            chapter: newEntry.chapter,
-                            assigned_pi_username: newEntry.assigned_pi_username || null,
-                            is_active: newEntry.is_active,
-                            notes: newEntry.notes || null,
-                            updated_by: activeUser
-                        }, { onConflict: 'garuda_code' })
-                        .catch(() => {});
+                    await syncRowsToSupabase([newEntry]).catch(() => {});
                 }
 
                 editingOriginalCodeInput.value = '';
@@ -1151,9 +1274,19 @@
             renderAllowlistTable(Boolean(isAdminDashboardAuthorized && isDashboardExpanded));
         });
 
-        const unsubSync = subscribeCrossPageSync(async (eventName) => {
+        const unsubSync = subscribeCrossPageSync(async (eventName, payload) => {
             if (eventName === 'GARUDA_ALLOWLIST_UPDATED') {
-                allowlistRows = sanitizeAndDeduplicateGarudaRows(readGarudaAllowlist(), { stripRange1To10: false });
+                const incoming = sanitizeAndDeduplicateGarudaRows(readGarudaAllowlist(), { stripRange1To10: false });
+                if (incoming.length > 0) {
+                    allowlistRows = persistCleanAllowlist(
+                        sanitizeAndDeduplicateGarudaRows([...readSnapshotRows(), ...incoming]),
+                        false
+                    );
+                } else if (payload?.explicitClear) {
+                    allowlistRows = persistCleanAllowlist([], false, { allowEmpty: true });
+                } else if (!allowlistRows.length) {
+                    allowlistRows = sanitizeAndDeduplicateGarudaRows(readSnapshotRows());
+                }
                 renderAllowlistTable(Boolean(isAdminDashboardAuthorized && isDashboardExpanded));
             }
         });
@@ -1161,12 +1294,13 @@
         const handlePageRefresh = async () => {
             configurePiSdkSafe();
             if (!hasActiveFormInput()) {
-                allowlistRows = await loadSanitizedAllowlist(false);
+                allowlistRows = await loadSanitizedAllowlist(false, { preferLocalIfEmpty: true });
             }
             await refreshAdminAccessState(false);
         };
 
         window.addEventListener('focus', handlePageRefresh);
+        window.addEventListener('pageshow', handlePageRefresh);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 handlePageRefresh();
@@ -1175,20 +1309,21 @@
         window.addEventListener('pagehide', () => {
             unsubSync();
             window.removeEventListener('focus', handlePageRefresh);
+            window.removeEventListener('pageshow', handlePageRefresh);
         }, { once: true });
 
         configurePiSdkSafe();
-        allowlistRows = await loadSanitizedAllowlist(true);
+        allowlistRows = await loadSanitizedAllowlist(true, { preferLocalIfEmpty: true });
         if (!initialAutoPurgeDone) {
             initialAutoPurgeDone = true;
             markGarudaNumbersPurged([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-            allowlistRows = persistCleanAllowlist(
-                allowlistRows.filter((row) => {
-                    const n = extractGarudaNumber(row);
-                    return !(Number.isInteger(n) && n >= 1 && n <= 10);
-                }),
-                false
-            );
+            const filteredInitial = allowlistRows.filter((row) => {
+                const n = extractGarudaNumber(row);
+                return !(Number.isInteger(n) && n >= 1 && n <= 10);
+            });
+            allowlistRows = persistCleanAllowlist(filteredInitial, false, {
+                allowEmpty: filteredInitial.length === 0
+            });
         }
         await refreshAdminAccessState(false);
     </script>
