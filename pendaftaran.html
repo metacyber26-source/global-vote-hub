@@ -32,6 +32,7 @@
                 <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">WEB3 PI</span>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs">
+                <a href="garuda-allowlist.html" class="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-200 font-semibold">Daftar ID Garuda</a>
                 <a href="partisipasi.html" class="px-2.5 py-1 rounded border border-purple-500/40 bg-purple-500/15 text-purple-200 font-semibold">Partisipasi</a>
                 <a href="anggota.html" class="px-2.5 py-1 rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-200 font-semibold">Daftar Anggota</a>
                 <a href="performa.html" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 font-semibold">Performa</a>
@@ -88,11 +89,11 @@
                     </p>
                 </div>
 
-                <!-- 2. STATUS KEANGGOTAAN & KODE GARUDA OTOMATIS -->
+                <!-- 2. STATUS KEANGGOTAAN & ID GARUDA (#1 atau #0001 - #1000) -->
                 <div class="rounded-xl bg-slate-950/90 border border-cyan-500/30 p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-extrabold uppercase tracking-wide text-cyan-300">
-                            2. Kategori Peserta &amp; Kode Garuda Otomatis *
+                            2. Kategori Peserta &amp; ID Garuda (#1 / #0001 – #1000) *
                         </span>
                         <span id="generatedCodePreviewBadge"
                             class="px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 font-mono text-xs font-bold">
@@ -111,10 +112,14 @@
                         </div>
 
                         <div>
-                            <label for="regGarudaNumber" class="block text-xs font-semibold text-slate-300 mb-1">Garuda ID (#1 sampai #1000) *</label>
-                            <input id="regGarudaNumber" type="number" inputmode="numeric" min="1" max="1000" step="1" required placeholder="Contoh: 911"
+                            <label for="regGarudaNumber" class="block text-xs font-semibold text-slate-300 mb-1">ID Garuda (#1 atau #0001 – #1000) *</label>
+                            <input id="regGarudaNumber" type="text" inputmode="text" maxlength="5" required placeholder="Contoh: #1 atau #0001"
                                 class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-neoncyan focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
                         </div>
+                    </div>
+
+                    <div id="garudaMatchStatusNote" class="text-[11px] font-mono text-amber-300">
+                        Masukkan ID Garuda berawalan # (contoh: #1 atau #0001) yang terdaftar untuk mengaktifkan tombol pendaftaran.
                     </div>
 
                     <input id="regMemberCode" type="hidden" />
@@ -192,7 +197,7 @@
                     <div>
                         <label for="regWhatsapp" class="block text-xs font-semibold text-emerald-300 mb-1">No. WA *</label>
                         <input id="regWhatsapp" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Contoh: 6281234567890 atau 081234567890"
-                            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                            class="w-full rounded-xl bg-slate-950 border border-emerald-400 focus:border-emerald-400 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
                     </div>
 
                     <div class="sm:col-span-2">
@@ -219,8 +224,8 @@
 
                 <div class="pt-2 space-y-3">
                     <div id="regFeedback" class="text-xs min-h-[1.25rem]"></div>
-                    <button type="submit" id="submitRegBtn"
-                        class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-cyan-500 to-purple-600 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg transition">
+                    <button type="submit" id="submitRegBtn" disabled aria-disabled="true"
+                        class="w-full py-3 rounded-xl bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed font-extrabold text-sm transition">
                         Daftarkan Akun &amp; Aktifkan Hak Suara
                     </button>
                 </div>
@@ -229,6 +234,14 @@
     </main>
 
     <script type="module">
+        import {
+            parseStrictGarudaId,
+            readGarudaAllowlist,
+            fetchUnifiedGarudaAllowlist,
+            matchGarudaIdInAllowlist,
+            subscribeCrossPageSync
+        } from './js/report-sync-bridge.js';
+
         const PENDING_REG_QUEUE_KEY = 'gvh_pending_member_registrations_v1';
         const MEMBERS_SNAPSHOT_KEY = 'gvh_members_snapshot_v1';
         const ALLOWED_CHAPTERS = new Set([
@@ -246,10 +259,6 @@
             'NFT GLOBAL MARKET'
         ]);
 
-        /**
-         * Normalizes WhatsApp numbers into clean numeric country/subscriber digits
-         * without mutating valid non-zero prefixes.
-         */
         function normalizeWhatsappNumber(rawValue) {
             const digitsOnly = String(rawValue || '').replace(/[^0-9]/g, '');
             if (!digitsOnly) return null;
@@ -335,10 +344,12 @@
             : () => () => {};
 
         let piUid = null;
-        let usernameMode = 'AUTO'; // 'AUTO' | 'MANUAL'
+        let usernameMode = 'AUTO';
         let isSubmitting = false;
         let isSyncingQueue = false;
         let redirectTimerId = null;
+        let garudaAllowlistCache = readGarudaAllowlist();
+        let currentGarudaMatch = { matched: false, validFormat: false, parsed: null, record: null, message: '' };
 
         const form = document.getElementById('registerParticipantForm');
         const feedback = document.getElementById('regFeedback');
@@ -354,10 +365,29 @@
         const garudaNumberInput = document.getElementById('regGarudaNumber');
         const memberCodeHiddenInput = document.getElementById('regMemberCode');
         const codePreviewBadge = document.getElementById('generatedCodePreviewBadge');
+        const garudaMatchStatusNote = document.getElementById('garudaMatchStatusNote');
 
         const nftTypeSelect = document.getElementById('regNftType');
         const hashContainer = document.getElementById('dynamicNftHashesContainer');
         const hashCounterBadge = document.getElementById('hashColumnCounterBadge');
+
+        function setSubmitButtonGate(isAllowed) {
+            if (isSubmitting) {
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-disabled', 'true');
+                return;
+            }
+
+            if (isAllowed) {
+                submitBtn.disabled = false;
+                submitBtn.removeAttribute('aria-disabled');
+                submitBtn.className = 'w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-cyan-500 to-purple-600 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg transition cursor-pointer';
+            } else {
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-disabled', 'true');
+                submitBtn.className = 'w-full py-3 rounded-xl bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed font-extrabold text-sm transition';
+            }
+        }
 
         function setUsernameEntryMode(mode) {
             usernameMode = mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
@@ -380,36 +410,51 @@
             }
         }
 
-        function computeFormattedMemberCode() {
-            const category = categorySelect.value === 'DELEGATOR' ? 'DELEGATOR' : 'REGULAR';
-            const rawDigits = String(garudaNumberInput.value || '').replace(/[^0-9]/g, '');
-            const num = parseInt(rawDigits, 10);
-            const isValidNum = Number.isInteger(num) && num >= 1 && num <= 1000;
+        function evaluateGarudaMatchAndUpdateUi() {
+            const isDelegator = categorySelect.value === 'DELEGATOR';
+            const rawInput = String(garudaNumberInput.value || '').trim();
+            const matchRes = matchGarudaIdInAllowlist(rawInput, garudaAllowlistCache);
+            currentGarudaMatch = matchRes;
 
-            if (!isValidNum) {
+            if (!matchRes.validFormat || !matchRes.parsed?.valid) {
                 memberCodeHiddenInput.value = '';
-                if (category === 'DELEGATOR') {
-                    codePreviewBadge.textContent = 'Kode Delegator: D#—';
-                    codePreviewBadge.className = 'px-3 py-1 rounded-lg bg-purple-500/15 border border-purple-400/40 text-purple-200 font-mono text-xs font-bold';
+                codePreviewBadge.textContent = isDelegator ? 'Kode Delegator: D#—' : 'Kode Pemilih Tetap: #—';
+                codePreviewBadge.className = 'px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-mono text-xs font-bold';
+
+                if (!rawInput) {
+                    garudaMatchStatusNote.className = 'text-[11px] font-mono text-amber-300';
+                    garudaMatchStatusNote.textContent = 'Masukkan ID Garuda berawalan # pada rentang #1 sampai #1000 (contoh: #1 atau #0001).';
                 } else {
-                    codePreviewBadge.textContent = 'Kode Pemilih Tetap: #—';
-                    codePreviewBadge.className = 'px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 font-mono text-xs font-bold';
+                    garudaMatchStatusNote.className = 'text-[11px] font-mono text-rose-400 font-semibold';
+                    garudaMatchStatusNote.textContent = matchRes.message;
                 }
-                return { code: '', num: null, isDelegator: category === 'DELEGATOR' };
+                setSubmitButtonGate(false);
+                return { code: '', num: null, isDelegator, matched: false };
             }
 
-            const formattedCode = category === 'DELEGATOR' ? `D#${num}` : `#${num}`;
+            const num = matchRes.parsed.number;
+            const formattedCode = isDelegator ? `D#${num}` : `#${num}`;
             memberCodeHiddenInput.value = formattedCode;
 
-            if (category === 'DELEGATOR') {
-                codePreviewBadge.textContent = `Kode Delegator: ${formattedCode}`;
-                codePreviewBadge.className = 'px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-400/50 text-purple-200 font-mono text-xs font-bold';
+            if (matchRes.matched) {
+                codePreviewBadge.textContent = `Terverifikasi: ${formattedCode} (${matchRes.parsed.raw})`;
+                codePreviewBadge.className = isDelegator
+                    ? 'px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-400/50 text-purple-200 font-mono text-xs font-bold'
+                    : 'px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-mono text-xs font-bold';
+
+                garudaMatchStatusNote.className = 'text-[11px] font-mono text-emerald-300 font-semibold';
+                garudaMatchStatusNote.textContent = `Cocok dengan daftar ID Garuda (${matchRes.parsed.raw} -> ${matchRes.parsed.canonicalCode}). Tombol pendaftaran aktif.`;
+                setSubmitButtonGate(true);
             } else {
-                codePreviewBadge.textContent = `Kode Pemilih Tetap: ${formattedCode}`;
-                codePreviewBadge.className = 'px-3 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-mono text-xs font-bold';
+                codePreviewBadge.textContent = `Tidak Cocok: ${formattedCode}`;
+                codePreviewBadge.className = 'px-3 py-1 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold';
+
+                garudaMatchStatusNote.className = 'text-[11px] font-mono text-rose-400 font-semibold';
+                garudaMatchStatusNote.textContent = `${matchRes.message} Tombol pendaftaran dikunci.`;
+                setSubmitButtonGate(false);
             }
 
-            return { code: formattedCode, num, isDelegator: category === 'DELEGATOR' };
+            return { code: formattedCode, num, isDelegator, matched: matchRes.matched };
         }
 
         function renderDynamicNftHashInputs() {
@@ -817,8 +862,17 @@
             e.preventDefault();
             if (isSubmitting) return;
 
+            const codeInfo = evaluateGarudaMatchAndUpdateUi();
+            if (!codeInfo.matched || !codeInfo.code || codeInfo.num === null) {
+                setFeedbackMessage(
+                    'error',
+                    currentGarudaMatch.message || 'ID Garuda tidak cocok dengan daftar yang diizinkan. Pendaftaran terblokir.'
+                );
+                garudaNumberInput.focus();
+                return;
+            }
+
             const username = usernameInput.value.replace(/^@+/, '').trim().toLowerCase();
-            const codeInfo = computeFormattedMemberCode();
             const chapter = document.getElementById('regChapter').value.trim().toUpperCase();
             const nftType = nftTypeSelect.value;
             const expectedHashCount = nftType === 'PIDAY2026_3' ? 3 : 1;
@@ -833,11 +887,6 @@
             if (!username) {
                 setFeedbackMessage('error', 'Username Pi wajib diisi.');
                 usernameInput.focus();
-                return;
-            }
-            if (!codeInfo.code || codeInfo.num === null) {
-                setFeedbackMessage('error', 'Nomor Garuda wajib diisi pada rentang 1 sampai 1000.');
-                garudaNumberInput.focus();
                 return;
             }
             if (!ALLOWED_CHAPTERS.has(chapter)) {
@@ -880,7 +929,7 @@
             }
 
             isSubmitting = true;
-            submitBtn.disabled = true;
+            setSubmitButtonGate(false);
             submitBtn.textContent = 'Mendaftarkan & Menyinkronkan...';
 
             try {
@@ -962,8 +1011,8 @@
                 setFeedbackMessage('error', `Gagal mendaftar: ${err?.message || 'Terjadi kesalahan jaringan.'}`);
             } finally {
                 isSubmitting = false;
-                submitBtn.disabled = false;
                 submitBtn.textContent = 'Daftarkan Akun & Aktifkan Hak Suara';
+                evaluateGarudaMatchAndUpdateUi();
             }
         }
 
@@ -971,17 +1020,22 @@
         usernameModeManualBtn.addEventListener('click', () => setUsernameEntryMode('MANUAL'));
         bindPiBtn.addEventListener('click', handleBindPiUsername);
 
-        categorySelect.addEventListener('change', computeFormattedMemberCode);
-        garudaNumberInput.addEventListener('input', computeFormattedMemberCode);
+        categorySelect.addEventListener('change', evaluateGarudaMatchAndUpdateUi);
+        garudaNumberInput.addEventListener('input', evaluateGarudaMatchAndUpdateUi);
+        garudaNumberInput.addEventListener('change', evaluateGarudaMatchAndUpdateUi);
         nftTypeSelect.addEventListener('change', renderDynamicNftHashInputs);
         form.addEventListener('submit', handleRegistrationSubmit);
 
-        const handleOnline = () => {
+        const handleOnline = async () => {
+            garudaAllowlistCache = await fetchUnifiedGarudaAllowlist(supabase);
+            evaluateGarudaMatchAndUpdateUi();
             checkRegistrationGate();
             flushPendingRegistrations();
         };
-        const handleVisibility = () => {
+        const handleVisibility = async () => {
             if (document.visibilityState === 'visible') {
+                garudaAllowlistCache = await fetchUnifiedGarudaAllowlist(supabase);
+                evaluateGarudaMatchAndUpdateUi();
                 checkRegistrationGate();
                 flushPendingRegistrations();
             }
@@ -992,6 +1046,16 @@
         document.addEventListener('visibilitychange', handleVisibility);
 
         const unsubSettings = subscribeTableChanges('rt-reg-settings', 'app_settings', checkRegistrationGate);
+        const unsubGarudaTable = subscribeTableChanges('rt-reg-garuda', 'garuda_allowed_ids', async () => {
+            garudaAllowlistCache = await fetchUnifiedGarudaAllowlist(supabase);
+            evaluateGarudaMatchAndUpdateUi();
+        });
+        const unsubBridge = subscribeCrossPageSync((eventName) => {
+            if (eventName === 'GARUDA_ALLOWLIST_UPDATED') {
+                garudaAllowlistCache = readGarudaAllowlist();
+                evaluateGarudaMatchAndUpdateUi();
+            }
+        });
 
         registrationSyncChannel?.addEventListener('message', (ev) => {
             if (ev?.data?.event === 'REGISTRATION_GATE_CHANGED') {
@@ -1005,14 +1069,17 @@
             window.removeEventListener('focus', handleOnline);
             document.removeEventListener('visibilitychange', handleVisibility);
             unsubSettings();
+            unsubGarudaTable();
+            unsubBridge();
             try {
                 registrationSyncChannel?.close();
             } catch (_) {}
         });
 
         setUsernameEntryMode('AUTO');
-        computeFormattedMemberCode();
         renderDynamicNftHashInputs();
+        garudaAllowlistCache = await fetchUnifiedGarudaAllowlist(supabase);
+        evaluateGarudaMatchAndUpdateUi();
         waitForPiSdk(2000).then((ready) => {
             if (ready && !usernameInput.value.trim()) {
                 handleBindPiUsername().catch(() => {});
